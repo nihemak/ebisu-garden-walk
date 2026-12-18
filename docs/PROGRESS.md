@@ -37,6 +37,7 @@
 - Git 運用: `git init` 済み。マイルストーンごとにコミット＋タグ（`m0`〜`m4`）を付け、`docs/PROGRESS.md` に記録する（詳細は `SPEC.md` 第 18 章と `docs/BUILD_PLAYBOOK.md` 第 4 節）
 - 実装の進め方: 実装担当 AI が `SPEC.md` と `docs/BUILD_PLAYBOOK.md` を入口にコアドキュメントを読み、M0 の未確認を埋めてから M1〜M4 を自律的に作り切る。途中の都度確認はしない（ブロッカー時のみ記録して報告）
 - スキル: 任意。導入する場合はリポジトリにコミットせず、ユーザー設定または gitignore 済みの `.opencode/skills/` に置く
+- Git 履歴: 初回コミット `73a4159`（`docs: M0 初期ドキュメント作成（SPEC v0.2）`）。ローカル作者設定は `Ebisu Walk Builder <builder@example.invalid>`（公開用の汎用 identity。個人メールは使わない）
 
 ---
 
