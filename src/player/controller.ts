@@ -226,7 +226,7 @@ export class PlayerController {
       this.bobPhase += walked * 4.2;
       this.bobAmp += (Math.min(1, actualSpeed / WALK_SPEED) - this.bobAmp) * Math.min(1, clampedDt * 8);
       this.stepAccum += walked;
-      const stride = conv.onBelt ? 2.4 : 1.75;
+      const stride = conv.onBelt ? 1.7 : 1.05;
       if (this.stepAccum >= stride) {
         this.stepAccum = 0;
         this.onFootstep?.(this.snapshot());

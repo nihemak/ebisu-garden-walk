@@ -44,6 +44,7 @@ const ANNOUNCEMENTS: Partial<Record<ZoneId, string>> = {
   C: 'JR恵比寿駅の東口改札です。そのまま進むと、スカイウォークの入口があります。',
   D: '恵比寿スカイウォークです。動く歩道に乗ると、ガーデンプレイス方面へ進みます。',
   F: '恵比寿ガーデンプレイスに到着しました。時計広場と冬のイルミネーションをお楽しみください。',
+  G: 'タワー一階の公共ロビーです。夜の街並みを、窓辺からご覧いただけます。',
 };
 
 /** すべての音を Web Audio API のオリジナル合成で鳴らす（外部音源・既存曲は不使用） */
@@ -113,7 +114,7 @@ export class AudioEngine {
     this.noteIndex = 0;
     this.bellTimer = 8;
     // 入場のオリジナルあいさつ（創作）
-    this.announce('冬の恵比寿ガーデンプレイスへ、ようこそ。ゆっくりとお歩きください。', false);
+    this.announce('冬の恵比寿ガーデンプレイスへ、ようこそ。ゆっくりとお歩きください。');
   }
 
   stopGame(): void {
@@ -214,7 +215,15 @@ export class AudioEngine {
     this.masterGain = ctx.createGain();
     this.masterAnalyser = ctx.createAnalyser();
     this.masterAnalyser.fftSize = 2048;
-    this.masterGain.connect(this.masterAnalyser);
+    // 全体の音量を整える控えめなコンプレッサー（音割れ防止）
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.knee.value = 14;
+    compressor.ratio.value = 3;
+    compressor.attack.value = 0.008;
+    compressor.release.value = 0.25;
+    this.masterGain.connect(compressor);
+    compressor.connect(this.masterAnalyser);
     this.masterAnalyser.connect(ctx.destination);
 
     const makeBus = (): [GainNode, AnalyserNode] => {
@@ -292,16 +301,43 @@ export class AudioEngine {
       osc.connect(og).connect(out);
       osc.start();
       lfo.start();
-      // ざわめき
+      // ざわめき（ゆっくりした波で人の気配に厚みを出す）
       const mur = this.makeLoopSource(ctx, this.whiteBuffer);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
       bp.frequency.value = 420;
       bp.Q.value = 0.7;
       const mg = ctx.createGain();
-      mg.gain.value = 0.07;
+      mg.gain.value = 0.075;
+      const mLfo = ctx.createOscillator();
+      mLfo.frequency.value = 0.11;
+      const mLfoGain = ctx.createGain();
+      mLfoGain.gain.value = 0.022;
+      mLfo.connect(mLfoGain).connect(mg.gain);
       mur.connect(bp).connect(mg).connect(out);
       mur.start();
+      mLfo.start();
+      // 改札のやわらかいオリジナル音（周期的に小さく）
+      const chime = (): void => {
+        if (!this.ctx || !this.active) return;
+        const t = this.ctx.currentTime;
+        [659.25, 880.0].forEach((freq, i) => {
+          const o = this.ctx!.createOscillator();
+          o.type = 'sine';
+          o.frequency.value = freq;
+          const g = this.ctx!.createGain();
+          const st = t + i * 0.14;
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.exponentialRampToValueAtTime(0.028, st + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + 0.45);
+          o.connect(g).connect(this.ambientBus);
+          o.start(st);
+          o.stop(st + 0.5);
+        });
+      };
+      window.setInterval(() => {
+        if (this.zone === 'A' && this.active && !this.muted && !this.paused) chime();
+      }, 7300);
     });
 
     // アトレ（館内のざわめき・店先の空気）
@@ -331,6 +367,22 @@ export class AudioEngine {
       hg.gain.value = 0.025;
       hum.connect(hg).connect(out);
       hum.start();
+      // 館内の明るい空気（高めの帯域をほんのり）
+      const bright = this.makeLoopSource(ctx, this.whiteBuffer);
+      const bp2 = ctx.createBiquadFilter();
+      bp2.type = 'bandpass';
+      bp2.frequency.value = 1650;
+      bp2.Q.value = 0.8;
+      const bg = ctx.createGain();
+      bg.gain.value = 0.026;
+      const bLfo = ctx.createOscillator();
+      bLfo.frequency.value = 0.16;
+      const bLfoGain = ctx.createGain();
+      bLfoGain.gain.value = 0.01;
+      bLfo.connect(bLfoGain).connect(bg.gain);
+      bright.connect(bp2).connect(bg).connect(out);
+      bright.start();
+      bLfo.start();
     });
 
     // JR（コンコースの空気・電車の気配）
@@ -367,7 +419,7 @@ export class AudioEngine {
         const gg = this.ctx.createGain();
         const t = this.ctx.currentTime;
         gg.gain.setValueAtTime(0.0001, t);
-        gg.gain.exponentialRampToValueAtTime(0.035, t + 0.01);
+        gg.gain.exponentialRampToValueAtTime(0.026, t + 0.01);
         gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
         o.connect(gg).connect(this.ambientBus);
         o.start(t);
@@ -375,8 +427,8 @@ export class AudioEngine {
       };
       beep();
       window.setInterval(() => {
-        if (this.zone === 'C' && this.active && !this.muted) beep();
-      }, 4200);
+        if (this.zone === 'C' && this.active && !this.muted && !this.paused) beep();
+      }, 5200);
     });
 
     // スカイウォーク（モーターの低音・ガラス越しの街）
@@ -410,6 +462,15 @@ export class AudioEngine {
       cg.gain.value = 0.05;
       city.connect(bp).connect(cg).connect(out);
       city.start();
+      // ガラス越しの空気のざわめき
+      const glass = this.makeLoopSource(ctx, this.whiteBuffer);
+      const bp2 = ctx.createBiquadFilter();
+      bp2.type = 'highpass';
+      bp2.frequency.value = 2400;
+      const gg = ctx.createGain();
+      gg.gain.value = 0.022;
+      glass.connect(bp2).connect(gg).connect(out);
+      glass.start();
     });
 
     // 屋外（風・遠い交通）
@@ -471,8 +532,24 @@ export class AudioEngine {
       lp.frequency.value = 280;
       const ag = ctx.createGain();
       ag.gain.value = 0.12;
+      const aLfo = ctx.createOscillator();
+      aLfo.frequency.value = 0.07;
+      const aLfoGain = ctx.createGain();
+      aLfoGain.gain.value = 0.035;
+      aLfo.connect(aLfoGain).connect(ag.gain);
       air.connect(lp).connect(ag).connect(out);
       air.start();
+      aLfo.start();
+      // 噴水のきらめく水音（高めの帯域）
+      const trickle = this.makeLoopSource(ctx, this.whiteBuffer);
+      const bp3 = ctx.createBiquadFilter();
+      bp3.type = 'bandpass';
+      bp3.frequency.value = 3400;
+      bp3.Q.value = 1.6;
+      const tg = ctx.createGain();
+      tg.gain.value = 0.018;
+      trickle.connect(bp3).connect(tg).connect(out);
+      trickle.start();
     });
   }
 

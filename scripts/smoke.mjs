@@ -161,32 +161,50 @@ async function main() {
     check('タイトル画面が表示される', titleVisible);
 
     // タイトル画面のスクリーンショット
-    await page.screenshot({ path: path.join(shotsDir, 'M1_title.png') });
+    await page.screenshot({ path: path.join(shotsDir, 'title.png') });
 
-    // 実クリックで開始
+    // 実クリックで開始（音声チャイムは開始直後に鳴るため、直後からレベルを採取する）
     const rect = await page.evaluate(() => window.__ew.getStartButtonRect());
     await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    let voiceMax = 0;
+    for (let i = 0; i < 12; i++) {
+      const lv = await page.evaluate(() => window.__ew.getAudioLevels());
+      voiceMax = Math.max(voiceMax, lv.voiceRms);
+      await sleep(70);
+    }
     await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
-    await sleep(400);
-    await waitFrames(page, 5);
+    await sleep(250);
+    await waitFrames(page, 4);
     let snap = await page.evaluate(() => window.__ew.getSnapshot());
     check('開始後 screen=playing で Zone A にいる', snap.screen === 'playing' && snap.zone === 'A', `${snap.zone} (${snap.x.toFixed(2)}, ${snap.z.toFixed(2)})`);
     const hudVisible = await page.locator('#hud').isVisible();
     check('HUD が表示される', hudVisible);
 
+    // 音声バス（チャイム＋テロップ）とアナウンスのフォールバック
+    const captionText = await page.evaluate(() => document.getElementById('voice-caption').textContent || '');
+    const captionVisible = await page.locator('#voice-caption').isVisible().catch(() => false);
+    check('音声バス（チャイム）に信号がある', voiceMax > 0.0005, `voiceRms max=${voiceMax.toFixed(5)}`);
+    check('アナウンスのテロップが表示される', captionText.length > 5 && captionVisible, captionText.slice(0, 30));
+
     // ヘッドレスの SwiftShader はフレームレートが低いため、検証では時間スケールを 3 倍にして
     // 実入力（キーイベント）のまま移動量を確認する。時間スケールはユーザー向け UI には出さない検証用補助。
     await page.evaluate(() => window.__ew.setTimeScale(3));
 
-    // 実キー入力で前進
+    // 実キー入力で前進（足音の効果音バスも確認する）
     const beforeMove = snap;
+    let maxSfx = 0;
     await page.keyboard.down('KeyW');
-    await sleep(1100);
+    for (let i = 0; i < 26; i++) {
+      const lv = await page.evaluate(() => window.__ew.getAudioLevels());
+      maxSfx = Math.max(maxSfx, lv.sfxRms);
+      await sleep(65);
+    }
     await page.keyboard.up('KeyW');
     await waitFrames(page, 3);
     snap = await page.evaluate(() => window.__ew.getSnapshot());
     const moved = Math.hypot(snap.x - beforeMove.x, snap.z - beforeMove.z);
     check('W キーで前進する', moved > 0.25, `移動 ${moved.toFixed(2)}m`);
+    check('足音の効果音バスに信号がある', maxSfx > 0.0005, `sfxRms max=${maxSfx.toFixed(5)}`);
 
     // 矢印キーでも動ける
     const beforeArrow = snap;
@@ -271,6 +289,35 @@ async function main() {
       check('再開すると playing に戻り再び鳴る', st.snap.screen === 'playing' && st.lv.masterRms > 0.0005, `rms=${st.lv.masterRms.toFixed(5)}`);
     }
 
+    // 場所ごとの環境音レイヤーの切り替わり（Zone B: アトレ）
+    await page.evaluate(() => window.__ew.teleport(60, 62, 146, 0));
+    await sleep(1100);
+    let lvB = await page.evaluate(() => window.__ew.getAudioLevels());
+    check('アトレに入ると環境音レイヤーが切り替わる', lvB.zone === 'B' && lvB.layerGains.atre > 0.5 && lvB.layerGains.station < 0.3, `atre=${lvB.layerGains.atre} station=${lvB.layerGains.station}`);
+
+    // タブ非表示（Visibility）で AudioContext を一時停止し、復帰で再開する
+    const visSupported = await page.evaluate(() => {
+      try {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (visSupported) {
+      await sleep(300);
+      const suspended = await page.evaluate(() => window.__ew.getAudioLevels());
+      check('タブ非表示で音が一時停止する（suspended）', suspended.state === 'suspended', `state=${suspended.state}`);
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await sleep(450);
+      const resumedTab = await page.evaluate(() => window.__ew.getAudioLevels());
+      check('タブ復帰で音が再開する（running）', resumedTab.state === 'running' && resumedTab.masterRms > 0.0005, `state=${resumedTab.state} rms=${resumedTab.masterRms.toFixed(5)}`);
+    }
+
     // 動く歩道のテスト（自動移動・歩行帯で停止・復路）
     const sw = await page.evaluate(() => {
       // スカイウォーク中点（中心線 (182, 267.5)、接線 (0.506, 0.862)、右法線 (-0.862, 0.506)）
@@ -320,6 +367,26 @@ async function main() {
     s1 = await page.evaluate(() => window.__ew.getSnapshot());
     check('エスカレーターで自動で上へ運ばれる', s1.floorY > s0.floorY + 0.08 && s0.conveyor === 'escalatorA', `y ${s0.floorY.toFixed(2)} → ${s1.floorY.toFixed(2)}`);
 
+    // 写真モード（P キー）とヒーロービュー移動（実キー 9）
+    await page.evaluate(() => window.__ew.teleport(500, 650, 140, 0));
+    await sleep(250);
+    await page.keyboard.press('KeyP');
+    await sleep(200);
+    const photoOn = await page.evaluate(() => window.__ew.getSnapshot().photoMode);
+    const areaHidden = !(await page.locator('#area-label').isVisible());
+    await page.keyboard.press('Digit9');
+    await sleep(350);
+    const afterHeroKey = await page.evaluate(() => {
+      const s = window.__ew.getSnapshot();
+      return { x: s.x, z: s.z, photo: s.photoMode, fov: s.fov };
+    });
+    check('P キーで写真モードに入り HUD が隠れる', photoOn === true && areaHidden);
+    check('写真モード中に 9 キーでヒーロービューへ移動する', Math.abs(afterHeroKey.x - 370) < 0.5 && Math.abs(afterHeroKey.z - 566) < 0.5, `(${afterHeroKey.x.toFixed(1)}, ${afterHeroKey.z.toFixed(1)})`);
+    await page.keyboard.press('KeyP');
+    await sleep(180);
+    const photoOff = await page.evaluate(() => window.__ew.getSnapshot().photoMode);
+    check('P キーで写真モードを抜けられる', photoOff === false);
+
     // 写真モード + ヒーロービューのスクリーンショットとピクセル検証
     await page.evaluate(() => window.__ew.setTimeScale(1));
     await page.evaluate(() => window.__ew.setPhotoMode(true));
@@ -336,12 +403,86 @@ async function main() {
       heroStats.push({ i: i + 1, ...stats });
       const okPixels = stats && stats.mean > 8 && stats.std > 4 && stats.nan === 0 && stats.nonDarkRatio > 0.02;
       check(`ヒーロービュー ${i + 1} の描画が暗すぎない・白飛びしない`, okPixels, stats ? `mean=${stats.mean} std=${stats.std} min=${stats.min} max=${stats.max}` : 'no stats');
-      await page.screenshot({ path: path.join(shotsDir, `M1_hero${String(i + 1).padStart(2, '0')}.png`) });
+      await page.screenshot({ path: path.join(shotsDir, `hero_${String(i + 1).padStart(2, '0')}.png`) });
     }
     await page.evaluate(() => window.__ew.setPhotoMode(false));
-
-    // 設定 UI（FOV スライダー）が効く
     await page.evaluate(() => window.__ew.setQuality('high'));
+
+    // 夕方プリセットの見た目と復帰
+    await page.evaluate(() => window.__ew.setTimeOfDay('dusk'));
+    await sleep(250);
+    const duskStats = await page.evaluate(() => window.__ew.getFrameStats());
+    const duskSnap = await page.evaluate(() => window.__ew.getSnapshot());
+    check('夕方プリセットに切り替えられる', duskSnap.timeOfDay === 'dusk' && !!duskStats && duskStats.mean > 15 && duskStats.nan === 0, duskStats ? `mean=${duskStats.mean}` : 'no stats');
+    await page.screenshot({ path: path.join(shotsDir, 'dusk.png') });
+    await page.evaluate(() => window.__ew.setTimeOfDay('night'));
+    await sleep(250);
+
+    // 一時停止 → 設定モーダル（実入力でスライダー・セレクトを操作）
+    await page.keyboard.press('Escape');
+    await sleep(350);
+    let pauseVisibleNow = await page.locator('#pause-screen').isVisible();
+    if (!pauseVisibleNow) {
+      await page.evaluate(() => window.__ew.setPhotoMode(false));
+      await page.keyboard.press('Escape');
+      await sleep(300);
+      pauseVisibleNow = await page.locator('#pause-screen').isVisible();
+    }
+    if (pauseVisibleNow) {
+      await page.locator('#btn-pause-settings').click();
+      await sleep(200);
+      await page.locator('#set-fov').focus();
+      const fovBefore = await page.locator('#set-fov').inputValue();
+      for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
+      const fovAfter = await page.locator('#set-fov').inputValue();
+      const fovLabel = await page.locator('#val-fov').textContent();
+      await page.locator('#set-quality').selectOption('low');
+      await page.locator('#set-time').selectOption('dusk');
+      await sleep(300);
+      const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('ebisu-walk-settings-v1') || '{}'));
+      check('設定モーダルで FOV スライダーが動く（実キー入力）', Number(fovAfter) === Number(fovBefore) + 10 && fovLabel === `${fovAfter}°`, `${fovBefore} → ${fovAfter} (${fovLabel})`);
+      check('設定が localStorage に保存される', persisted.fov === Number(fovAfter) && persisted.quality === 'low' && persisted.timeOfDay === 'dusk');
+      await page.locator('#settings-modal .close-modal').click();
+      await sleep(150);
+      const resumeBox = await page.locator('#btn-resume').boundingBox();
+      if (resumeBox) await page.mouse.click(resumeBox.x + resumeBox.width / 2, resumeBox.y + resumeBox.height / 2);
+      await sleep(500);
+      const afterSettings = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), stats: window.__ew.getStats() }));
+      check('設定変更（FOV・時間帯・画質）が反映される', Math.abs(afterSettings.snap.fov - Number(fovAfter)) < 0.01 && afterSettings.snap.timeOfDay === 'dusk' && afterSettings.snap.quality === 'low', `fov=${afterSettings.snap.fov} time=${afterSettings.snap.timeOfDay} quality=${afterSettings.snap.quality} calls=${afterSettings.stats.calls}`);
+      // 設定を既定へ戻す
+      await page.evaluate(() => {
+        window.__ew.setTimeOfDay('night');
+        window.__ew.setQuality('high');
+      });
+      await sleep(200);
+    }
+
+    // 終了 → 最初から歩く → タイトルへ戻る の流れ
+    await page.keyboard.press('Escape');
+    await sleep(350);
+    let pauseVisibleEnd = await page.locator('#pause-screen').isVisible();
+    if (pauseVisibleEnd) {
+      await page.locator('#btn-end').click();
+      await sleep(350);
+      const endUi = await page.locator('#end-screen').isVisible();
+      const endState = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), lv: window.__ew.getAudioLevels() }));
+      check('散策を終了すると終了画面になり音が止まる', endUi && endState.snap.screen === 'ended' && endState.lv.masterRms === 0, `screen=${endState.snap.screen} rms=${endState.lv.masterRms}`);
+      await page.locator('#btn-restart').click();
+      await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
+      await sleep(500);
+      const restarted = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), lv: window.__ew.getAudioLevels() }));
+      check('「最初から歩く」でスタート地点に戻り音が再開する', Math.abs(restarted.snap.x - 0) < 0.6 && Math.abs(restarted.snap.z - 1.2) < 1.2 && restarted.snap.zone === 'A' && restarted.lv.masterRms > 0.0005, `pos=(${restarted.snap.x.toFixed(1)}, ${restarted.snap.z.toFixed(1)}) rms=${restarted.lv.masterRms.toFixed(4)}`);
+      await page.keyboard.press('Escape');
+      await sleep(350);
+      if (await page.locator('#pause-screen').isVisible()) {
+        await page.locator('#btn-to-title').click();
+        await sleep(400);
+        const titleBack = await page.locator('#title-screen').isVisible();
+        const titleState = await page.evaluate(() => ({ screen: window.__ew.getSnapshot().screen, lv: window.__ew.getAudioLevels() }));
+        check('タイトルへ戻れて音が止まる', titleBack && titleState.screen === 'title' && titleState.lv.masterRms === 0);
+      }
+    }
+
     const stats = await page.evaluate(() => window.__ew.getStats());
     console.log('STATS', JSON.stringify(stats));
 
@@ -365,7 +506,7 @@ async function main() {
     console.error('SMOKE ERROR', err);
     results.checks.push({ name: 'smoke exception', ok: false, detail: String(err) });
     try {
-      await page.screenshot({ path: path.join(shotsDir, 'M1_error.png') });
+      await page.screenshot({ path: path.join(shotsDir, 'error.png') });
     } catch {
       /* noop */
     }
