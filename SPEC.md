@@ -219,6 +219,7 @@
 - 動画は YouTube 上で視聴する。動画ファイルをダウンロードしてフレームを抜き出すこと・再配布することは、YouTube の規約上および権利面から行わない。参考画像が必要な場合は、利用条件が明確な公開写真・公式資料、または共有されたスクリーンショットを参照し、作品には取り込まない
 - この文書作成時点では、メタデータと概要欄のみ確認している
 - その他の参考: 東京メトロ/JR東日本の駅構内図、アトレ恵比寿公式、恵比寿ガーデンプレイス公式、Google マップ、国土地理院地図、OSM、現況写真。各サービスの利用規約・著作権を守る
+- **調査の主軸**: 公式・公的テキスト（駅構内図、フロアガイド、公式発表）、地図（OSM / 国土地理院）、公開静止画（利用条件が明確なもの）、提供スクリーンショット。動画 URL は「概要欄・チャプター・公開日・見どころ一覧・年次」の手掛かり（補助）として扱い、AI が動画を直接視聴できない前提で、確認できない場面は「未確認」と明記する
 
 ### 11.3 モデルルートと公開用の設定（一般化）
 
@@ -249,6 +250,8 @@
 - `docs/FINAL_REPORT.md`（最終結果と既知の限界）
 - `docs/BUILD_PLAYBOOK.md`（AI が最後まで実装するための手順書）
 - `AGENTS.md`（実装担当 AI 向けの入口・必読ドキュメントの案内）
+- `docs/SKILLS.md`（スキルの入手元・固定コミット・導入方法・ライセンス）
+- `scripts/install-skills.sh`（スキル再インストールスクリプト）
 - `README.md`、`CREDITS.md`、`LICENSE`
 - アセット: 再生成可能なもの（スクリプト＋実行に必要な生成物）
 
@@ -343,7 +346,8 @@ M0 は実装前に必ず行う。**M0 ではアプリのコードを書かない
 - **タグ**: マイルストーン通過時に対応する annotated tag（`m0`〜`m4`）を付ける（例: `git tag -a m1 -m "M1 縦切り完了"`）
 - **記録**: `docs/PROGRESS.md` に、日時、やったこと、判断、検証結果、次の一手、コミットハッシュまたはタグを残す
 - **コミット対象**: ソースコード、`docs/`、再生成可能なスクリプト、予算内の必要な生成物
-- **コミットしないもの**: `node_modules/`、`dist/`、`artifacts/` などの検証用画像・ログ、秘密情報（`.env` 等）、参考用の動画・写真・音声・第三者のスキルパック（`.gitignore` で除外）
+- **コミットしないもの**: `node_modules/`、`dist/`、`artifacts/` などの検証用画像・ログ、秘密情報（`.env` 等）、参考用の動画・写真・音声・第三者のスキルパック（`.opencode/skills/` は `.gitignore` で除外）
+- **スキル関連でコミットするもの**: 再インストール用の `scripts/install-skills.sh` と、入手元・固定コミット・ライセンスを記録した `docs/SKILLS.md`（スキル本体は含めない）
 - **公開リポジトリでの注意**: 個人を特定できる情報をコミットしない。作者メールは公開用（GitHub の noreply 等）にする
 - **リモート**: push はリモート設定済みで問題ない場合のみ行う。force push や公開履歴の書き換えはしない
 - **コミット前チェック**: `git status` / `git diff` で、個人情報・著作権物・不要な生成物・シークレットが混ざっていないことを確認する
@@ -356,19 +360,20 @@ M0 は実装前に必ず行う。**M0 ではアプリのコードを書かない
 - 実装開始時に必ずコアドキュメントを読む:
   `SPEC.md` → `docs/BUILD_PLAYBOOK.md` → `docs/PROGRESS.md` → `docs/RESEARCH.md` → `docs/ROUTE.md` → `docs/MAP.md` → `docs/VIEWPOINTS.md` → `docs/RUBRIC.md`
 - **コアドキュメントの指定**: 実装担当 AI には `SPEC.md` と `docs/BUILD_PLAYBOOK.md` を入口として、上記コアドキュメントを読んでから着手させる（`AGENTS.md` にも案内を置く）
+- **導入済みスキル**: スキル本体は `.opencode/skills/` に導入済み（gitignore 済み）。入手元・固定コミット・再インストール手順は `docs/SKILLS.md` と `scripts/install-skills.sh` を参照。実装開始用プロンプトは `docs/BUILD_PLAYBOOK.md` 第 1 節にあり、新しいセッションに貼るだけで始められる状態を保つ
 - 実装着手前に M0 の未確定事項（経路・階層・主役ゾーン・寸法・年次差など）を、公開情報・地図・写真・提供スクリーンショットで埋める。映像を見られない場合の代替手段は第 11.2 節に従う
 - **ユーザーへの都度確認はしない**。ブロッカー（アクセス不可、権利上使えない、仕様の矛盾など）がある場合のみ、試したこと・判断案・残りの作業を `docs/PROGRESS.md` に記録して報告し、進められる範囲は進める
 - 各マイルストーンで `docs/PROGRESS.md` を更新し、検証を通してから **Git にコミット・タグ付け** をして次へ進む
-- **利用可能なスキル（任意）**: three.js 開発・グラフィック・音・QA などのスキルが導入されている場合は、M1 以降の該当フェーズで参照してよい。スキルはリポジトリにコミットせず、ユーザー設定または `.gitignore` 済みのプロジェクト内ディレクトリに置く。**この SPEC と docs を最優先する**
+- **スキル（任意の道具）**: 導入済みスキルは M1 以降の該当フェーズで必要に応じて参照してよい（全部を一度に読み込まない）。スキルはリポジトリにコミットせず、`.gitignore` 済みの `.opencode/skills/` に置く。**この SPEC と docs を最優先する**
 
-### 推奨スキル（導入済みの場合の対応目安・任意）
+### 導入済みスキルのフェーズ対応（任意）
 
-| フェーズ | スキルの例 |
+| フェーズ | 導入済みスキル |
 |---|---|
-| 縦切り・操作 | `threejs-game-director`、`threejs-gameplay-systems`、`input-systems`、`camera-systems` |
-| 見た目・建築・夜景 | `threejs-aaa-graphics-builder`、`threejs-aaa-vfx-builder`、`threejs-procedural-architecture`、`threejs-atmosphere-aerial-perspective`、`threejs-lighting-and-gi`、`threejs-shadow-systems` |
+| 縦切り・操作 | `threejs-game-director`、`threejs-gameplay-systems`、`input-systems`、`camera-systems`、`level-design` |
+| 見た目・建築・夜景 | `threejs-aaa-graphics-builder`、`threejs-aaa-vfx-builder`、`threejs-procedural-architecture`、`threejs-lighting-and-gi`、`threejs-shadow-systems`、`threejs-exposure-color-grading` |
 | UI・デバッグ・QA | `threejs-game-ui-designer`、`threejs-debug-profiler`、`threejs-qa-release`、`web-game-playtest`、`performance-optimization` |
 | 音 | `audio-design` |
-| Blender 素材 | `blender-web-3d` など |
+| Blender 素材 | `blender-web-3d` |
 
-※ スキルは道具であり、なくても SPEC に従って実装できる。導入する場合は別途手順で行い、リポジトリには含めない。
+※ スキルは任意の道具であり、なくても SPEC に従って実装できる。入手元・固定コミット・再インストール手順・任意で追加できるスキルは `docs/SKILLS.md` を参照。API 依存の非表示スキル（`threejs-3d-generator` / `threejs-image-generator` / `threejs-audio-generator`）はこのプロジェクトでは使わない。

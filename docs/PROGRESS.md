@@ -16,6 +16,8 @@
   - `docs/MAP.md`（テンプレート）
   - `docs/VIEWPOINTS.md`（ヒーローショット候補）
   - `docs/RUBRIC.md`（評価基準ドラフト）
+  - `docs/SKILLS.md`（導入済みスキル・固定コミット・ライセンス・再インストール手順）
+  - `scripts/install-skills.sh`（スキル導入スクリプト）
   - `docs/PROGRESS.md`（このファイル）
   - `.gitignore`（node_modules / dist / artifacts / 秘密情報 / ローカルスキル等を除外）
 - アプリのコード: 未着手（M0 では書かない）
@@ -36,14 +38,15 @@
 - ノスタルジーは「かつてこの街を歩いた記憶」という一般化したフィクションとして表現する
 - Git 運用: `git init` 済み。マイルストーンごとにコミット＋タグ（`m0`〜`m4`）を付け、`docs/PROGRESS.md` に記録する（詳細は `SPEC.md` 第 18 章と `docs/BUILD_PLAYBOOK.md` 第 4 節）
 - 実装の進め方: 実装担当 AI が `SPEC.md` と `docs/BUILD_PLAYBOOK.md` を入口にコアドキュメントを読み、M0 の未確認を埋めてから M1〜M4 を自律的に作り切る。途中の都度確認はしない（ブロッカー時のみ記録して報告）
-- スキル: 任意。導入する場合はリポジトリにコミットせず、ユーザー設定または gitignore 済みの `.opencode/skills/` に置く
-- Git 履歴: 初回コミット `73a4159`（`docs: M0 初期ドキュメント作成（SPEC v0.2）`）。ローカル作者設定は `Ebisu Walk Builder <builder@example.invalid>`（公開用の汎用 identity。個人メールは使わない）
+- 調査方針: AI は動画の本編を視聴できない前提。動画 URL は概要欄・チャプター・公開日・見どころ一覧・年次差の手掛かり（補助）に留め、公式・公的テキスト、地図（OSM / 国土地理院）、公開静止画、提供スクリーンショットを主軸に調査する。動画のダウンロード・再配布は行わない
+- スキル: `.opencode/skills/` に **21 スキル**（うち API 依存 3 件は一覧非表示）を導入済み。入口は `threejs-game-director`。スキル本体はコミットせず（`.gitignore` 済み）、再インストールは `bash scripts/install-skills.sh`、詳細は `docs/SKILLS.md` を参照
+- Git 履歴: 初回コミット `73a4159`（`docs: M0 初期ドキュメント作成（SPEC v0.2）`）、`e0916dc`（`docs: PROGRESS に初回コミットを記録`）。ローカル作者設定は `Ebisu Walk Builder <builder@example.invalid>`（公開用の汎用 identity。個人メールは使わない）
 
 ---
 
 ## M0 の次のアクション
 
-1. 参考動画 4 本の内容を確認する（映像を見られる担当者・提供スクリーンショット・公開写真・地図・概要欄/チャプター/字幕。AI が直接視聴できない場合は代替手段で補い、未確認を明記）。タイムスタンプ付きで順路・場所・見え方・音の雰囲気を `docs/RESEARCH.md` に記録する
+1. 動画 1〜4 の概要欄・チャプター・公開日・見どころ一覧を整理し、映像確認が必要な場面は提供スクリーンショットや利用条件が明確な公開静止画で補う（確認できない場面は未確認と明記）。あわせて公式・公的テキスト、OSM / 国土地理院、公開静止画で順路・階層・形状・寸法を調べ、`docs/RESEARCH.md` に記録する
 2. 1番出口〜エスカレーター〜上階〜アトレ〜JR〜スカイウォーク〜屋外〜ガーデンプレイスの順路・階層・出口番号を確定し、`docs/ROUTE.md` と `docs/MAP.md` を埋める
 3. 公式・公的資料（駅構内図、アトレ公式、ガーデンプレイス公式、スカイウォーク案内など）と現況写真・地図を確認する
 4. クリスマス・イルミネーションの構成要素と年次差を確認し、参考にする年と創作部分を記録する
@@ -99,3 +102,17 @@
 - クリスマス・イルミネーションの年次差と、参考にする年
 - ガーデンプレイス内で高詳細にする主役ゾーンの選定
 - 実装（M1 以降）はまだ未着手
+
+
+---
+
+## 2026-12-18 追記（スキル導入・動画なし調査方針）
+
+- `scripts/install-skills.sh` と `docs/SKILLS.md` を追加し、`.opencode/skills/` にスキルを導入した
+  - 導入数: 21（一覧表示 18、API 依存 3 件は `metadata.opencode/autoinvoke: false` で非表示）
+  - 入手元・固定コミット・ライセンスは `docs/SKILLS.md` に記録
+  - ライセンス控えは `.opencode/skills/.licenses/`（gitignore 済み）
+- 調査方針を更新: 動画 URL は概要欄・チャプター・公開日・見どころ一覧・年次差の手掛かり（補助）とし、調査は公式・公的テキスト、地図、公開静止画、提供スクリーンショットを主軸にする
+- `SPEC.md` / `AGENTS.md` / `docs/BUILD_PLAYBOOK.md` / `docs/RESEARCH.md` / `README.md` に上記を反映
+- 確認: インストール済み SKILL.md 21 件、非表示 3 件、`git check-ignore -v .opencode/skills/threejs-game-director/SKILL.md` で除外を確認、`bash -n scripts/install-skills.sh` 成功
+- コミット: （この追記のコミット後に追記）

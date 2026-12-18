@@ -16,6 +16,7 @@
 6. `docs/MAP.md` — 平面・座標・寸法
 7. `docs/VIEWPOINTS.md` — ヒーローショットと参照視点
 8. `docs/RUBRIC.md` — 合格基準
+9. `docs/SKILLS.md` — 導入済みスキル・再インストール手順・ライセンス
 
 ---
 
@@ -33,12 +34,16 @@
 - docs/MAP.md
 - docs/VIEWPOINTS.md
 - docs/RUBRIC.md
+- docs/SKILLS.md
 
 SPEC.md を契約（最優先）として扱い、docs/BUILD_PLAYBOOK.md の手順に従って、M0 の未確認事項を埋めてから M1 → M2 → M3 → M4 まで作り切ってください。
 ユーザーへの都度確認は不要です。ブロッカーがある場合のみ、試したこと・判断案・残りの作業を docs/PROGRESS.md に記録して報告し、進められる範囲は進めてください。
 各マイルストーンでは検証を通し、docs/PROGRESS.md を更新し、git commit とタグ（m0〜m4）を付けてください。
 完了時は docs/FINAL_REPORT.md を書き、最終コミットとタグを残してください。
 参考動画・写真・ロゴ・実在の音声は参考のみにし、作品には取り込まないでください。個人を特定できる情報は書かないでください。実行時に外部 URL を読まないでください。
+
+調査について: あなたは動画の本編を直接視聴できない前提です。動画 URL は概要欄・チャプター・公開日・見どころ一覧の手掛かり（補助）として扱い、公式・公的テキスト、地図、公開静止画、提供スクリーンショットを中心に調べてください。確認できない場面は「未確認」と明記してください。
+スキルについて: 導入済みスキル（.opencode/skills/）を必要に応じて参照してください。入口は threejs-game-director です。詳細は docs/SKILLS.md を参照してください。
 ```
 
 ---
@@ -49,6 +54,7 @@ SPEC.md を契約（最優先）として扱い、docs/BUILD_PLAYBOOK.md の手�
 - **都度確認しない**: 進行上の確認は不要。ブロッカー時のみ記録して報告する
 - **記録と区別**: 事実・推定・創作を分けて書く。裏付けのない数値や形状を事実として書かない
 - **参考資料は素材にしない**: 動画・写真・ロゴ・実在の音声は参考・照合のみ。実行時に外部 URL を読まない
+- **動画の調査**: AI は動画の本編を視聴できない前提。動画は概要欄・チャプター・公開日・年次・見どころ一覧の手掛かり（補助）に留め、公式・公的テキスト、地図、公開静止画、提供スクリーンショットを主軸に調査する。動画のダウンロードや再配布はしない
 - **個人情報を書かない**: 氏名・住所・勤務先・学校・通学/通勤履歴・日付を含む個人的なエピソードは、コード・ドキュメント・コミットに含めない
 - **日本語**: ドキュメントとコミットメッセージは日本語で簡潔に
 - **壊さない**: コミットのたびに、その時点で利用可能な検証が通る状態にする
@@ -63,7 +69,8 @@ SPEC.md を契約（最優先）として扱い、docs/BUILD_PLAYBOOK.md の手�
 
 目的: 実装に必要な事実と設計を揃える（**M0 ではアプリのコードを書かない**）。
 
-- [ ] `docs/RESEARCH.md` の未確認項目を、公式サイト・駅構内図・フロアガイド・地図・現況写真・提供スクリーンショット等で埋める
+- [ ] `docs/RESEARCH.md` の未確認項目を、公式サイト・駅構内図・フロアガイド・地図・現況写真・提供スクリーンショット等で埋める（動画 URL は概要欄・チャプター・見どころ一覧の手掛かりに留め、本編視聴は前提にしない）
+- [ ] 形状・順路・寸法は、公式・公的テキスト、OSM / 国土地理院の地図、利用条件が明確な公開静止画（Wikimedia Commons 等）を中心に確認する
 - [ ] `docs/ROUTE.md`: 順路・階層・分岐・出口番号・所要時間・距離を確定する
 - [ ] `docs/MAP.md`: ローカル座標（原点・向き・1単位=1m）とゾーン・ランドマークの位置関係を書く
 - [ ] `docs/VIEWPOINTS.md`: ヒーローショットの撮影地点・画角・参照を書く
@@ -145,23 +152,27 @@ git tag -a m1 -m "M1 縦切り完了"
 - マイルストーン通過時は `m0`〜`m4` の annotated tag を付ける
 - `docs/PROGRESS.md` に、日時・やったこと・判断・検証結果・次の一手・コミットハッシュ／タグを残す
 - `.gitignore` で `node_modules/`、`dist/`、`artifacts/`、検証ログ、`.env`、`*.blend1`、`__pycache__/`、`.opencode/skills/` などを除外する
-- **コミットしないもの**: 参考動画・参考写真・ロゴ・実在の音声、第三者のスキルパック、個人情報、秘密情報、予算外の大きな生成物
+- **コミットしないもの**: 参考動画・参考写真・ロゴ・実在の音声、第三者のスキルパック（`.opencode/skills/`）、個人情報、秘密情報、予算外の大きな生成物
+- **スキル関連でコミットするもの**: `scripts/install-skills.sh` と `docs/SKILLS.md`（入手元・固定コミット・ライセンス。スキル本体は含めない）
 - 公開リポジトリでは作者メールに注意する（GitHub の noreply など公開用を使う）
 - push はリモート設定済みで問題ない場合のみ。force push や公開履歴の書き換えはしない
 - コミット前に `git status` / `git diff` を確認し、混入物がないことを確かめる
 
 ---
 
-## 5. スキル（任意・導入済みの場合）
+## 5. スキル（導入済み・任意の道具）
 
-- スキルは**道具であり必須ではない**。なくても SPEC と docs に従って実装できる
-- 導入する場合はリポジトリにコミットせず、ユーザー設定または gitignore 済みの `.opencode/skills/` 等に置く
+- スキルは**任意の道具**。なくても SPEC と docs に従って実装できる
+- **現在の導入状況（2026-12-18）**: `.opencode/skills/` に 21 スキル（うち API 依存 3 件は一覧非表示）。入手元・固定コミット・ライセンス・任意追加は `docs/SKILLS.md` を参照
+- スキル本体はリポジトリにコミットしない（`.gitignore` 済み）。再インストール・更新は `bash scripts/install-skills.sh` を実行し、`docs/SKILLS.md` を更新する
+- 入口は `threejs-game-director`。必要な専門スキルをフェーズに応じて読み込む（全部を一度に読み込まない）
 - 利用可能な場合の対応目安:
-  - 縦切り・操作: `threejs-game-director`、`threejs-gameplay-systems`、`input-systems`、`camera-systems`
-  - 見た目・建築・夜景: `threejs-aaa-graphics-builder`、`threejs-aaa-vfx-builder`、`threejs-procedural-architecture`、`threejs-atmosphere-aerial-perspective`、`threejs-lighting-and-gi`、`threejs-shadow-systems`
+  - 縦切り・操作: `threejs-game-director`、`threejs-gameplay-systems`、`input-systems`、`camera-systems`、`level-design`
+  - 見た目・建築・夜景: `threejs-aaa-graphics-builder`、`threejs-aaa-vfx-builder`、`threejs-procedural-architecture`、`threejs-lighting-and-gi`、`threejs-shadow-systems`、`threejs-exposure-color-grading`
   - UI・デバッグ・QA: `threejs-game-ui-designer`、`threejs-debug-profiler`、`threejs-qa-release`、`web-game-playtest`、`performance-optimization`
   - 音: `audio-design`
-  - Blender 素材: `blender-web-3d` など
+  - Blender 素材: `blender-web-3d`（Blender 4.0.2 で動作確認すること）
+- API 依存の非表示 3 スキル（`threejs-3d-generator` / `threejs-image-generator` / `threejs-audio-generator`）はこのプロジェクトでは使わない
 - スキルの内容と SPEC が食い違う場合は SPEC を優先する
 
 ---
@@ -179,7 +190,7 @@ git tag -a m1 -m "M1 縦切り完了"
 ## 7. 完了条件・最終成果物
 
 - `SPEC.md` 第 15 章の検証・完成条件を満たしている
-- `docs/RESEARCH.md` / `ROUTE.md` / `MAP.md` / `VIEWPOINTS.md` / `RUBRIC.md` が最新の状態になっている
+- `docs/RESEARCH.md` / `ROUTE.md` / `MAP.md` / `VIEWPOINTS.md` / `RUBRIC.md` / `SKILLS.md` が最新の状態になっている
 - `docs/FINAL_REPORT.md` に最終結果、証拠（スクリーンショット、テスト結果、予算）、既知の限界が書かれている
 - `README.md` に起動方法・操作方法・構成が書かれている
 - `CREDITS.md` に参考資料・ライブラリ・素材の出典がある
@@ -193,5 +204,5 @@ git tag -a m1 -m "M1 縦切り完了"
 ## 8. 付録: 実行環境の前提
 
 - Linux (aarch64)、Node.js 22、npm、Blender 4.0.2 headless、Playwright / Chromium
-- 参考資料の取得は公開情報のみ。動画は YouTube 上で視聴し、ファイルのダウンロードや再配布は行わない
+- 参考資料の取得は公開情報のみ。AI は動画の本編を直接視聴できない前提で、動画は概要欄・チャプター・公開日・見どころ一覧の補助として扱い、ファイルのダウンロードや再配布は行わない
 - `SPEC.md` と `docs/` は常に最新に保ち、実装と食い違ったら実装側を直すか、理由を記録して SPEC を改訂する

@@ -22,6 +22,13 @@
 7. [`docs/VIEWPOINTS.md`](./docs/VIEWPOINTS.md) — ヒーローショットの候補
 8. [`docs/RUBRIC.md`](./docs/RUBRIC.md) — 評価基準
 9. [`docs/PROGRESS.md`](./docs/PROGRESS.md) — 進捗と判断の記録
+10. [`docs/SKILLS.md`](./docs/SKILLS.md) — 導入済みスキル・再インストール手順・ライセンス
+11. [`scripts/install-skills.sh`](./scripts/install-skills.sh) — スキル再インストールスクリプト（スキル本体は `.opencode/skills/` に導入し gitignore）
+
+## 調査方針（動画の扱い）
+
+- AI は動画の本編を直接視聴できない前提です。動画 URL は**概要欄・チャプター・公開日・見どころ一覧の手掛かり（補助）**として残し、公式・公的テキスト（駅構内図・フロアガイド等）、地図（OSM / 国土地理院）、公開静止画、提供スクリーンショットを主軸に調査します
+- 動画のダウンロードや再配布は行いません。確認できない場面は「未確認」と明記します
 
 ## 実装を AI に最後まで任せるとき
 
@@ -35,7 +42,12 @@
 
 ### スキルについて
 
-three.js 開発・グラフィック・音・QA などのスキルは**任意の道具**です。なくても SPEC と docs で実装できます。導入する場合はリポジトリにコミットせず、ユーザー設定または gitignore 済みの `.opencode/skills/` などに置きます。対応目安は `SPEC.md` 第 19 章と `docs/BUILD_PLAYBOOK.md` 第 5 節にあります。
+three.js 開発・グラフィック・音・QA などのスキルは**任意の道具**です。なくても SPEC と docs で実装できます。
+
+- 2026-12-18 時点で **21 スキル**（うち API 依存 3 件は一覧非表示）を `.opencode/skills/` に導入済みです
+- スキル本体はリポジトリにコミットしません（`.gitignore` 済み）。入手元・固定コミット・ライセンス・フェーズ対応は [`docs/SKILLS.md`](./docs/SKILLS.md) を参照してください
+- 再インストール・更新は `bash scripts/install-skills.sh` で行います
+- 入口は `threejs-game-director`。必要に応じて該当フェーズのスキルを読み込みます（詳細は `SPEC.md` 第 19 章と `docs/BUILD_PLAYBOOK.md` 第 5 節）
 
 ## 扱いのルール（公開リポジトリ向け）
 
