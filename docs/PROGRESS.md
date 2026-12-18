@@ -115,4 +115,4 @@
 - 調査方針を更新: 動画 URL は概要欄・チャプター・公開日・見どころ一覧・年次差の手掛かり（補助）とし、調査は公式・公的テキスト、地図、公開静止画、提供スクリーンショットを主軸にする
 - `SPEC.md` / `AGENTS.md` / `docs/BUILD_PLAYBOOK.md` / `docs/RESEARCH.md` / `README.md` に上記を反映
 - 確認: インストール済み SKILL.md 21 件、非表示 3 件、`git check-ignore -v .opencode/skills/threejs-game-director/SKILL.md` で除外を確認、`bash -n scripts/install-skills.sh` 成功
-- コミット: （この追記のコミット後に追記）
+- コミット: `531edd2`（`docs: 動画なし調査方針とスキル導入を追加`）
