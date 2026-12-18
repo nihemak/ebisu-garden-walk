@@ -32,7 +32,7 @@ export interface World {
   };
 }
 
-const MAX_POINT_LIGHTS = 12;
+const MAX_POINT_LIGHTS = 16;
 
 export function createWorld(scene: THREE.Scene): World {
   const tex = createWorldTextures();
@@ -146,11 +146,15 @@ export function createWorld(scene: THREE.Scene): World {
   scene.add(moonHalo);
 
   // ---------- 基本ライト ----------
-  const hemi = new THREE.HemisphereLight('#6b82b0', '#2a1c12', 0.78);
+  // 夜でも「街全体が灯りに包まれている」明るさにするため、半球光と月明かりを底上げする
+  const hemi = new THREE.HemisphereLight('#93a9d6', '#4d3a2a', 1.28);
   scene.add(hemi);
-  const moonLight = new THREE.DirectionalLight('#a8c0ff', 0.58);
+  const moonLight = new THREE.DirectionalLight('#b9cdff', 0.82);
   moonLight.position.set(-180, 320, 240);
   scene.add(moonLight);
+  // 弱いながら全体を底上げする環境光（館内・路地のつぶれを防ぐ）
+  const ambient = new THREE.AmbientLight('#9fb2d4', 0.34);
+  scene.add(ambient);
 
   // ---------- ワールド構築 ----------
   buildStation(ctx);
@@ -211,49 +215,54 @@ export function createWorld(scene: THREE.Scene): World {
   });
 
   // ---------- フォグ・背景 ----------
-  const backgroundColor = new THREE.Color('#050912');
+  const backgroundColor = new THREE.Color('#0b1732');
   scene.background = backgroundColor;
-  const fog = new THREE.FogExp2('#0a1120', 0.0017);
+  // 霧は薄めにして、夜でも建物のファサードや窓明かりがくっきり見えるようにする
+  const fog = new THREE.FogExp2('#152440', 0.00095);
   scene.fog = fog;
 
   function setTimeOfDay(mode: TimeOfDay): void {
     if (mode === 'dusk') {
-      skyUniforms.topColor.value.set('#1b2b4f');
-      skyUniforms.horizonColor.value.set('#d98c5a');
-      skyUniforms.glowColor.value.set('#ffb46b');
-      fog.color.set('#4b3340');
-      fog.density = 0.0013;
-      hemi.color.set('#b8c7e6');
-      hemi.groundColor.set('#6a4630');
-      hemi.intensity = 1.05;
+      skyUniforms.topColor.value.set('#243a66');
+      skyUniforms.horizonColor.value.set('#e89a62');
+      skyUniforms.glowColor.value.set('#ffc07a');
+      fog.color.set('#5a3e48');
+      fog.density = 0.0009;
+      hemi.color.set('#cfd8ef');
+      hemi.groundColor.set('#7d5638');
+      hemi.intensity = 1.45;
+      ambient.color.set('#e6c8b0');
+      ambient.intensity = 0.32;
       moonLight.color.set('#ffc58e');
-      moonLight.intensity = 1.15;
+      moonLight.intensity = 1.35;
       moonLight.position.set(-260, 120, 200);
       starMat.opacity = 0.08;
       stars.visible = false;
       moon.visible = false;
       moonHalo.visible = false;
-      backgroundColor.set('#2b2338');
+      backgroundColor.set('#342a48');
       goldMat.opacity = 0.65;
       sparkleMat.opacity = 0.55;
       for (const p of activeLights) p.light.intensity = p.dusk;
     } else {
-      skyUniforms.topColor.value.set('#040817');
-      skyUniforms.horizonColor.value.set('#16233c');
-      skyUniforms.glowColor.value.set('#40301f');
-      fog.color.set('#0a1120');
-      fog.density = 0.0017;
-      hemi.color.set('#6b82b0');
-      hemi.groundColor.set('#2a1c12');
-      hemi.intensity = 0.78;
-      moonLight.color.set('#a8c0ff');
-      moonLight.intensity = 0.58;
+      skyUniforms.topColor.value.set('#0c1836');
+      skyUniforms.horizonColor.value.set('#2a4272');
+      skyUniforms.glowColor.value.set('#6a5238');
+      fog.color.set('#152440');
+      fog.density = 0.00095;
+      hemi.color.set('#9cb0dc');
+      hemi.groundColor.set('#503c2b');
+      hemi.intensity = 1.24;
+      ambient.color.set('#a3b6d8');
+      ambient.intensity = 0.34;
+      moonLight.color.set('#bfd2ff');
+      moonLight.intensity = 0.85;
       moonLight.position.set(-180, 320, 240);
       stars.visible = true;
       starMat.opacity = 0.85;
       moon.visible = true;
       moonHalo.visible = true;
-      backgroundColor.set('#050912');
+      backgroundColor.set('#0b1732');
       for (const p of activeLights) p.light.intensity = p.night;
     }
   }

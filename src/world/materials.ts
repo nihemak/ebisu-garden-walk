@@ -214,6 +214,9 @@ export function createWorldTextures(): WorldTextures {
     clockPlaza: { text: 'CLOCK PLAZA', sub: '時計広場', bg: '#301d18', fg: '#ffe9c6', accent: '#e8be7e' },
     centerPlaza: { text: 'CENTER PLAZA', sub: 'センター広場', bg: '#26201a', fg: '#ffedcf', accent: '#e2b779' },
     glassSquare: { text: 'GLASS SQUARE', sub: 'グラススクエア', bg: '#1e2830', fg: '#edf5fb', accent: '#accbe0' },
+    blueNote: { text: 'BLUE NOTE PLACE', sub: 'DINING & MUSIC', bg: '#151b2c', fg: '#eef2ff', accent: '#8fa8e8' },
+    cinema: { text: 'GARDEN CINEMA', sub: 'ミニシアター', bg: '#16251f', fg: '#eef7ef', accent: '#a9d8bd' },
+    hotel: { text: 'GARDEN HOTEL', sub: 'ホテル エントランス', bg: '#241d16', fg: '#fff2dc', accent: '#e2c08d' },
     gardenHall: { text: 'GARDEN HALL', sub: 'ガーデンホール', bg: '#33211f', fg: '#ffe6d2', accent: '#e2b196' },
     photoGallery: { text: 'PHOTO GALLERY', sub: '写真美術館', bg: '#1b222c', fg: '#e8eff7', accent: '#a8c1d8' },
     brickEnd: { text: 'BRICK END', sub: 'RESTAURANT & BAR', bg: '#2c1814', fg: '#ffe2b4', accent: '#dc9a63' },
@@ -221,6 +224,7 @@ export function createWorldTextures(): WorldTextures {
     towerLobby: { text: 'TOWER LOBBY', sub: 'タワー1階', bg: '#1d232c', fg: '#f2ead9', accent: '#cbb78d' },
     platanus: { text: 'PLATANUS STREET', sub: 'プラタナス通り', bg: '#251c15', fg: '#ffe7be', accent: '#e5bd7e' },
     chateauPlaza: { text: 'CHATEAU PLAZA', sub: 'シャトー広場', bg: '#2a2118', fg: '#fff1d6', accent: '#e6c58d' },
+    chateau: { text: 'LE CHATEAU', sub: 'フランス風レストラン', bg: '#2a1d18', fg: '#fff0d8', accent: '#e2bd86' },
     slope: { text: 'PROMENADE', sub: '坂道のプロムナード', bg: '#281c15', fg: '#ffe9c2', accent: '#e6bd7c' },
     market: { text: 'MARCHÉ', sub: 'クリスマスマルシェ', bg: '#2d1f16', fg: '#ffe8c4', accent: '#e5bc82' },
   };
@@ -357,6 +361,14 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
   }
   for (const [k, t] of Object.entries(tex.shops)) {
     M[`shop_${k}`] = new THREE.MeshBasicMaterial({ map: t });
+  }
+  // 低画質モードでは補助的なサインと店先テクスチャを間引いて描画コールを抑える
+  // （主要な誘導サインと代表的な店先は残す。マテリアル単位でマージされるため userData.lowHide で一括非表示になる）
+  for (const k of ['market', 'glassSquare', 'blueNote', 'cinema', 'hotel', 'gardenHall', 'chateauPlaza', 'gardenPlace', 'brewery']) {
+    if (M[`sign_${k}`]) M[`sign_${k}`].userData.lowHide = true;
+  }
+  for (const k of ['aoi', 'flower', 'kasa', 'record', 'studio', 'toy']) {
+    if (M[`shop_${k}`]) M[`shop_${k}`].userData.lowHide = true;
   }
   return M;
 }

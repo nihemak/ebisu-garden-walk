@@ -112,6 +112,7 @@ async function boot(): Promise<void> {
   let toastTimer: number | null = null;
   let playerTimeScale = 1;
   let renderEnabled = true;
+  let debugCam: { x: number; y: number; z: number; yaw: number; pitch: number; fov?: number } | null = null;
   let elapsed = 0;
   let lastTime = performance.now();
 
@@ -125,7 +126,8 @@ async function boot(): Promise<void> {
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  // 夜の街と館内が暗くつぶれないよう、露出をやや明るめに設定する
+  renderer.toneMappingExposure = 1.27;
   renderer.setClearColor('#050912', 1);
 
   const scene = new THREE.Scene();
@@ -189,6 +191,11 @@ async function boot(): Promise<void> {
         obj.name.startsWith('garden-people-')
       ) {
         obj.visible = !hideInLow;
+      }
+      // マテリアル単位の低画質非表示（背景のビル群・補助サイン・一部の店先・雪など）
+      if (obj instanceof THREE.Mesh) {
+        const mat = Array.isArray(obj.material) ? obj.material[0] : (obj.material as THREE.Material);
+        if (mat && mat.userData && mat.userData.lowHide === true) obj.visible = !hideInLow;
       }
     });
     world.setTimeOfDay(settings.timeOfDay);
@@ -633,6 +640,9 @@ async function boot(): Promise<void> {
     getHeroViews(): typeof HERO_VIEWS;
     jumpHero(index: number): void;
     teleport(x: number, z: number, yawDeg?: number, pitchDeg?: number): void;
+    setDebugCamera(cam: { x: number; y: number; z: number; yaw: number; pitch: number; fov?: number } | null): void;
+    probeCollision(x: number, z: number): { res: { x: number; z: number; hit: boolean }; near: string[] };
+    dumpMeshes(): { name: string; mat: string; map: string | null; visible: boolean; instanced: boolean; color: string | null; vertexColors: boolean }[];
     setTimeScale(scale: number): void;
     setTurnScale(scale: number): void;
     setRenderEnabled(on: boolean): void;
@@ -668,6 +678,41 @@ async function boot(): Promise<void> {
     jumpHero: (index) => jumpToHero(index),
     teleport: (x, z, yawDeg, pitchDeg = 0) => {
       controller.setPose(x, z, yawDeg ?? (controller.yaw * 180) / Math.PI, pitchDeg);
+    },
+    setDebugCamera: (cam) => {
+      debugCam = cam;
+    },
+    dumpMeshes: () => {
+      const out: { name: string; mat: string; map: string | null; visible: boolean; instanced: boolean; color: string | null; vertexColors: boolean }[] = [];
+      scene.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const mat = Array.isArray(o.material) ? o.material[0] : (o.material as THREE.Material & { map?: THREE.Texture; color?: THREE.Color });
+        let vis = true;
+        let cur: THREE.Object3D | null = o;
+        while (cur) {
+          if (!cur.visible) { vis = false; break; }
+          cur = cur.parent;
+        }
+        out.push({ name: o.name || '(noname)', mat: mat?.type ?? '?', map: mat && 'map' in mat && mat.map ? mat.map.uuid.slice(0, 6) : null, visible: vis, instanced: o instanceof THREE.InstancedMesh, color: mat && 'color' in mat && mat.color ? `#${mat.color.getHexString()}` : null, vertexColors: !!mat && mat.vertexColors === true });
+      });
+      return out;
+    },
+    probeCollision: (x, z) => {
+      const res = world.collision.resolve(x, z);
+      const near: string[] = [];
+      for (const b of world.collision.boxes) {
+        if (x > b.minX - 1 && x < b.maxX + 1 && z > b.minZ - 1 && z < b.maxZ + 1) near.push(`box:${b.tag}[${b.minX.toFixed(1)},${b.maxX.toFixed(1)}]x[${b.minZ.toFixed(1)},${b.maxZ.toFixed(1)}]`);
+      }
+      for (const w of world.collision.walls) {
+        const dx = w.x2 - w.x1;
+        const dz = w.z2 - w.z1;
+        const l2 = dx * dx + dz * dz || 1e-9;
+        let t = ((x - w.x1) * dx + (z - w.z1) * dz) / l2;
+        t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(x - (w.x1 + dx * t), z - (w.z1 + dz * t));
+        if (d < 2.5) near.push(`wall:${w.tag}@${d.toFixed(1)}[${w.x1.toFixed(1)},${w.z1.toFixed(1)}->${w.x2.toFixed(1)},${w.z2.toFixed(1)}]`);
+      }
+      return { res, near };
     },
     setTimeScale: (scale) => {
       playerTimeScale = Math.max(0.25, Math.min(12, scale));
@@ -818,6 +863,12 @@ async function boot(): Promise<void> {
       }
       camera.position.set(snap.x, snap.eyeY, snap.z);
       camera.rotation.set(snap.pitch, -snap.yaw, 0, 'YXZ');
+      if (debugCam) {
+        camera.position.set(debugCam.x, debugCam.y, debugCam.z);
+        camera.rotation.set((debugCam.pitch * Math.PI) / 180, (-debugCam.yaw * Math.PI) / 180, 0, 'YXZ');
+        camera.fov = debugCam.fov ?? camera.fov;
+        camera.updateProjectionMatrix();
+      }
       updateHud(snap);
     } else if (screen === 'paused') {
       // 一時停止中はカメラを保持

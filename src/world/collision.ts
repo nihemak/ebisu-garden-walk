@@ -55,6 +55,17 @@ export class CollisionWorld {
     this.addWall(x1 + nx * offset, z1 + nz * offset, x2 + nx * offset, z2 + nz * offset, tag);
   }
 
+  /** 多角形の外周に沿って壁を追加（建物の平面コライダー用。凹多角形も扱える） */
+  addPolygon(points: { x: number; z: number }[], tag?: string, closed = true): void {
+    const n = points.length;
+    const limit = closed ? n : n - 1;
+    for (let i = 0; i < limit; i++) {
+      const a = points[i];
+      const b = points[(i + 1) % n];
+      this.addWall(a.x, a.z, b.x, b.z, tag);
+    }
+  }
+
   /** ポリラインに沿った左右の壁を追加 */
   addPolylineWalls(points: { x: number; z: number }[], halfW: number, tag?: string): void {
     for (let i = 0; i < points.length - 1; i++) {

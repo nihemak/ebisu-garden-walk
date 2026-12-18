@@ -320,18 +320,19 @@ async function main() {
 
     // 動く歩道のテスト（自動移動・歩行帯で停止・復路）
     const sw = await page.evaluate(() => {
-      // スカイウォーク中点（中心線 (182, 267.5)、接線 (0.506, 0.862)、右法線 (-0.862, 0.506)）
-      const cx = 182;
-      const cz = 267.5;
-      const nx = -0.862;
-      const nz = 0.506;
+      // スカイウォーク第 1 区間の途中（中心線 (147.9, 226.0)、接線 (0.4012, 0.9160)、右法線 (-0.9160, 0.4012)）
+      // OSM 線形 (115.8,152.7)→(186.0,312.8) に沿った s=80m の地点
+      const cx = 147.9;
+      const cz = 226.0;
+      const nx = -0.916;
+      const nz = 0.4012;
       return {
         forward: { x: cx + nx * 0.8, z: cz + nz * 0.8 },
         walk: { x: cx + nx * 2.6, z: cz + nz * 2.6 },
         backward: { x: cx - nx * 0.8, z: cz - nz * 0.8 },
       };
     });
-    const yaw = (Math.atan2(0.506, -0.862) * 180) / Math.PI;
+    const yaw = (Math.atan2(0.4012, -0.916) * 180) / Math.PI;
     await page.evaluate(({ x, z, yaw }) => window.__ew.teleport(x, z, yaw, 0), { ...sw.forward, yaw });
     await sleep(400);
     let s0 = await page.evaluate(() => window.__ew.getSnapshot());
@@ -359,7 +360,7 @@ async function main() {
     check('復路レーンは駅方向へ自動で進む', s0.onBelt && s0.beltLane === 'backward' && dBack > 0.2, `移動 ${dBack.toFixed(2)}m lane=${s0.beltLane}`);
 
     // エスカレーターの自動搬送
-    await page.evaluate(() => window.__ew.teleport(18, 13, 125, 0));
+    await page.evaluate(() => window.__ew.teleport(18, 14.1, 129, 0));
     await sleep(300);
     s0 = await page.evaluate(() => window.__ew.getSnapshot());
     await sleep(1000);
@@ -381,7 +382,7 @@ async function main() {
       return { x: s.x, z: s.z, photo: s.photoMode, fov: s.fov };
     });
     check('P キーで写真モードに入り HUD が隠れる', photoOn === true && areaHidden);
-    check('写真モード中に 9 キーでヒーロービューへ移動する', Math.abs(afterHeroKey.x - 370) < 0.5 && Math.abs(afterHeroKey.z - 566) < 0.5, `(${afterHeroKey.x.toFixed(1)}, ${afterHeroKey.z.toFixed(1)})`);
+    check('写真モード中に 9 キーでヒーロービュー（センター広場）へ移動する', Math.abs(afterHeroKey.x - 393.0) < 0.5 && Math.abs(afterHeroKey.z - 515.5) < 0.5, `(${afterHeroKey.x.toFixed(1)}, ${afterHeroKey.z.toFixed(1)})`);
     await page.keyboard.press('KeyP');
     await sleep(180);
     const photoOff = await page.evaluate(() => window.__ew.getSnapshot().photoMode);
@@ -405,6 +406,24 @@ async function main() {
       check(`ヒーロービュー ${i + 1} の描画が暗すぎない・白飛びしない`, okPixels, stats ? `mean=${stats.mean} std=${stats.std} min=${stats.min} max=${stats.max}` : 'no stats');
       await page.screenshot({ path: path.join(shotsDir, `hero_${String(i + 1).padStart(2, '0')}.png`) });
     }
+    // 夜の館内・大屋根の明るさ検証（再構築 R1 の基準）:
+    // アトレ 3F（2）・スカイウォーク入口（4）・同中ほど（5）・センター広場 B1（9）は夜でも平均輝度 70 以上
+    const heroMean = (i) => heroStats.find((h) => h.i === i)?.mean ?? 0;
+    check(
+      '夜の屋内・大屋根のヒーロービューが十分に明るい（2,4,5,9 が平均 70 以上）',
+      heroMean(2) >= 70 && heroMean(4) >= 80 && heroMean(5) >= 90 && heroMean(9) >= 85,
+      `atre=${heroMean(2).toFixed(1)} skyEnter=${heroMean(4).toFixed(1)} skyMid=${heroMean(5).toFixed(1)} center=${heroMean(9).toFixed(1)}`,
+    );
+    check(
+      'どのヒーロービューも白飛びしすぎない（平均 210 以下・平均 25 以上）',
+      heroStats.every((h) => h.mean <= 210 && h.mean >= 25),
+      heroStats.map((h) => `${h.i}:${h.mean.toFixed(0)}`).join(' '),
+    );
+    check(
+      'スカイウォークは再構築前（平均 28 前後）より大幅に明るい',
+      heroMean(4) >= 90 && heroMean(5) >= 120,
+      `entrance=${heroMean(4).toFixed(1)} mid=${heroMean(5).toFixed(1)}`,
+    );
     await page.evaluate(() => window.__ew.setPhotoMode(false));
     await page.evaluate(() => window.__ew.setQuality('high'));
 

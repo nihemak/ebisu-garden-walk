@@ -12,7 +12,9 @@ import {
 } from './helpers';
 import {
   BELT,
+  CENTER_OPENING_HOLE,
   ESC_B,
+  GARDEN_Y,
   SKYWALK_HALF_W,
   SKYWALK_POINTS,
   SKYWALK_Y,
@@ -34,8 +36,22 @@ export function buildSkywalk(ctx: WorldContext): void {
   void total;
 
   // ---------- 床・天井・外装 ----------
+  // 床は明るいダイヤモンド柄の金属床。夜の館内でも足元がしっかり見えるよう発光を強める
+  const skyFloorMat = new THREE.MeshStandardMaterial({
+    map: ctx.tex.diamondFloor.clone(),
+    color: '#f4e6d2',
+    roughness: 0.55,
+    metalness: 0.08,
+    emissive: '#6e5f4c',
+    emissiveIntensity: 0.42,
+  });
+  // タイルの向き・繰り返しは addRibbon の UV に合わせる（テクスチャは Repeat 設定）
+  const sfMap = skyFloorMat.map as THREE.Texture;
+  sfMap.wrapS = THREE.RepeatWrapping;
+  sfMap.wrapT = THREE.RepeatWrapping;
+  sfMap.needsUpdate = true;
   addRibbon(scene, {
-    material: mats.diamondFloor,
+    material: skyFloorMat,
     points: pts,
     halfW: SKYWALK_HALF_W,
     y: () => SKYWALK_Y,
@@ -43,8 +59,8 @@ export function buildSkywalk(ctx: WorldContext): void {
     uvAcross: 2.4,
     name: 'skywalk-floor',
   });
-  // 天井（白〜薄灰・両面）
-  const ceilMat = new THREE.MeshStandardMaterial({ color: '#e3e8ef', roughness: 0.8, side: THREE.DoubleSide, emissive: '#4d5866', emissiveIntensity: 0.5 });
+  // 天井（明るい白〜薄灰・両面。発光を強めて館内の印象を明るく）
+  const ceilMat = new THREE.MeshStandardMaterial({ color: '#e8edf5', roughness: 0.78, side: THREE.DoubleSide, emissive: '#6f7c8f', emissiveIntensity: 0.66 });
   addRibbon(scene, {
     material: ceilMat,
     points: pts,
@@ -75,9 +91,9 @@ export function buildSkywalk(ctx: WorldContext): void {
   // ---------- 両側の腰壁・ガラス・上部帯 ----------
   for (const side of [1, -1]) {
     const off = side * (SKYWALK_HALF_W + 0.05);
-    // 腰壁（金属＋石調）
+    // 腰壁（明るい石調）
     addWallRibbon(scene, {
-      material: mats.stoneDark,
+      material: mats.stoneLight,
       points: pts,
       offset: off,
       height: 1.1,
@@ -102,9 +118,9 @@ export function buildSkywalk(ctx: WorldContext): void {
       y: () => SKYWALK_Y + 2.25,
       name: 'skywalk-midrail',
     });
-    // 上部の帯（天井との取り合い）
+    // 上部の帯（天井との取り合い。明るい化粧梁）
     addWallRibbon(scene, {
-      material: mats.metalDark,
+      material: mats.creamStone,
       points: pts,
       offset: off,
       height: 0.55,
@@ -153,17 +169,30 @@ export function buildSkywalk(ctx: WorldContext): void {
       sz: SKYWALK_HALF_W * 2 + 0.2,
       rotY,
     });
-    // 天井の細長い照明
+    // 天井の細長い照明（明るいライン照明を天井中央と左右に通す）
     ceilLampItems.push({
       x: p.x,
       y: CEIL_Y - 0.04,
       z: p.z,
-      sx: 0.22,
-      sy: 0.04,
-      sz: 2.6,
+      sx: 0.34,
+      sy: 0.05,
+      sz: 3.6,
       rotY,
     });
-    // 窓際のコーブ照明
+    for (const side of [1, -1]) {
+      const nx = -p.tz * side;
+      const nz = p.tx * side;
+      ceilLampItems.push({
+        x: p.x + nx * 2.2,
+        y: CEIL_Y - 0.04,
+        z: p.z + nz * 2.2,
+        sx: 0.14,
+        sy: 0.04,
+        sz: 3.8,
+        rotY,
+      });
+    }
+    // 窓際のコーブ照明（連続した発光帯で館内を明るく）
     for (const side of [1, -1]) {
       const nx = -p.tz * side;
       const nz = p.tx * side;
@@ -171,15 +200,25 @@ export function buildSkywalk(ctx: WorldContext): void {
         x: p.x + nx * (SKYWALK_HALF_W - 0.34),
         y: SKYWALK_Y + 3.02,
         z: p.z + nz * (SKYWALK_HALF_W - 0.34),
+        sx: 0.09,
+        sy: 0.16,
+        sz: 4.7,
+        rotY,
+      });
+      // 腰壁の上を照らす手元灯
+      windowLampItems.push({
+        x: p.x + nx * (SKYWALK_HALF_W - 0.22),
+        y: SKYWALK_Y + 1.18,
+        z: p.z + nz * (SKYWALK_HALF_W - 0.22),
         sx: 0.06,
         sy: 0.05,
-        sz: 2.3,
+        sz: 3.6,
         rotY,
       });
     }
   }
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, mullionItems, 'skywalk-mullions');
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalLight, ribItems, 'skywalk-ceiling-ribs');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.stoneLight, mullionItems, 'skywalk-mullions');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, ribItems, 'skywalk-ceiling-ribs');
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWhite, ceilLampItems, 'skywalk-ceiling-lamps');
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowSoft, windowLampItems, 'skywalk-window-lamps');
 
@@ -273,23 +312,53 @@ export function buildSkywalk(ctx: WorldContext): void {
     );
     signSide *= -1;
   }
-  // 点光源（暖色と寒色のミックス）
-  const sl1 = new THREE.PointLight('#ffe2bd', 130, 78, 1.5);
-  sl1.position.set(150, SKYWALK_Y + 2.9, 218);
-  scene.add(sl1);
-  ctx.addPointLight(sl1, 130, 98);
-  const sl2 = new THREE.PointLight('#ffe6c7', 120, 72, 1.5);
-  sl2.position.set(232, SKYWALK_Y + 2.9, 372);
-  scene.add(sl2);
-  ctx.addPointLight(sl2, 120, 90);
-  const sl3 = new THREE.PointLight('#ffe9cf', 20, 30, 1.8);
-  sl3.position.set(240, SKYWALK_Y + 2.9, 390);
-  scene.add(sl3);
-  ctx.addPointLight(sl3, 20, 16);
+  // 点光源（暖色と寒色のミックス。館内を十分に明るく保つため強めに設定）
+  const lightPositions: [number, string, number, number][] = [
+    [48, '#ffe2bd', 430, 108],
+    [150, '#ffe6c7', 440, 112],
+    [262, '#ffe9cf', 430, 112],
+  ];
+  for (const [sPos, color, intensity, dist] of lightPositions) {
+    const p = sampleSkywalkByS(sPos);
+    const pl = new THREE.PointLight(color, intensity, dist, 1.35);
+    pl.position.set(p.x, SKYWALK_Y + 2.9, p.z);
+    scene.add(pl);
+    ctx.addPointLight(pl, intensity, intensity * 0.72);
+  }
+  // 終点付近の補助灯
+  const pEndLight = sampleSkywalkByS(total - 14);
+  const slEnd = new THREE.PointLight('#fff0d6', 260, 46, 1.5);
+  slEnd.position.set(pEndLight.x, SKYWALK_Y + 2.9, pEndLight.z);
+  scene.add(slEnd);
+  ctx.addPointLight(slEnd, 260, 185);
 
   // ---------- 外の景色（JR線路・街・遠景） ----------
-  // 地表（建物の下の地面）
+  // 地表（建物の下の地面）。北側は駅周辺の低地、南側（ガーデンプレイス側）は高台の平地
   addPlane(scene, mats.asphalt, 320, 420, 190, -0.55, 300, 0, -Math.PI / 2, 'skywalk-ground-outside');
+  // 高台（標高約 30m）の地表。スカイウォーク終点付近で低地から持ち上がる。
+  // 坂道・センター広場の開口部（B1）をくり抜き、下の大屋根と中庭が隠れないようにする。
+  {
+    const shape = new THREE.Shape();
+    shape.moveTo(265, -413);
+    shape.lineTo(695, -413);
+    shape.lineTo(695, -783);
+    shape.lineTo(265, -783);
+    shape.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(CENTER_OPENING_HOLE[0].x, -CENTER_OPENING_HOLE[0].z);
+    for (let i = 1; i < CENTER_OPENING_HOLE.length; i++) hole.lineTo(CENTER_OPENING_HOLE[i].x, -CENTER_OPENING_HOLE[i].z);
+    hole.closePath();
+    shape.holes.push(hole);
+    const geo = new THREE.ShapeGeometry(shape);
+    geo.rotateX(-Math.PI / 2);
+    const plateauMat = new THREE.MeshStandardMaterial({ color: '#6f6557', roughness: 0.92, emissive: '#3b342b', emissiveIntensity: 0.45 });
+    const plateau = new THREE.Mesh(geo, plateauMat);
+    plateau.position.y = GARDEN_Y - 0.45;
+    plateau.name = 'skywalk-plateau-outside';
+    scene.add(plateau);
+  }
+  // 高台の縁（低地との段差を隠す擁壁）
+  addBox(scene, { material: mats.concreteDark, cx: 480, cz: 413, sx: 430, sz: 1.6, y0: -0.6, y1: GARDEN_Y - 0.4, name: 'skywalk-plateau-wall' });
   // JR線路（右側=西側に並走）
   const trackPath = offsetPoints(pts, 10.5);
   addRibbon(scene, {
@@ -445,93 +514,96 @@ export function buildSkywalk(ctx: WorldContext): void {
     },
   });
 
-  // ---------- 終点のエスカレーター（スカイウォーク → 地上） ----------
+  // ---------- 終点: 北入口ゲートへのレベルな着地スロープと横断アプローチ ----------
+  // ガーデンプレイスは高台（標高約 30m）にあり、スカイウォーク終点はほぼ同じ高さで着く。
+  // 終点から北入口ゲート（横断歩道の先）へ向かう短いアプローチと、左右の転落防止手すりを作る。
   const escPts: Vec2[] = [
     { x: ESC_B.x1, z: ESC_B.z1 },
     { x: ESC_B.x2, z: ESC_B.z2 },
   ];
   const escLen = Math.hypot(ESC_B.x2 - ESC_B.x1, ESC_B.z2 - ESC_B.z1);
   const escDir = new THREE.Vector2(ESC_B.x2 - ESC_B.x1, ESC_B.z2 - ESC_B.z1).normalize();
-  const escRight = new THREE.Vector2(-escDir.y, escDir.x);
-  const escLeft = new THREE.Vector2(escDir.y, -escDir.x);
+  // 着地面（石調の明るい舗装）
+  const landingMat = createPlaneMat(ctx.tex.stonePaving, 3, 2, { roughness: 0.82 });
   addRibbon(scene, {
-    material: mats.concreteDark,
+    material: landingMat,
     points: escPts,
-    halfW: ESC_B.halfW,
-    y: (s, tot) => ESC_B.y1 + ((ESC_B.y2 - ESC_B.y1) * s) / tot,
-    vScale: 3,
-    name: 'esc-b-floor',
+    halfW: 3.2,
+    y: () => SKYWALK_Y + 0.004,
+    vScale: 3.2,
+    uvAcross: 2,
+    name: 'skywalk-landing-approach',
   });
-  // ステップ
-  const stepCount = 40;
-  const stepItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
-  for (let i = 0; i < stepCount; i++) {
-    const f = (i + 0.5) / stepCount;
-    const s = f * escLen;
-    const cx = ESC_B.x1 + escDir.x * s;
-    const cz = ESC_B.z1 + escDir.y * s;
-    const cy = ESC_B.y1 + ((ESC_B.y2 - ESC_B.y1) * s) / escLen;
-    stepItems.push({ x: cx, y: cy + 0.03, z: cz, sx: ESC_B.halfW * 2 - 0.3, sy: 0.14, sz: 0.45, rotY: -Math.atan2(escDir.y, escDir.x) });
-  }
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, stepItems, 'esc-b-steps');
-  // ガラスと手すり・側壁コリダー
-  for (const side of [1, -1]) {
-    const off = side * (ESC_B.halfW + 0.15);
-    const o = side > 0 ? escLeft : escRight;
-    const pts2 = [
-      { x: ESC_B.x1 + o.x * off, z: ESC_B.z1 + o.y * off },
-      { x: ESC_B.x2 + o.x * off, z: ESC_B.z2 + o.y * off },
-    ];
+  // スカイウォーク終点の床パッチ（継ぎ目を塞ぐ）
+  addPlane(scene, mats.stonePaving, 9.4, 9.4, ESC_B.x1 - escDir.x * 0.6, SKYWALK_Y + 0.002, ESC_B.z1 - escDir.y * 0.6, Math.atan2(escDir.x, escDir.y), -Math.PI / 2, 'skywalk-end-patch');
+  // 左右の手すり・ガラス・側壁コライダー。終点の角から北入口ゲートの両柱へ向けてすぼまる漏斗形
+  const gateW = { x: 271.5, z: 463.5 };
+  const gateE = { x: 284.5, z: 459.8 };
+  const pEnd = sampleSkywalkByS(total);
+  // 終点の進行方向（右法線 = (-tz, tx)）。右側が西（線路側）、左側が東。
+  const endRight = { x: -pEnd.tz, z: pEnd.tx };
+  const endHalf = SKYWALK_HALF_W + 0.08;
+  const skyEndR = { x: pEnd.x + endRight.x * endHalf, z: pEnd.z + endRight.z * endHalf };
+  const skyEndL = { x: pEnd.x - endRight.x * endHalf, z: pEnd.z - endRight.z * endHalf };
+  const sidePairs: [{ x: number; z: number }, { x: number; z: number }][] = [
+    [skyEndR, gateW],
+    [skyEndL, gateE],
+  ];
+  for (const [a, b] of sidePairs) {
     addWallRibbon(scene, {
       material: mats.glassTint,
-      points: pts2,
+      points: [a, b],
       offset: 0,
       height: 1.05,
-      y: (s, tot) => ESC_B.y1 + ((ESC_B.y2 - ESC_B.y1) * s) / tot + 0.2,
-      name: 'esc-b-glass',
+      y: () => SKYWALK_Y + 0.18,
+      name: 'arrival-glass-rail',
     });
     addWallRibbon(scene, {
-      material: mats.metalDark,
-      points: pts2,
+      material: mats.metalLight,
+      points: [a, b],
       offset: 0,
-      height: 0.12,
-      y: (s, tot) => ESC_B.y1 + ((ESC_B.y2 - ESC_B.y1) * s) / tot + 1.25,
-      name: 'esc-b-handrail',
+      height: 0.1,
+      y: () => SKYWALK_Y + 1.23,
+      name: 'arrival-handrail',
     });
-    collision.addWall(pts2[0].x, pts2[0].z, pts2[1].x, pts2[1].z, 'esc-b-side');
+    collision.addWall(a.x, a.z, b.x, b.z, 'skywalk-arrival-side');
   }
-  // 上端の継ぎ目を塞ぐ + 床パッチ
-  const topOffsets = [
-    { x: ESC_B.x1 + escLeft.x * (ESC_B.halfW + 0.15), z: ESC_B.z1 + escLeft.y * (ESC_B.halfW + 0.15) },
-    { x: ESC_B.x1 + escRight.x * (ESC_B.halfW + 0.15), z: ESC_B.z1 + escRight.y * (ESC_B.halfW + 0.15) },
-  ];
-  const pEnd = sampleSkywalkByS(total);
-  const skyEndLeft = { x: pEnd.x - pEnd.tz * (SKYWALK_HALF_W + 0.08), z: pEnd.z + pEnd.tx * (SKYWALK_HALF_W + 0.08) };
-  const skyEndRight = { x: pEnd.x + pEnd.tz * (SKYWALK_HALF_W + 0.08), z: pEnd.z - pEnd.tx * (SKYWALK_HALF_W + 0.08) };
-  collision.addWall(skyEndLeft.x, skyEndLeft.z, topOffsets[1].x, topOffsets[1].z, 'skywalk-esc-seal-l');
-  collision.addWall(skyEndRight.x, skyEndRight.z, topOffsets[0].x, topOffsets[0].z, 'skywalk-esc-seal-r');
-  addPlane(scene, mats.diamondFloor, 8.6, 8.6, ESC_B.x1 + 0.4, SKYWALK_Y + 0.002, ESC_B.z1 + 0.6, 0, -Math.PI / 2, 'skywalk-end-patch');
-  // エスカレーターの屋根（外装）
-  addBox(scene, { material: mats.metalDark, cx: (ESC_B.x1 + ESC_B.x2) / 2, cz: (ESC_B.z1 + ESC_B.z2) / 2 + 0.6, sx: 5.2, sy: 2.6, sz: 24, y0: 6.4, y1: 9.0, rotY: 0, name: 'esc-b-canopy' });
-  // 終点の頭上サイン（地上から見上げる・進行方向の先）
-  addSign(
-    scene,
-    mats.sign_gardenPlace,
-    5.4,
-    1.35,
-    ESC_B.x2 - escDir.x * 1.2,
-    3.4,
-    ESC_B.z2 - escDir.y * 1.2,
-    Math.atan2(-escDir.x, -escDir.y),
-    'sign-garden-place-exit',
-  );
-  // 地面の着地パッド（スカイウォーク終点の歩道）
-  addPlane(scene, createPlaneMat(ctx.tex.stonePaving, 7, 5, { roughness: 0.88 }), 14, 10, ESC_B.x2 + 1.0, 0.004, ESC_B.z2 - 0.5, 0, -Math.PI / 2, 'skywalk-landing');
-  // 着地地点の灯り
-  ctx.addSparkle(ESC_B.x2, 2.8, ESC_B.z2);
-  // 着地地点の街灯風ポスト
-  addBox(scene, { material: mats.metalDark, cx: ESC_B.x2 + 4.6, cz: ESC_B.z2 - 1.6, sx: 0.14, sz: 0.14, y0: 0, y1: 4.1, name: 'skywalk-lamp-post' });
-  addBox(scene, { material: mats.glowSoft, cx: ESC_B.x2 + 4.6, cz: ESC_B.z2 - 1.6, sx: 0.42, sy: 0.42, sz: 0.42, y0: 4.0, y1: 4.45, name: 'skywalk-lamp-head' });
+  // 終点フレーム（白い門型アーチ）。ゲートの目印になる明るいアーチ
+  const frameH = 4.6;
+  for (const p of [skyEndR, skyEndL]) {
+    addBox(scene, { material: mats.stoneLight, cx: p.x, cz: p.z, sx: 0.42, sz: 0.42, y0: SKYWALK_Y, y1: SKYWALK_Y + frameH });
+    addBox(scene, { material: mats.glowSoft, cx: p.x, cz: p.z, sx: 0.3, sy: 0.3, sz: 0.3, y0: SKYWALK_Y + frameH + 0.05, y1: SKYWALK_Y + frameH + 0.35 });
+    ctx.addSparkle(p.x, SKYWALK_Y + frameH + 0.2, p.z);
+  }
+  {
+    const mid = { x: (skyEndR.x + skyEndL.x) / 2, z: (skyEndR.z + skyEndL.z) / 2 };
+    addBox(scene, {
+      material: mats.stoneLight,
+      cx: mid.x,
+      cz: mid.z,
+      sx: endHalf * 2 + 0.9,
+      sy: 0.5,
+      sz: 0.45,
+      y0: SKYWALK_Y + frameH - 0.1,
+      y1: SKYWALK_Y + frameH + 0.4,
+      rotY: Math.atan2(endRight.z, endRight.x) + Math.PI / 2,
+    });
+    addSign(scene, mats.sign_gardenPlace, 5.6, 1.4, mid.x - escDir.x * 0.25, SKYWALK_Y + frameH - 0.85, mid.z - escDir.y * 0.25, Math.atan2(-escDir.x, -escDir.y), 'sign-garden-place-exit');
+    for (let i = 0; i < 19; i++) {
+      const t = i / 18 - 0.5;
+      ctx.addGold(mid.x + endRight.x * t * (endHalf * 2 + 0.6), SKYWALK_Y + frameH + 0.35, mid.z + endRight.z * t * (endHalf * 2 + 0.6));
+    }
+  }
+  // 北入口ゲートの両柱（街灯付き。夜でも北入口が明るく見える）
+  for (const p of [gateW, gateE]) {
+    addBox(scene, { material: mats.stoneDark, cx: p.x, cz: p.z, sx: 0.5, sz: 0.5, y0: SKYWALK_Y, y1: SKYWALK_Y + 4.4, name: 'north-gate-post' });
+    addBox(scene, { material: mats.glowSoft, cx: p.x, cz: p.z, sx: 0.55, sy: 0.55, sz: 0.55, y0: SKYWALK_Y + 4.4, y1: SKYWALK_Y + 4.95, name: 'north-gate-lamp' });
+    ctx.addSparkle(p.x, SKYWALK_Y + 4.65, p.z);
+  }
+  // 終点の街灯風ポスト
+  addBox(scene, { material: mats.metalDark, cx: gateE.x + 1.8, cz: gateE.z - 2.4, sx: 0.14, sz: 0.14, y0: SKYWALK_Y, y1: SKYWALK_Y + 4.1, name: 'skywalk-lamp-post' });
+  addBox(scene, { material: mats.glowSoft, cx: gateE.x + 1.8, cz: gateE.z - 2.4, sx: 0.42, sy: 0.42, sz: 0.42, y0: SKYWALK_Y + 4.0, y1: SKYWALK_Y + 4.45, name: 'skywalk-lamp-head' });
+  void escLen;
   void rng;
 }
 

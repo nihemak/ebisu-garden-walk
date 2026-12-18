@@ -153,8 +153,12 @@ export function addRibbon(scene: THREE.Object3D, opts: RibbonOpts): THREE.Mesh {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  const mat = opts.material.clone();
-  if (opts.side) mat.side = opts.side;
+  // マテリアルは共有し、side の上書きがあるときだけ複製する（描画コール削減のため）
+  let mat = opts.material;
+  if (opts.side) {
+    mat = opts.material.clone();
+    mat.side = opts.side;
+  }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = opts.name ?? 'ribbon';
   scene.add(mesh);

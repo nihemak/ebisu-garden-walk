@@ -12,11 +12,18 @@
 - **Wikipedia 日本語版**「恵比寿駅」「恵比寿ガーデンプレイス」
   - 出典: https://ja.wikipedia.org/wiki/恵比寿駅 、 https://ja.wikipedia.org/wiki/恵比寿ガーデンプレイス
   - ライセンス: CC BY-SA 4.0（要約・参照のみ。本文の転載はしていません）
+- **サッポロ不動産開発「恵比寿ガーデンプレイス」物件ページ**（https://www.sapporo-re.jp/portfolio/ygp/ 、`ygp-tower/`）
+  - タワーの階数・高さ・延床面積（多目的ホールを含む）・標高約 30m の高台という記述、公式エリアマップ画像（`map_ygp.webp` など）を**閲覧のみ**して、配置と施設の意味づけの確認に使用。画像・本文の転載はしていません
+- **アトレ恵比寿 公式サイト**（https://www.atre.co.jp/ebisu/ 、本館・西館フロアガイド）
+  - フロア構成と本館 3F フロア図 SVG を**閲覧のみ**し、館内構成の参考に使用。画像・SVG・本文の転載はしていません
 - **OpenStreetMap contributors**
-  - 出典: https://www.openstreetmap.org/
+  - 出典: https://www.openstreetmap.org/ （© OpenStreetMap contributors）
   - ライセンス: Open Data Commons Open Database License (ODbL)
-  - 出口ノード・スカイウォークの歩道形状・建物外形・道路線形を参照し、ローカル座標の換算に使用。地図データの再配布はしていません
-- **国土地理院・その他の公的地図** — 必要に応じた確認対象（本リポジトリへの地図データの取り込みなし）
+  - 出口ノード・スカイウォーク（way 682737411 / 753708508）・くすのき通り（92249574）・プラタナス通り（1467908326 / 92197461）・建物外形（93182025 / 343173486 / 343173487 / 93182041 / 93182035 / 93182038 / 93182036 / 343173484 / 93182033 / 187289869 / 220455217 ほか）・線路・道路線形を参照し、R1 のローカル座標・当たり判定・地図形状の換算に使用。OSM の生データ・タイル画像・地図データの再配布はしていません
+- **国土地理院 標高 API**（1m レーザ標高）
+  - 出典: 国土地理院ウェブサイト（https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php）
+  - 駅前・アトレ線上・JR 東口・スカイウォーク区間・くすのき通り・北入口・時計広場・タワー・センター広場周辺・プラタナス通り・ホテル・写真美術館などの標高を測定し、R1 の高さ設計（相対高）の根拠に使用。数値は調査メモとして記載しているのみで、標高データそのものの再配布はしていません
+- **その他の公的地図・公式マップ** — 恵比寿ガーデンプレイス公式アクセスマップ（`map1.png` / `map2.png`）、公式センタープラザ フロアマップ PDF、公式イベントページ（1094・1095・1121）の公開静止画、公式アクセス手順写真を**閲覧のみ**して照合に使用。画像・PDF の取り込み・再配布はしていません
 
 ### 参考動画（reference only・映像・音声・サムネイルは不使用）
 
@@ -31,7 +38,9 @@
 
 ### 公開静止画（参照のみ・画像は不使用）
 
-Wikimedia Commons の以下のファイルを構図・光・素材感の参考として**閲覧のみ**しました。各ファイルのライセンス（CC BY / CC BY-SA 等）は Commons のファイルページに従います。画像ファイルは作品にもリポジトリにも含めていません。
+R1 再調査では、Wikimedia Commons の下記ファイルに加えて、公式イベントページの公開静止画、公式アクセスの手順写真、公開地図・フロア図、画像検索で見つかった公開静止画（時計広場のツリーとパビリオン、センター広場のガラス屋根とシャンデリア、坂道のプロムナード、シャトー、BRICK END、スカイウォーク内外観など）を**閲覧のみ**し、構図・光・素材感のメモだけを残しました。画像ファイルは作品にもリポジトリにも含めていません。
+
+Wikimedia Commons の以下のファイルを構図・光・素材感の参考として**閲覧のみ**しました。各ファイルのライセンス（CC BY / CC BY-SA 等）は Commons のファイルページに従います。
 
 - `Lustre Baccarat, Yebisu Garden Place.jpg` / `Lustre Baccarat, Yebisu Garden Place -64199.jpeg`
 - `Christmas illuminations in Yebisu Garden Place.jpg` / `Christmas illuminations in Yebisu Garden Place 2.jpg` / `Christmas illuminations in Yebisu Garden Place 3.jpg`
@@ -40,7 +49,7 @@ Wikimedia Commons の以下のファイルを構図・光・素材感の参考�
 
 ## 素材・音
 
-- **3D モデル・テクスチャ・看板・店名**: すべて TypeScript（three.js）のコードによる手続き生成・CanvasTexture です。Blender 等の既成モデルや参考画像は取り込んでいません。店名・看板の名称（AOI BOOKS、KISSA LUMI、PAN & CO.、FLOWER ATELIER、SWEETS MIMOSA、TEA ROOM KASA、RECORD & COFFEE、BAKERY HINATA、STUDIO SORA、CAVE DE VIN、LITTLE TOY BOX、MIMOSA FLORIST など）はすべて創作です。実在の店舗ロゴ・広告・商品名・ブランド名は使用していません
+- **3D モデル・テクスチャ・看板・店名**: すべて TypeScript（three.js）のコードによる手続き生成・CanvasTexture です。Blender 等の既成モデルや参考画像は取り込んでいません。店名・看板の名称（AOI BOOKS、KISSA LUMI、PAN & CO.、FLOWER ATELIER、SWEETS MIMOSA、TEA ROOM KASA、RECORD & COFFEE、BAKERY HINATA、STUDIO SORA、CAVE DE VIN、LITTLE TOY BOX、MIMOSA FLORIST、CLOCK PLAZA、CENTER PLAZA、GLASS SQUARE、BLUE NOTE PLACE、LE CHATEAU、GARDEN CINEMA、GARDEN HALL、PHOTO GALLERY、BRICK END、GARDEN HOTEL、TOWER LOBBY、PLATANUS STREET、CHATEAU PLAZA、GARDEN PLACE など）はすべて創作です。実在の店舗ロゴ・広告・商品名・ブランド名は使用していません
 - **音**: すべて Web Audio API によるオリジナル合成です（環境音6レイヤー、足音、動く歩道のモーター音・ベルトの継ぎ目、時計塔の鐘、BGM、チャイム）。実在の駅アナウンス・発車メロディ・店内BGM・動画音声は録音も模倣もしていません。アナウンス風音声はブラウザの Web Speech API（SpeechSynthesis）による創作の一般的な文言で、利用不可の環境ではテロップ＋チャイムにフォールバックします
 - **フォント**: システムフォント（Hiragino / Yu Gothic / Noto Sans JP / system-ui 等）のみ。外部フォントは読み込みません
 - **画像・動画・音声ファイル**: リポジトリに含まれるアセットファイルはありません（実行時にすべてコード生成）

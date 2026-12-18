@@ -132,9 +132,15 @@ export function buildStation(ctx: WorldContext): void {
   // 南のパラペット
   collision.addWall(-3.2, 13.2, 11.4, 13.2, 'station-south');
   // 東壁（エスカレーター開口部を空ける）
-  // エスカレーター中心線 (8,6)->(28,20)。x=11.4 との交点付近の縁
-  collision.addWall(11.4, -2.7, 11.4, 5.9, 'station-east-n');
-  collision.addWall(11.4, 10.2, 11.4, 13.2, 'station-east-s');
+  // エスカレーター中心線 (8,6)->(40,31.8) が x=11.4 を横切る位置と幅から開口部を計算する
+  const escGapT = (11.4 - ESC_A.x1) / (ESC_A.x2 - ESC_A.x1);
+  const escGapZc = ESC_A.z1 + (ESC_A.z2 - ESC_A.z1) * escGapT;
+  const escHorizLen = Math.hypot(ESC_A.x2 - ESC_A.x1, ESC_A.z2 - ESC_A.z1);
+  const escGapHalfZ = ((ESC_A.halfW + 0.55) * escHorizLen) / (ESC_A.x2 - ESC_A.x1);
+  const escGapZ0 = escGapZc - escGapHalfZ - 0.15;
+  const escGapZ1 = escGapZc + escGapHalfZ + 0.15;
+  collision.addWall(11.4, -2.7, 11.4, escGapZ0, 'station-east-n');
+  collision.addWall(11.4, escGapZ1, 11.4, 13.2, 'station-east-s');
 
   // ============================================================
   // Zone A: エスカレーター（1番出口正面 → 3階）
@@ -145,7 +151,7 @@ export function buildStation(ctx: WorldContext): void {
   const escLeft = new THREE.Vector2(escDir.y, -escDir.x);
   // 床（エスカレーターの踏み面のベース）
   addRibbon(scene, {
-    material: mats.concreteDark,
+    material: mats.stone,
     points: [
       { x: ESC_A.x1, z: ESC_A.z1 },
       { x: ESC_A.x2, z: ESC_A.z2 },
@@ -166,7 +172,7 @@ export function buildStation(ctx: WorldContext): void {
     const cy = ESC_A.y1 + ((ESC_A.y2 - ESC_A.y1) * s) / escLen;
     stepItems.push({ x: cx, y: cy + 0.03, z: cz, sx: 3.5, sy: 0.14, sz: 0.42, rotY: -Math.atan2(escDir.y, escDir.x) });
   }
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, stepItems, 'escalator-steps');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalLight, stepItems, 'escalator-steps');
   // ステップの黄色い縁取り
   const stepEdgeItems = stepItems.map((it) => ({
     x: it.x + escLeft.x * 1.62 + escDir.x * 0.0,
@@ -209,8 +215,8 @@ export function buildStation(ctx: WorldContext): void {
   // 駅ロビーの東壁上の開口部とエスカレーター側壁の隙間を塞ぐ
   const baseLeft = { x: ESC_A.x1 + escLeft.x * (ESC_A.halfW + 0.15), z: ESC_A.z1 + escLeft.y * (ESC_A.halfW + 0.15) };
   const baseRight = { x: ESC_A.x1 + escRight.x * (ESC_A.halfW + 0.15), z: ESC_A.z1 + escRight.y * (ESC_A.halfW + 0.15) };
-  collision.addWall(baseLeft.x, baseLeft.z, 11.4, 5.9, 'escalator-seal-left');
-  collision.addWall(baseRight.x, baseRight.z, 11.4, 10.2, 'escalator-seal-right');
+  collision.addWall(baseLeft.x, baseLeft.z, 11.4, escGapZ0, 'escalator-seal-left');
+  collision.addWall(baseRight.x, baseRight.z, 11.4, escGapZ1, 'escalator-seal-right');
   // エスカレーターの壁・天井の建築（明るい石調の吹き抜け）
   const escWallH = 7.5;
   // 左壁（ESCの進行方向に対して左=北東側）と右壁
@@ -259,10 +265,10 @@ export function buildStation(ctx: WorldContext): void {
   }
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowSoft, escCeilLamps, 'escalator-ceiling-lamps');
   // 1番出口の地上を暖かく照らす点光源
-  const exitLight = new THREE.PointLight('#ffd6a2', 90, 32, 1.6);
+  const exitLight = new THREE.PointLight('#ffd6a2', 170, 40, 1.5);
   exitLight.position.set(4.5, 4.3, 4.2);
   scene.add(exitLight);
-  ctx.addPointLight(exitLight, 90, 62);
+  ctx.addPointLight(exitLight, 170, 120);
   // 出口1の地上とエスカレーター上端の継ぎ目を塞ぐ壁
   const topLeft = { x: ESC_A.x2 + escLeft.x * (ESC_A.halfW + 0.55), z: ESC_A.z2 + escLeft.y * (ESC_A.halfW + 0.55) };
   const topRight = { x: ESC_A.x2 + escRight.x * (ESC_A.halfW + 0.55), z: ESC_A.z2 + escRight.y * (ESC_A.halfW + 0.55) };
@@ -295,8 +301,8 @@ export function buildStation(ctx: WorldContext): void {
     uvAcross: 2,
     name: 'atre-floor',
   });
-  // 天井（明るいクリーム色・両面）
-  const atreCeilMat = new THREE.MeshStandardMaterial({ color: '#e8ddc7', roughness: 0.85, side: THREE.DoubleSide, emissive: '#4a3f2d', emissiveIntensity: 0.45 });
+  // 天井（明るいクリーム色・両面。夜でも館内が明るく見えるよう発光を強める）
+  const atreCeilMat = new THREE.MeshStandardMaterial({ color: '#f6ecd8', roughness: 0.82, side: THREE.DoubleSide, emissive: '#8d7a58', emissiveIntensity: 0.95 });
   addRibbon(scene, {
     material: atreCeilMat,
     points: atrePts,
@@ -305,6 +311,26 @@ export function buildStation(ctx: WorldContext): void {
     vScale: 4,
     uvAcross: 2,
     name: 'atre-ceiling',
+  });
+  // 床の明るさを底上げする淡いタイルの重ね（発光寄りの明るい店舗床）
+  const atreFloorBrightMat = new THREE.MeshStandardMaterial({
+    color: '#fff3dd',
+    roughness: 0.42,
+    metalness: 0.04,
+    emissive: '#6b5c45',
+    emissiveIntensity: 0.55,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  addRibbon(scene, {
+    material: atreFloorBrightMat,
+    points: atrePts,
+    halfW: ATRE.halfW - 0.05,
+    y: () => ATRE.y + 0.004,
+    vScale: 3.6,
+    uvAcross: 2,
+    name: 'atre-floor-bright',
   });
   // 両側の壁（店先の背面）
   for (const off of [ATRE.halfW + 0.3, -(ATRE.halfW + 0.3)]) {
@@ -381,20 +407,35 @@ export function buildStation(ctx: WorldContext): void {
     }
     lightStripItems.push({ x: cx + atreDir.x * 4.1, y: ATRE.y + atreCeilH - 0.06, z: cz + atreDir.y * 4.1, sx: 0.16, sy: 0.05, sz: 3.2, rotY: rotYBeam });
   }
+  // 左右の壁の高い位置に連続したコーブ照明（館内全体を明るく見せる発光帯）
+  for (const side of [1, -1]) {
+    const off = side * (ATRE.halfW - 0.08);
+    const cxm = ATRE.x1 + atreDir.x * (atreLen * 0.5) + atreRight.x * off;
+    const czm = ATRE.z1 + atreDir.y * (atreLen * 0.5) + atreRight.y * off;
+    lightStripItems.push({ x: cxm, y: ATRE.y + 3.12, z: czm, sx: atreLen - 2, sy: 0.14, sz: 0.07, rotY: rotYBeam });
+    // 床に沿った裾の明かり（足元のウォールウォッシャー）
+    const cx2 = ATRE.x1 + atreDir.x * (atreLen * 0.5) + atreRight.x * side * (ATRE.halfW - 0.14);
+    const cz2 = ATRE.z1 + atreDir.y * (atreLen * 0.5) + atreRight.y * side * (ATRE.halfW - 0.14);
+    lightStripItems.push({ x: cx2, y: ATRE.y + 0.12, z: cz2, sx: atreLen - 2.5, sy: 0.09, sz: 0.05, rotY: rotYBeam });
+  }
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, beamItems, 'atre-beams');
   addInstances(scene, new THREE.SphereGeometry(1, 12, 8), mats.glowSoft, lampItems, 'atre-pendants');
   addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 6), mats.metalBrass, lampRodItems, 'atre-pendant-rods');
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWhite, lightStripItems, 'atre-light-strips');
 
-  // 天井の点光源（暖色）
-  const l1 = new THREE.PointLight('#ffd9a8', 140, 95, 1.5);
-  l1.position.set(72, ATRE.y + 4.0, 92);
+  // 天井の点光源（暖色。夜でも館内全体が明るく見えるよう強化）
+  const l1 = new THREE.PointLight('#ffd9a8', 300, 110, 1.4);
+  l1.position.set(64, ATRE.y + 3.9, 70);
   scene.add(l1);
-  ctx.addPointLight(l1, 140, 100);
-  const l2 = new THREE.PointLight('#ffe0b5', 90, 40, 1.6);
-  l2.position.set(102, ATRE.y + 3.8, 130);
+  ctx.addPointLight(l1, 300, 210);
+  const l2 = new THREE.PointLight('#ffe0b5', 240, 82, 1.45);
+  l2.position.set(95, ATRE.y + 3.8, 119);
   scene.add(l2);
-  ctx.addPointLight(l2, 90, 66);
+  ctx.addPointLight(l2, 240, 170);
+  const l2b = new THREE.PointLight('#ffe2b8', 150, 46, 1.55);
+  l2b.position.set(43.5, ATRE.y + 3.6, 38.5);
+  scene.add(l2b);
+  ctx.addPointLight(l2b, 150, 105);
 
   // 通路のベンチ・植栽（左右の壁際。中心は空ける）
   const benchItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
@@ -491,10 +532,10 @@ export function buildStation(ctx: WorldContext): void {
   const windowZ = 132 + atreRight.y * (ATRE.halfW - 0.6);
   addPlane(scene, mats.glowBlue, 5.5, 1.9, windowX, ATRE.y + 2.2, windowZ, Math.atan2(-atreRight.x, -atreRight.y), 0, 'jr-window');
   // 改札内側の明かり（点光源）
-  const l3 = new THREE.PointLight('#bcd7ff', 20, 20, 2.0);
-  l3.position.set(98, ATRE.y + 3.2, 126);
+  const l3 = new THREE.PointLight('#cfe2ff', 70, 30, 1.8);
+  l3.position.set(99, ATRE.y + 3.2, 127);
   scene.add(l3);
-  ctx.addPointLight(l3, 20, 16);
+  ctx.addPointLight(l3, 70, 50);
 
   // ============================================================
   // 人の気配（抽象的なシルエット・顔なし）
@@ -505,14 +546,15 @@ export function buildStation(ctx: WorldContext): void {
   const personSpots: { x: number; z: number; y: number }[] = [
     { x: 2.4, z: 8.2, y: 0 },
     { x: 5.5, z: 7.4, y: 0 },
-    { x: 44, z: 46, y: ATRE.y },
-    { x: 58, z: 59, y: ATRE.y },
-    { x: 67, z: 64, y: ATRE.y },
-    { x: 77, z: 82, y: ATRE.y },
-    { x: 86, z: 97, y: ATRE.y },
-    { x: 92, z: 108, y: ATRE.y },
-    { x: 107, z: 124, y: ATRE.y },
-    { x: 111, z: 134, y: ATRE.y },
+    // アトレ 3 階の通路に沿って配置（中心線から左右に少しずらす）
+    { x: 46.2, z: 43.2, y: ATRE.y },
+    { x: 56.6, z: 61.6, y: ATRE.y },
+    { x: 66.2, z: 68.2, y: ATRE.y },
+    { x: 78.2, z: 95.8, y: ATRE.y },
+    { x: 88.6, z: 111.2, y: ATRE.y },
+    { x: 94.6, z: 119.6, y: ATRE.y },
+    { x: 106.8, z: 139.8, y: ATRE.y },
+    { x: 111.8, z: 147.6, y: ATRE.y },
   ];
   for (const p of personSpots) {
     const col = rng.pick(coatColors);
