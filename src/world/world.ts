@@ -1,0 +1,286 @@
+import * as THREE from 'three';
+import { CollisionWorld } from './collision';
+import { createWorldMaterials, createWorldTextures } from './materials';
+import type { PointLightEntry, Updatable, WorldContext } from './context';
+import { addPoints } from './helpers';
+import { buildStation } from './station';
+import { buildSkywalk } from './skywalk';
+import { GardenProps } from './garden_common';
+import { buildGardenApproach } from './garden_approach';
+import { buildGardenPlaza } from './garden_plaza';
+import { buildGardenFacilities } from './garden_facilities';
+import { buildGardenStreet } from './garden_street';
+import { buildGardenFinale } from './garden_finale';
+import { createRng } from './rng';
+import { mergeStaticMeshes } from './merge';
+
+export type TimeOfDay = 'night' | 'dusk';
+
+export interface World {
+  scene: THREE.Scene;
+  collision: CollisionWorld;
+  updatables: Updatable[];
+  setTimeOfDay(mode: TimeOfDay): void;
+  getPointLightCount(): number;
+  update(dt: number, elapsed: number): void;
+  stats: {
+    goldPoints: number;
+    sparklePoints: number;
+    redPoints: number;
+    pointLights: number;
+    updatables: number;
+  };
+}
+
+const MAX_POINT_LIGHTS = 8;
+
+export function createWorld(scene: THREE.Scene): World {
+  const tex = createWorldTextures();
+  const mats = createWorldMaterials(tex);
+  const collision = new CollisionWorld();
+  const updatables: Updatable[] = [];
+  const pointLights: PointLightEntry[] = [];
+  const beltMaterials: { material: THREE.MeshStandardMaterial; speed: number; scale: number }[] = [];
+  const goldPoints: number[] = [];
+  const sparklePoints: number[] = [];
+  const redPoints: number[] = [];
+
+  const addPointLight = (light: THREE.PointLight, night: number, dusk = night * 0.6): THREE.PointLight => {
+    pointLights.push({ light, night, dusk });
+    return light;
+  };
+
+  const ctx: WorldContext = {
+    scene,
+    collision,
+    mats,
+    tex,
+    updatables,
+    goldPoints,
+    sparklePoints,
+    redPoints,
+    pointLights,
+    beltMaterials,
+    addPointLight,
+    addGold: (x, y, z) => goldPoints.push(x, y, z),
+    addSparkle: (x, y, z) => sparklePoints.push(x, y, z),
+    addRed: (x, y, z) => redPoints.push(x, y, z),
+  };
+
+  // ---------- シェーダースカイ ----------
+  const skyUniforms = {
+    topColor: { value: new THREE.Color('#040817') },
+    horizonColor: { value: new THREE.Color('#16233c') },
+    glowColor: { value: new THREE.Color('#40301f') },
+  };
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 horizonColor;
+      uniform vec3 glowColor;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = clamp(d.y, -0.2, 1.0);
+        float t = smoothstep(-0.05, 0.62, h);
+        vec3 col = mix(horizonColor, topColor, t);
+        // 地平線の街明かり（西〜南方向に淡く）
+        float glow = pow(max(0.0, 1.0 - abs(h) * 3.2), 3.0) * (0.35 + 0.65 * max(0.0, d.x * 0.4 - d.z * 0.6));
+        col += glowColor * glow;
+        // 天頂のわずかな青み
+        col += vec3(0.01, 0.02, 0.05) * smoothstep(0.3, 1.0, h);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1100, 32, 16), skyMat);
+  skyDome.name = 'sky-dome';
+  skyDome.frustumCulled = false;
+  scene.add(skyDome);
+
+  // 星（Points、夜のみ強く）
+  const rngStars = createRng(9911);
+  const starPositions: number[] = [];
+  for (let i = 0; i < 900; i++) {
+    const theta = rngStars.range(0, Math.PI * 2);
+    const phi = rngStars.range(0.06, Math.PI * 0.46);
+    const r = 1000;
+    starPositions.push(Math.cos(theta) * Math.cos(phi) * r, Math.sin(phi) * r, Math.sin(theta) * Math.cos(phi) * r);
+  }
+  const starMat = new THREE.PointsMaterial({
+    map: tex.dot,
+    size: 1.9,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0.85,
+    color: '#d7e4ff',
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const stars = addPoints(scene, starPositions, starMat, 'stars');
+  stars.frustumCulled = false;
+
+  // 月（控えめな光の円盤）
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(12, 24, 16), new THREE.MeshBasicMaterial({ color: '#e6edf8', fog: false }));
+  moon.position.set(-240, 360, -620);
+  moon.name = 'moon';
+  scene.add(moon);
+  const moonHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: tex.glow, color: '#cfe0ff', transparent: true, opacity: 0.35, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }),
+  );
+  moonHalo.scale.set(110, 110, 1);
+  moonHalo.position.copy(moon.position);
+  scene.add(moonHalo);
+
+  // ---------- 基本ライト ----------
+  const hemi = new THREE.HemisphereLight('#6b82b0', '#2a1c12', 0.78);
+  scene.add(hemi);
+  const moonLight = new THREE.DirectionalLight('#a8c0ff', 0.58);
+  moonLight.position.set(-180, 320, 240);
+  scene.add(moonLight);
+
+  // ---------- ワールド構築 ----------
+  buildStation(ctx);
+  buildSkywalk(ctx);
+  const props = new GardenProps(ctx);
+  buildGardenApproach(ctx, props);
+  buildGardenPlaza(ctx, props);
+  buildGardenFacilities(ctx, props);
+  buildGardenStreet(ctx, props);
+  buildGardenFinale(ctx, props);
+  props.flush(scene);
+
+  // ---------- 静的なメッシュをマテリアル単位で統合し、ドローコールを削減 ----------
+  mergeStaticMeshes(scene);
+
+  // ---------- 点光源の数を予算内に絞る（上位のみ有効化） ----------
+  pointLights.sort((a, b) => Math.max(b.night, b.dusk) - Math.max(a.night, a.dusk));
+  const activeLights = pointLights.slice(0, MAX_POINT_LIGHTS);
+  for (const p of pointLights) {
+    if (!activeLights.includes(p)) {
+      p.light.intensity = 0;
+      p.light.visible = false;
+      if (p.light.parent) p.light.parent.remove(p.light);
+    }
+  }
+
+  // ---------- イルミネーション（Points 一括描画） ----------
+  const makeGlowMat = (color: string, size: number): THREE.PointsMaterial =>
+    new THREE.PointsMaterial({
+      map: tex.glow,
+      size,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      color,
+      toneMapped: false,
+    });
+  const goldMat = makeGlowMat('#ffc56b', 0.42);
+  const sparkleMat = makeGlowMat('#fff2d2', 0.6);
+  const redMat = makeGlowMat('#ff6a4a', 0.55);
+  const goldCloud = addPoints(scene, goldPoints, goldMat, 'illumination-gold');
+  const sparkleCloud = addPoints(scene, sparklePoints, sparkleMat, 'illumination-sparkle');
+  const redCloud = addPoints(scene, redPoints, redMat, 'illumination-red');
+  for (const p of [goldCloud, sparkleCloud, redCloud]) {
+    p.frustumCulled = false;
+    p.renderOrder = 2;
+  }
+
+  // 光の粒の控えめな瞬き
+  updatables.push({
+    update(_dt, elapsed) {
+      goldMat.opacity = 0.86 + 0.1 * Math.sin(elapsed * 1.7);
+      sparkleMat.opacity = 0.8 + 0.16 * Math.sin(elapsed * 2.4 + 0.8);
+      redMat.opacity = 0.8 + 0.14 * Math.sin(elapsed * 1.1 + 1.7);
+    },
+  });
+
+  // ---------- フォグ・背景 ----------
+  const backgroundColor = new THREE.Color('#050912');
+  scene.background = backgroundColor;
+  const fog = new THREE.FogExp2('#0a1120', 0.0017);
+  scene.fog = fog;
+
+  function setTimeOfDay(mode: TimeOfDay): void {
+    if (mode === 'dusk') {
+      skyUniforms.topColor.value.set('#1b2b4f');
+      skyUniforms.horizonColor.value.set('#d98c5a');
+      skyUniforms.glowColor.value.set('#ffb46b');
+      fog.color.set('#4b3340');
+      fog.density = 0.0013;
+      hemi.color.set('#b8c7e6');
+      hemi.groundColor.set('#6a4630');
+      hemi.intensity = 1.05;
+      moonLight.color.set('#ffc58e');
+      moonLight.intensity = 1.15;
+      moonLight.position.set(-260, 120, 200);
+      starMat.opacity = 0.08;
+      stars.visible = false;
+      moon.visible = false;
+      moonHalo.visible = false;
+      backgroundColor.set('#2b2338');
+      goldMat.opacity = 0.65;
+      sparkleMat.opacity = 0.55;
+      for (const p of activeLights) p.light.intensity = p.dusk;
+    } else {
+      skyUniforms.topColor.value.set('#040817');
+      skyUniforms.horizonColor.value.set('#16233c');
+      skyUniforms.glowColor.value.set('#40301f');
+      fog.color.set('#0a1120');
+      fog.density = 0.0017;
+      hemi.color.set('#6b82b0');
+      hemi.groundColor.set('#2a1c12');
+      hemi.intensity = 0.78;
+      moonLight.color.set('#a8c0ff');
+      moonLight.intensity = 0.58;
+      moonLight.position.set(-180, 320, 240);
+      stars.visible = true;
+      starMat.opacity = 0.85;
+      moon.visible = true;
+      moonHalo.visible = true;
+      backgroundColor.set('#050912');
+      for (const p of activeLights) p.light.intensity = p.night;
+    }
+  }
+  setTimeOfDay('night');
+
+  return {
+    scene,
+    collision,
+    updatables,
+    setTimeOfDay,
+    getPointLightCount: () => activeLights.length,
+    update(dt, elapsed) {
+      // ベルトの模様を流す
+      for (const b of beltMaterials) {
+        if (b.material.map) {
+          b.material.map.offset.y -= (b.speed * dt) / b.scale;
+          b.material.map.offset.y = ((b.material.map.offset.y % 1) + 1) % 1;
+        }
+      }
+      for (const u of updatables) u.update(dt, elapsed);
+    },
+    stats: {
+      goldPoints: goldPoints.length / 3,
+      sparklePoints: sparklePoints.length / 3,
+      redPoints: redPoints.length / 3,
+      pointLights: activeLights.length,
+      updatables: updatables.length,
+    },
+  };
+}

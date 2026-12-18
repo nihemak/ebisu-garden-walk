@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1220" />
+    <link rel="icon" href="data:," />
+    <title>恵比寿ガーデンプレイス クリスマスウォーク</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" aria-label="恵比寿ガーデンプレイス クリスマスウォーク 3D シーン"></canvas>
+
+      <!-- 常時表示の最小 HUD -->
+      <div id="hud" class="hud hidden" aria-live="polite">
+        <div id="area-label" class="area-label"></div>
+        <div id="crosshair" class="crosshair" aria-hidden="true"></div>
+        <div id="belt-indicator" class="belt-indicator hidden">動く歩道</div>
+        <div id="toast" class="toast hidden" role="status"></div>
+        <div id="photo-hint" class="photo-hint hidden">写真モード — P / Esc で戻る</div>
+        <div id="voice-caption" class="voice-caption hidden" role="status"></div>
+      </div>
+
+      <!-- タイトル画面 -->
+      <section id="title-screen" class="overlay title-screen">
+        <div class="title-panel">
+          <p class="eyebrow">冬の夕方から夜の、ひとり散歩</p>
+          <h1>恵比寿ガーデンプレイス<br /><span>クリスマスウォーク</span></h1>
+          <p class="lead">
+            東京メトロ日比谷線 恵比寿駅 1番出口から、アトレ恵比寿、JR恵比寿駅東口、
+            恵比寿スカイウォークを抜けて、冬の灯りのガーデンプレイスへ。<br />
+            シャンパンゴールドのイルミネーションと、静かな夜の空気を歩く追体験です。
+          </p>
+          <div class="title-actions">
+            <button id="btn-start" class="primary" type="button">散策をはじめる</button>
+            <button id="btn-help" type="button">操作説明</button>
+            <button id="btn-settings" type="button">設定</button>
+            <button id="btn-credits" type="button">クレジット</button>
+          </div>
+          <p class="hint">
+            クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。
+          </p>
+          <p class="small-note">
+            本作は公開情報をもとにしたオリジナルの追体験作品です（公式・非公式を問わず、施設・鉄道会社とは関係ありません）。
+            実在のロゴ・店舗名・音声は使用していません。
+          </p>
+        </div>
+      </section>
+
+      <!-- 一時停止メニュー -->
+      <section id="pause-screen" class="overlay hidden">
+        <div class="panel">
+          <h2>一時停止</h2>
+          <p class="muted">散策を続けますか？</p>
+          <div class="panel-actions">
+            <button id="btn-resume" class="primary" type="button">散策を続ける</button>
+            <button id="btn-pause-help" type="button">操作説明</button>
+            <button id="btn-pause-settings" type="button">設定</button>
+            <button id="btn-pause-credits" type="button">クレジット</button>
+            <button id="btn-to-title" type="button">タイトルへ戻る</button>
+            <button id="btn-end" type="button">散策を終了する</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 終了画面 -->
+      <section id="end-screen" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">散策、おつかれさまでした</p>
+          <h2>また、冬の夜に。</h2>
+          <p class="muted">
+            歩いた距離と時間の記録は、あなたの歩幅や立ち止まった時間で変わります。<br />
+            もう一度、別の道から歩き直すこともできます。
+          </p>
+          <div class="panel-actions">
+            <button id="btn-restart" class="primary" type="button">最初から歩く</button>
+            <button id="btn-end-title" type="button">タイトルへ戻る</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 操作説明 -->
+      <section id="help-modal" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="panel">
+          <h2 id="help-title">操作説明</h2>
+          <ul class="controls-list">
+            <li><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>・<span class="keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span> 歩く</li>
+            <li><span class="keys"><kbd>マウス</kbd></span> 見回す（Pointer Lock。ドラッグでも可）</li>
+            <li><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span> 左右を向く / <span class="keys"><kbd>R</kbd><kbd>F</kbd></span> 上下を見る</li>
+            <li><span class="keys"><kbd>Shift</kbd></span> 少し速く歩く / <span class="keys"><kbd>Space</kbd></span> 押している間その場で立ち止まる</li>
+            <li><span class="keys"><kbd>M</kbd></span> ミュート切替</li>
+            <li><span class="keys"><kbd>P</kbd></span> 写真モード / 写真モード中は <span class="keys"><kbd>1</kbd>〜<kbd>9</kbd><kbd>0</kbd><kbd>-</kbd></span> でヒーロービューに移動</li>
+            <li><span class="keys"><kbd>Esc</kbd></span> 一時停止・設定・タイトルへ戻る</li>
+          </ul>
+          <p class="muted small">
+            スカイウォークでは動く歩道のレーンに乗ると自動で進みます。歩行帯を歩く・立ち止まる・降りることも自由です。
+            移動は順路を強制しません。振り返って駅側へ戻ることもできます。
+          </p>
+          <div class="panel-actions">
+            <button class="primary close-modal" type="button" data-close="help-modal">閉じる</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 設定 -->
+      <section id="settings-modal" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="panel settings-panel">
+          <h2 id="settings-title">設定</h2>
+          <div class="settings-grid">
+            <label for="set-fov">視野角（FOV）<span id="val-fov">70°</span></label>
+            <input id="set-fov" type="range" min="55" max="95" step="1" value="70" />
+
+            <label for="set-sensitivity">マウス感度<span id="val-sensitivity">1.0</span></label>
+            <input id="set-sensitivity" type="range" min="0.3" max="2.0" step="0.1" value="1.0" />
+
+            <label for="set-master">全体音量<span id="val-master">80%</span></label>
+            <input id="set-master" type="range" min="0" max="100" step="1" value="80" />
+
+            <label for="set-bgm">BGM<span id="val-bgm">45%</span></label>
+            <input id="set-bgm" type="range" min="0" max="100" step="1" value="45" />
+
+            <label for="set-ambient">環境音<span id="val-ambient">75%</span></label>
+            <input id="set-ambient" type="range" min="0" max="100" step="1" value="75" />
+
+            <label for="set-sfx">効果音<span id="val-sfx">70%</span></label>
+            <input id="set-sfx" type="range" min="0" max="100" step="1" value="70" />
+
+            <label for="set-voice">アナウンス（音声）<span id="val-voice">70%</span></label>
+            <input id="set-voice" type="range" min="0" max="100" step="1" value="70" />
+
+            <label for="set-quality">画質</label>
+            <select id="set-quality">
+              <option value="high" selected>高（既定）</option>
+              <option value="medium">中</option>
+              <option value="low">低</option>
+            </select>
+
+            <label for="set-time">時間帯</label>
+            <select id="set-time">
+              <option value="night" selected>夜（イルミネーション点灯後）</option>
+              <option value="dusk">夕方（薄暮）</option>
+            </select>
+
+            <label for="set-mute">ミュート</label>
+            <label class="check"><input id="set-mute" type="checkbox" /> 音を消す（M キーでも切替）</label>
+          </div>
+          <p class="muted small">設定はこのブラウザに保存されます。画質を下げると描画負荷を抑えられます。</p>
+          <div class="panel-actions">
+            <button class="primary close-modal" type="button" data-close="settings-modal">閉じる</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- クレジット -->
+      <section id="credits-modal" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+        <div class="panel credits-panel">
+          <h2 id="credits-title">クレジット</h2>
+          <p class="credits-title">恵比寿ガーデンプレイス クリスマスウォーク</p>
+          <p class="muted small">
+            公開情報をもとに構成したオリジナルの 3D 散策体験（フィクション）です。
+            施設・鉄道事業者・店舗・ブランドとは関係ありません。
+          </p>
+          <h3>調査・参考（参照のみ・素材は不使用）</h3>
+          <ul class="credits-list">
+            <li>恵比寿ガーデンプレイス公式サイト（アクセス・施設案内・バリアフリールート・2026 イルミネーション／Baccarat ETERNAL LIGHTS 情報）</li>
+            <li>Wikipedia「恵比寿駅」「恵比寿ガーデンプレイス」（CC BY-SA 4.0、要約・参照のみ）</li>
+            <li>OpenStreetMap contributors（© OpenStreetMap contributors, ODbL — 地図データは参照と座標換算のみ、再配布していません）</li>
+            <li>Wikimedia Commons の公開写真（構図・雰囲気の参照のみ。画像は取り込んでいません）</li>
+            <li>参考動画 ID: PEQXwUvCBIY / AIUZO46xCD8 / H1eK-iEpr0A / N3Cx3AlWIMM（概要欄・チャプターの参照のみ。映像・音声は不使用）</li>
+          </ul>
+          <h3>制作</h3>
+          <ul class="credits-list">
+            <li>3D 造形・テクスチャ・看板: すべてコードで手続き生成（実在のロゴ・広告・店舗名は不使用）</li>
+            <li>音: Web Audio API によるオリジナル合成、Web Speech API による創作のアナウンス風音声</li>
+            <li>ライブラリ: three.js / Vite / TypeScript</li>
+          </ul>
+          <div class="panel-actions">
+            <button class="primary close-modal" type="button" data-close="credits-modal">閉じる</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ローディング -->
+      <div id="loading" class="loading">
+        <div class="loading-inner">
+          <div class="loading-mark" aria-hidden="true"></div>
+          <p id="loading-text">冬の街を準備しています…</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
