@@ -125,10 +125,10 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     });
   }
   // 横断歩道の両側の境界（車道へ出ないための見えない壁）とガードレール
-  const crossingEdges = [279.3, 290.7];
-  for (const ex of crossingEdges) {
-    collision.addWall(ex, 469.0, ex, 486.6, 'crossing-edge');
-  }
+  // 西側はエスカレーター着地地点（約 x280〜284, z472〜474）と接続するため z=473.6 から
+  collision.addWall(290.7, 469.0, 290.7, 486.6, 'crossing-edge-e');
+  collision.addWall(279.3, 473.6, 279.3, 486.6, 'crossing-edge-w');
+  collision.addWall(280.08, 473.96, 279.3, 473.6, 'landing-seal-w');
   // 道路両縁のガードレール（横断歩道の開口部を除く）
   const railItems: InstanceItem[] = [];
   const postItems: InstanceItem[] = [];
@@ -176,6 +176,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
 
   // 北側歩道のフェンス（スカイウォーク着地付近を囲う）
   addGuardrail(266, 472.6, 277.6, 472.6);
+  addGuardrail(284.0, 472.3, 291.5, 472.0);
   addGuardrail(291.5, 472.0, 310, 466.9);
   addGuardrail(264.5, 468, 264.5, 476);
   addGuardrail(312, 462, 312, 470);

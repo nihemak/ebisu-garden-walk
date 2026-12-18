@@ -111,6 +111,7 @@ async function boot(): Promise<void> {
   let lastDragY = 0;
   let toastTimer: number | null = null;
   let playerTimeScale = 1;
+  let renderEnabled = true;
   let elapsed = 0;
   let lastTime = performance.now();
 
@@ -633,6 +634,8 @@ async function boot(): Promise<void> {
     jumpHero(index: number): void;
     teleport(x: number, z: number, yawDeg?: number, pitchDeg?: number): void;
     setTimeScale(scale: number): void;
+    setTurnScale(scale: number): void;
+    setRenderEnabled(on: boolean): void;
     setPhotoMode(on: boolean): void;
     setTimeOfDay(mode: TimeOfDay): void;
     setQuality(q: Quality): void;
@@ -668,6 +671,12 @@ async function boot(): Promise<void> {
     },
     setTimeScale: (scale) => {
       playerTimeScale = Math.max(0.25, Math.min(12, scale));
+    },
+    setTurnScale: (scale) => {
+      controller.turnSpeedScale = Math.max(0.05, Math.min(1, scale));
+    },
+    setRenderEnabled: (on) => {
+      renderEnabled = on;
     },
     setPhotoMode: (on) => setPhotoMode(on),
     setTimeOfDay: (mode) => {
@@ -826,7 +835,7 @@ async function boot(): Promise<void> {
       );
     }
 
-    renderer.render(scene, camera);
+    if (renderEnabled) renderer.render(scene, camera);
     frames++;
     if (frames === 2) {
       loading.classList.add('done');

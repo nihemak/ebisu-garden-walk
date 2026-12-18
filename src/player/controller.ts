@@ -61,6 +61,8 @@ export class PlayerController {
   yaw: number; // radians. 0 = -Z（北）, +90° = +X（東）
   pitch = 0;
   floorY = 0;
+  /** 検証用の旋回速度スケール（既定 1。時間スケールを上げる踏破テストで旋回の粗さを抑える） */
+  turnSpeedScale = 1;
   private vx = 0;
   private vz = 0;
   private bobPhase = 0;
@@ -144,10 +146,11 @@ export class PlayerController {
       this.yaw += input.mouseDX * sens;
       this.pitch -= input.mouseDY * sens;
     }
-    if (input.turnLeft) this.yaw -= YAW_TURN_SPEED * clampedDt;
-    if (input.turnRight) this.yaw += YAW_TURN_SPEED * clampedDt;
-    if (input.lookUp) this.pitch += PITCH_TURN_SPEED * clampedDt;
-    if (input.lookDown) this.pitch -= PITCH_TURN_SPEED * clampedDt;
+    const turnScale = Math.max(0.05, this.turnSpeedScale);
+    if (input.turnLeft) this.yaw -= YAW_TURN_SPEED * turnScale * clampedDt;
+    if (input.turnRight) this.yaw += YAW_TURN_SPEED * turnScale * clampedDt;
+    if (input.lookUp) this.pitch += PITCH_TURN_SPEED * turnScale * clampedDt;
+    if (input.lookDown) this.pitch -= PITCH_TURN_SPEED * turnScale * clampedDt;
     this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch));
     // yaw を -π..π に正規化
     if (this.yaw > Math.PI) this.yaw -= Math.PI * 2;

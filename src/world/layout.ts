@@ -374,11 +374,11 @@ export function areaInfoAt(x: number, z: number, y: number): AreaInfo {
   }
 
   // シャトー広場・BRICK END・タワー周辺（F4/F5）
-  if (x >= CHATEAU_PLAZA.xMin - 4 && x <= CHATEAU.xMax + 2 && z >= CHATEAU_PLAZA.zMin - 4 && z <= BRICK_END.zMax + 4) {
-    return { zone: 'F', name: 'シャトー広場', sub: 'シャトーレストラン' };
-  }
   if (x >= BRICK_END.xMin - 4 && x <= BRICK_END.xMax + 4 && z >= BRICK_END.zMin - 6 && z <= BRICK_END.zMax + 3) {
     return { zone: 'F', name: 'BRICK END・タワー周辺' };
+  }
+  if (x >= CHATEAU_PLAZA.xMin - 4 && x <= CHATEAU.xMax + 2 && z >= CHATEAU_PLAZA.zMin - 4 && z <= BRICK_END.zMax + 4) {
+    return { zone: 'F', name: 'シャトー広場', sub: 'シャトーレストラン' };
   }
   if (x >= 446 && x <= 482 && z >= 588 && z <= 624) {
     return { zone: 'F', name: 'ザ・ガーデンホール前' };

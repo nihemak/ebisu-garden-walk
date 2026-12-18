@@ -797,10 +797,10 @@ export class AudioEngine {
     for (const key of Object.keys(this.layers) as LayerKey[]) {
       const layer = this.layers[key];
       const target = targets[key] ?? 0;
-      const k = Math.min(1, dt * 2.2);
+      const k = Math.min(1, dt * 3.6);
       layer.value += (target - layer.value) * k;
       if (layer.value < 0.001) layer.value = 0;
-      layer.gain.gain.setTargetAtTime(layer.value, this.ctx.currentTime, 0.15);
+      layer.gain.gain.setTargetAtTime(layer.value, this.ctx.currentTime, 0.1);
     }
     // BGM スケジューラ
     this.scheduleBgm();

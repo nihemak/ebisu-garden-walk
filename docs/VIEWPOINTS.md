@@ -79,3 +79,4 @@
 - 夕方プリセット（`dusk`）は空と地平線を暖色に変え、星空と月を隠し、点光源を抑えた薄暮の見え方になることを `artifacts/shots/dusk.png` で確認した。
 - スクリーンショットは検証で `artifacts/shots/title.png`・`hero_01.png`〜`hero_11.png`・`dusk.png` に保存される（`artifacts/` は gitignore 対象でリポジトリには含めない）。
 - 実在ロゴ・実在音声・参考画像の取り込みは行っていない。
+- M4 最終検証でも 11 枚すべてのピクセル検査（平均輝度・分散・NaN 0）に合格し、夕方プリセットも平均輝度 63.1・NaN 0 を確認した。詳細は `docs/FINAL_REPORT.md` 第 5.5 節。

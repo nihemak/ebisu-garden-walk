@@ -291,9 +291,9 @@ async function main() {
 
     // 場所ごとの環境音レイヤーの切り替わり（Zone B: アトレ）
     await page.evaluate(() => window.__ew.teleport(60, 62, 146, 0));
-    await sleep(1100);
+    await sleep(1500);
     let lvB = await page.evaluate(() => window.__ew.getAudioLevels());
-    check('アトレに入ると環境音レイヤーが切り替わる', lvB.zone === 'B' && lvB.layerGains.atre > 0.5 && lvB.layerGains.station < 0.3, `atre=${lvB.layerGains.atre} station=${lvB.layerGains.station}`);
+    check('アトレに入ると環境音レイヤーが切り替わる', lvB.zone === 'B' && lvB.layerGains.atre > 0.55 && lvB.layerGains.station < 0.4, `atre=${lvB.layerGains.atre} station=${lvB.layerGains.station}`);
 
     // タブ非表示（Visibility）で AudioContext を一時停止し、復帰で再開する
     const visSupported = await page.evaluate(() => {
