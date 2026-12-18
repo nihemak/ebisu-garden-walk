@@ -1,0 +1,32 @@
+# dependencies
+node_modules/
+
+# build outputs
+dist/
+.vite/
+*.tsbuildinfo
+
+# test artifacts / logs / screenshots
+artifacts/
+test-results/
+playwright-report/
+coverage/
+*.log
+
+# secrets and local config
+.env
+.env.*
+!.env.example
+
+# editor / OS
+.DS_Store
+*.swp
+*~
+
+# local skills and tooling (third-party skills are not part of this repo)
+.opencode/skills/
+
+# Blender / Python intermediates
+*.blend1
+__pycache__/
+*.pyc
