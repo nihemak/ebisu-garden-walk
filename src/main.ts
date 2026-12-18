@@ -181,7 +181,11 @@ async function boot(): Promise<void> {
         obj.name === 'skyline-b' ||
         obj.name === 'skyline-c' ||
         obj.name === 'city-building' ||
-        obj.name.startsWith('background-')
+        obj.name === 'jr-train' ||
+        obj.name === 'people-bodies' ||
+        obj.name === 'people-heads' ||
+        obj.name.startsWith('background-') ||
+        obj.name.startsWith('garden-people-')
       ) {
         obj.visible = !hideInLow;
       }

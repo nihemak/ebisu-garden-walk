@@ -125,14 +125,14 @@ export interface HeroView {
 export const HERO_VIEWS: HeroView[] = [
   { id: 1, name: '1番出口 → 地上 → エスカレーター', x: 2.0, y: 1.6, z: 2.0, yaw: 121, pitch: 14, fov: 70 },
   { id: 2, name: 'アトレ恵比寿 3階の館内通路', x: 42.0, y: 13.6, z: 40.0, yaw: 143, pitch: -2, fov: 68 },
-  { id: 3, name: 'JR恵比寿駅 東口改札前', x: 88.0, y: 13.6, z: 112.0, yaw: 150, pitch: -2, fov: 70 },
-  { id: 4, name: 'スカイウォーク入口と動く歩道', x: 118.0, y: 13.6, z: 158.0, yaw: 150, pitch: -1, fov: 72 },
+  { id: 3, name: 'JR恵比寿駅 東口改札前', x: 97.0, y: 13.6, z: 124.0, yaw: 150, pitch: -2, fov: 70 },
+  { id: 4, name: 'スカイウォーク入口と動く歩道', x: 117.5, y: 13.6, z: 155.0, yaw: 150, pitch: 1, fov: 72 },
   { id: 5, name: '動く歩道の先に街とタワー', x: 204.0, y: 13.6, z: 306.0, yaw: 152, pitch: 5, fov: 70 },
   { id: 6, name: '屋外に出た瞬間のガーデンプレイス', x: 284.0, y: 1.6, z: 486.0, yaw: 136, pitch: 9, fov: 68 },
-  { id: 7, name: '夜の時計広場・時計塔・クリスマスツリー', x: 300.0, y: 1.6, z: 494.0, yaw: 134, pitch: 11, fov: 66 },
-  { id: 8, name: '坂道のプロムナードと大屋根', x: 312.0, y: 1.6, z: 534.0, yaw: 130, pitch: 4, fov: 66 },
-  { id: 9, name: 'センター広場・バカラのシャンデリア', x: 360.0, y: -2.4, z: 562.0, yaw: 128, pitch: 16, fov: 66 },
-  { id: 10, name: 'プラタナス通り〜シャトー広場', x: 530.0, y: 1.6, z: 584.0, yaw: 145, pitch: 5, fov: 66 },
+  { id: 7, name: '夜の時計広場・時計塔・クリスマスツリー', x: 310.0, y: 1.6, z: 497.0, yaw: 144, pitch: 12, fov: 66 },
+  { id: 8, name: '坂道のプロムナードと大屋根', x: 306.5, y: 1.37, z: 528.5, yaw: 123, pitch: 3, fov: 68 },
+  { id: 9, name: 'センター広場・バカラのシャンデリア', x: 370.0, y: -2.4, z: 566.0, yaw: 120, pitch: 18, fov: 66 },
+  { id: 10, name: 'プラタナス通り〜シャトー広場', x: 534.0, y: 1.6, z: 622.0, yaw: 124, pitch: 9, fov: 66 },
   { id: 11, name: 'BRICK END・タワー周辺の夜景', x: 470.0, y: 1.6, z: 650.0, yaw: 140, pitch: 8, fov: 68 },
 ];
 
@@ -231,6 +231,13 @@ export interface ConveyorState {
 
 /** 床の高さ（y）。歩ける領域は衝突壁で囲われている前提。 */
 export function floorHeightAt(x: number, z: number): number {
+  // スカイウォーク終点 → 地上エスカレーター（スカイウォーク終端の延長上にあるため先に判定）
+  const eb = sampleSegment(ESC_B.x1, ESC_B.z1, ESC_B.x2, ESC_B.z2, x, z);
+  if (eb.raw >= -0.4 && eb.raw <= eb.length + 0.8 && Math.abs(eb.lateral) <= ESC_B.halfW + 0.9) {
+    const t = Math.max(0, Math.min(1, eb.raw / eb.length));
+    return ESC_B.y1 + (ESC_B.y2 - ESC_B.y1) * t;
+  }
+
   // スカイウォーク（3階・屋内）
   const sw = sampleSkywalk(x, z);
   if (sw.distance <= SKYWALK_HALF_W + 0.9) return SKYWALK_Y;
@@ -244,13 +251,6 @@ export function floorHeightAt(x: number, z: number): number {
   if (ea.raw >= -0.4 && ea.raw <= ea.length + 0.4 && Math.abs(ea.lateral) <= ESC_A.halfW + 0.9) {
     const t = Math.max(0, Math.min(1, ea.raw / ea.length));
     return ESC_A.y1 + (ESC_A.y2 - ESC_A.y1) * t;
-  }
-
-  // スカイウォーク終点 → 地上エスカレーター
-  const eb = sampleSegment(ESC_B.x1, ESC_B.z1, ESC_B.x2, ESC_B.z2, x, z);
-  if (eb.raw >= -0.4 && eb.raw <= eb.length + 0.8 && Math.abs(eb.lateral) <= ESC_B.halfW + 0.9) {
-    const t = Math.max(0, Math.min(1, eb.raw / eb.length));
-    return ESC_B.y1 + (ESC_B.y2 - ESC_B.y1) * t;
   }
 
   // 坂道のプロムナード（時計広場 0 → センター広場 -4）

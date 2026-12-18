@@ -470,18 +470,25 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   // パビリオンの看板
   addGardenSign(ctx, 'clockPlaza', 4.0, 1.0, westX - 0.12, 7.9, 511.8, -Math.PI / 2);
   // パビリオンの角のランタンと電飾
-  for (let i = 0; i < 14; i++) {
-    ctx.addGold(PAVILION.xMin - 0.2, 8.75 + Math.sin(i * 1.3) * 0.12, PAVILION.zMin + (i / 13) * pavD);
+  for (let i = 0; i < 32; i++) {
+    ctx.addGold(PAVILION.xMin - 0.2, 8.75 + Math.sin(i * 1.3) * 0.08, PAVILION.zMin + (i / 31) * pavD);
+    if (i % 5 === 0) ctx.addSparkle(PAVILION.xMin - 0.25, 8.85, PAVILION.zMin + (i / 31) * pavD);
+  }
+  // パビリオンの窓辺の小花壇と足元の植栽
+  for (const wz of [500, 506, 512, 516.5]) {
+    if (wz > PAVILION.zMax - 2 || wz < PAVILION.zMin + 1) continue;
+    addBox(scene, { material: mats.woodDark, cx: PAVILION.xMin - 0.35, cz: wz, sx: 0.45, sz: 1.6, y0: 4.55, y1: 4.85 });
+    addBox(scene, { material: mats.foliageLit, cx: PAVILION.xMin - 0.35, cz: wz, sx: 0.4, sz: 1.4, y0: 4.85, y1: 5.2 });
   }
   addBox(scene, { material: mats.metalDark, cx: PAVILION.xMin - 0.25, cz: PAVILION.zMin + 1.0, sx: 0.12, sz: 0.12, y0: 4.3, y1: 8.8 });
   addBox(scene, { material: mats.metalDark, cx: PAVILION.xMin - 0.25, cz: PAVILION.zMax - 1.0, sx: 0.12, sz: 0.12, y0: 4.3, y1: 8.8 });
   // パビリオンのコリダー（建物本体）
   collision.addBox(PAVILION.xMin - 0.3, PAVILION.xMax + 0.3, PAVILION.zMin - 0.3, PAVILION.zMax + 0.3, 'entrance-pavilion');
   // 時計塔の点光源ではないが、パビリオンの灯り
-  const pl = new THREE.PointLight('#ffd2a0', 45, 32, 1.8);
+  const pl = new THREE.PointLight('#ffd2a0', 20, 24, 1.8);
   pl.position.set(PAVILION.xMin - 1.5, 4.5, pavZ);
   scene.add(pl);
-  ctx.addPointLight(pl, 45, 38);
+  ctx.addPointLight(pl, 20, 16);
 
   // ============================================================
   // 時計広場のマルシェ小屋・サイン・植栽・灯り
@@ -519,14 +526,14 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   addStrand(344, 8.4, 512, 312, 5.2, 521.5, 1.0);
   addStrand(306, 5.2, 493.5, 286, 5.6, 504, 0.8);
   // 時計広場の点光源（暖色）
-  const cp1 = new THREE.PointLight('#ffd4a0', 72, 44, 1.8);
+  const cp1 = new THREE.PointLight('#ffd4a0', 170, 54, 1.5);
   cp1.position.set(318, 6.5, 506);
   scene.add(cp1);
-  ctx.addPointLight(cp1, 72, 58);
-  const cp2 = new THREE.PointLight('#ffc98a', 40, 26, 1.9);
+  ctx.addPointLight(cp1, 170, 120);
+  const cp2 = new THREE.PointLight('#ffc98a', 20, 30, 1.9);
   cp2.position.set(330, 4.2, 516);
   scene.add(cp2);
-  ctx.addPointLight(cp2, 40, 32);
+  ctx.addPointLight(cp2, 20, 16);
 
   // ============================================================
   // 坂道のプロムナード（時計広場 → センター広場）
@@ -550,16 +557,19 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       y: (s, total) => -4 * (s / total) - 0.02,
       name: 'slope-low-wall',
     });
-    // 壁の上側の植え込み（低い生垣を壁の外側に）
+    // 壁の上側の植え込み（低い生垣を壁の外側に。線分の向きに沿って回転させる）
     const hp = offsetPoints(SLOPE_POINTS, off + (off > 0 ? 0.9 : -0.9));
+    const cum: number[] = [0];
+    for (let i = 1; i < SLOPE_POINTS.length; i++) {
+      cum.push(cum[i - 1] + Math.hypot(SLOPE_POINTS[i].x - SLOPE_POINTS[i - 1].x, SLOPE_POINTS[i].z - SLOPE_POINTS[i - 1].z));
+    }
+    const tot = cum[cum.length - 1] || 1;
     for (let i = 0; i < hp.length - 1; i++) {
       const a = hp[i];
       const b = hp[i + 1];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      const ang = -Math.atan2(b.z - a.z, b.x - a.x);
-      const ya = -4 * (i === 0 ? 0 : 0.35);
-      props.addHedgeBox((a.x + b.x) / 2, (a.z + b.z) / 2, len, 1.0, 0.8, ya, false, false);
-      void ang;
+      const ya = -4 * (cum[i] / tot);
+      const yb = -4 * (cum[i + 1] / tot);
+      props.addHedgeLine(a.x, a.z, b.x, b.z, 0.85, 0.72, (ya + yb) / 2 + 0.5, false, false);
     }
   }
   // 坂道の左右コライダー（壁の位置）
@@ -614,7 +624,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
         baseY: p.y - 0.1,
         height: 6.6 + (i % 2) * 1.1,
         style: 'evergreen',
-        lights: 78,
+        lights: 100,
         seed: 5000 + i * 10 + (side > 0 ? 1 : 2),
       });
     }
@@ -658,10 +668,10 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     }
   }
   // 坂道の点光源
-  const sl = new THREE.PointLight('#ffd09a', 46, 34, 1.8);
+  const sl = new THREE.PointLight('#ffd09a', 20, 24, 1.8);
   sl.position.set(330, 1.5, 542);
   scene.add(sl);
-  ctx.addPointLight(sl, 46, 40);
+  ctx.addPointLight(sl, 20, 16);
 
   // 使わない変数の抑制
   void CLOCK_PLAZA;

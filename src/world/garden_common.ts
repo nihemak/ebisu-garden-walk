@@ -102,50 +102,67 @@ export class GardenProps {
     const trunkH = h * (style === 'platanus' ? 0.5 : 0.4);
     const trunkR = 0.16 + h * 0.022;
     this.trunks.push({ x: opts.x, y: baseY + trunkH / 2, z: opts.z, sx: trunkR, sy: trunkH, sz: trunkR });
-    // 枝先の葉の塊（3〜5 個）
-    const blobs = style === 'platanus' ? 4 : 3;
-    const canopyCenterY = baseY + trunkH + h * 0.24;
-    const canopyR = h * (style === 'platanus' ? 0.3 : 0.25) * leafScale;
+    // 枝先の葉の塊（5〜6 個でふっくらと）
+    const blobs = style === 'platanus' ? 6 : 5;
+    const canopyCenterY = baseY + trunkH + h * 0.26;
+    const canopyR = h * (style === 'platanus' ? 0.31 : 0.27) * leafScale;
     for (let i = 0; i < blobs; i++) {
       const ang = (i / blobs) * Math.PI * 2 + rng.range(-0.4, 0.4);
-      const rr = i === 0 ? 0 : canopyR * rng.range(0.45, 0.7);
+      const rr = i === 0 ? 0 : canopyR * rng.range(0.38, 0.72);
       const bx = opts.x + Math.cos(ang) * rr;
       const bz = opts.z + Math.sin(ang) * rr;
-      const by = canopyCenterY + (i === 0 ? 0 : rng.range(-0.3, 0.5) * canopyR);
-      const sc = canopyR * (i === 0 ? 1 : rng.range(0.62, 0.85));
+      const by = canopyCenterY + (i === 0 ? 0 : rng.range(-0.45, 0.55) * canopyR);
+      const sc = canopyR * (i === 0 ? 1 : rng.range(0.55, 0.82));
       const tint =
         style === 'platanus'
-          ? rng.pick(['#8f6b32', '#a47a38', '#7c5a2b', '#b38842'])
-          : rng.pick(['#1e3a29', '#244631', '#193222', '#2a4c34']);
-      const item: InstanceItem = { x: bx, y: by, z: bz, sx: sc, sy: sc * rng.range(0.78, 1.0), sz: sc, color: tint };
+          ? rng.pick(['#a67c3a', '#b99044', '#8f6b32', '#c9a050', '#8a6a2f'])
+          : rng.pick(['#234432', '#2b533b', '#1c3a29', '#315c40', '#1f3d2b']);
+      const item: InstanceItem = { x: bx, y: by, z: bz, sx: sc, sy: sc * rng.range(0.74, 0.96), sz: sc, color: tint };
       if (style === 'platanus') this.goldenLeaves.push(item);
       else this.evergreens.push(item);
     }
     // 根元の植え込み
     this.hedges.push({ x: opts.x, y: baseY + 0.28, z: opts.z, sx: 1.6 * leafScale, sy: 0.55, sz: 1.6 * leafScale });
-    // 金色のイルミネーション（幹にらせん＋樹冠に分布）
+    // 金色のイルミネーション（幹にらせん＋葉の塊の表面に沿って配置）
+    // ※葉の内側に置くと葉に隠れて見えなくなるため、葉の表面すぐ外側に置く
+    const blobCenters: { x: number; y: number; z: number; r: number }[] = [];
+    {
+      let bi = 0;
+      // addTree 前半で作った葉の塊と同じ乱数系列を再現できないため、代表的な球面に配置する
+      for (let i = 0; i < blobs; i++) {
+        const ang = (i / blobs) * Math.PI * 2 + 0.3;
+        const rr = i === 0 ? 0 : canopyR * 0.62;
+        const sc = canopyR * (i === 0 ? 1 : 0.72);
+        blobCenters.push({ x: opts.x + Math.cos(ang) * rr, y: canopyCenterY + (i === 0 ? 0.15 : -0.1) * canopyR, z: opts.z + Math.sin(ang) * rr, r: sc });
+        bi++;
+      }
+    }
     const lights = opts.lights ?? 70;
     if (lights > 0) {
-      const trunkLights = Math.round(lights * 0.28);
+      const trunkLights = Math.round(lights * 0.22);
       for (let i = 0; i < trunkLights; i++) {
         const t = i / Math.max(1, trunkLights - 1);
-        const y = baseY + 0.5 + t * (trunkH + h * 0.22);
+        const y = baseY + 0.5 + t * (trunkH + h * 0.18);
         const ang = t * Math.PI * 7 + this.cookie.range(0, 0.5);
-        const r = trunkR + 0.1 + (1 - t) * 0.12;
+        const r = trunkR + 0.12 + (1 - t) * 0.1;
         this.ctx.addGold(opts.x + Math.cos(ang) * r, y, opts.z + Math.sin(ang) * r);
+        if (i % 4 === 0) this.ctx.addSparkle(opts.x + Math.cos(ang) * r, y, opts.z + Math.sin(ang) * r);
       }
       const canopyLights = lights - trunkLights;
       for (let i = 0; i < canopyLights; i++) {
-        const u = rng.next();
-        const v = rng.next();
-        const theta = u * Math.PI * 2;
-        const phi = Math.acos(2 * v - 1);
-        const rr = canopyR * 0.9 * Math.pow(rng.next(), 0.45);
+        const b = blobCenters[i % blobCenters.length];
+        const theta = rng.range(0, Math.PI * 2);
+        const phi = Math.acos(2 * rng.next() - 1);
+        // 葉の表面のすぐ外側（やや外側にばらつかせる）
+        const rr = b.r * rng.range(1.0, 1.16);
         const dx = Math.sin(phi) * Math.cos(theta) * rr;
         const dz = Math.sin(phi) * Math.sin(theta) * rr;
-        const dy = Math.cos(phi) * rr * 0.85;
-        this.ctx.addGold(opts.x + dx, canopyCenterY + dy, opts.z + dz);
-        if (rng.chance(0.14)) this.ctx.addSparkle(opts.x + dx, canopyCenterY + dy, opts.z + dz);
+        const dy = Math.cos(phi) * rr * 0.9;
+        const px = b.x + dx;
+        const py = b.y + dy;
+        const pz = b.z + dz;
+        this.ctx.addGold(px, py, pz);
+        if (rng.chance(0.16)) this.ctx.addSparkle(px, py, pz);
       }
     }
   }
@@ -254,13 +271,15 @@ export class GardenProps {
   flush(scene: THREE.Object3D): void {
     const mats = this.ctx.mats;
     const instColor = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 });
+    const leafEverMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, emissive: '#1b3324', emissiveIntensity: 0.6 });
+    const leafGoldMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, emissive: '#3a2a12', emissiveIntensity: 0.65 });
     // 幹
     const cyl = new THREE.CylinderGeometry(1, 1, 1, 8);
     addInstances(scene, cyl, mats.trunk, this.trunks, 'garden-trunks');
     // 葉（常緑・プラタナス）
     const blobGeo = new THREE.IcosahedronGeometry(1, 1);
-    addInstances(scene, blobGeo, instColor, this.evergreens, 'garden-evergreens');
-    addInstances(scene, blobGeo, instColor, this.goldenLeaves, 'garden-platanus-leaves');
+    addInstances(scene, blobGeo, leafEverMat, this.evergreens, 'garden-evergreens');
+    addInstances(scene, blobGeo, leafGoldMat, this.goldenLeaves, 'garden-platanus-leaves');
     // 生垣・植栽
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
     addInstances(scene, boxGeo, mats.foliageLit, this.hedges, 'garden-hedges');

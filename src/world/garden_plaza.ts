@@ -228,33 +228,71 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       curvePts.push(new THREE.Vector3(archCx + halfSpanX * Math.cos(th), springY + archH * Math.sin(th), archCz));
     }
     const curve = new THREE.CatmullRomCurve3(curvePts);
-    const tubeGeo = new THREE.TubeGeometry(curve, 40, 0.2, 6, false);
+    const tubeGeo = new THREE.TubeGeometry(curve, 44, 0.34, 6, false);
     const ribItems: InstanceItem[] = [];
-    const ribCount = 9;
+    const ribCount = 13;
     for (let i = 0; i < ribCount; i++) {
       const z = archZ0 + (archLen * i) / (ribCount - 1);
       ribItems.push({ x: 0, y: 0, z: z - archCz, sx: 1, sy: 1, sz: 1 });
     }
     // TubeGeometry は archCz 中心で作ったので、インスタンスの z オフセットで配置
-    const canopyRibMat = new THREE.MeshStandardMaterial({ color: '#4a586b', roughness: 0.45, metalness: 0.55, emissive: '#22344a', emissiveIntensity: 0.55 });
+    const canopyRibMat = new THREE.MeshStandardMaterial({ color: '#66798f', roughness: 0.4, metalness: 0.55, emissive: '#2f4a66', emissiveIntensity: 0.9 });
     const ribs = addInstances(scene, tubeGeo, canopyRibMat, ribItems, 'center-canopy-ribs');
     if (ribs) ribs.position.set(0, 0, archCz);
   }
   // 母屋（z 方向の細い梁）とアーチに沿った電飾
   const purlinItems: InstanceItem[] = [];
-  for (const th of [Math.PI / 8, Math.PI / 4, (3 * Math.PI) / 8, Math.PI / 2, (5 * Math.PI) / 8, (3 * Math.PI) / 4, (7 * Math.PI) / 8]) {
+  const purlinAngles: number[] = [];
+  for (let k = 1; k <= 13; k++) purlinAngles.push((k / 14) * Math.PI);
+  for (const th of purlinAngles) {
     const x = archCx + halfSpanX * Math.cos(th);
     const y = springY + archH * Math.sin(th);
-    purlinItems.push({ x, y, z: archCz, sx: 0.16, sy: 0.16, sz: archLen });
+    purlinItems.push({ x, y, z: archCz, sx: 0.12, sy: 0.12, sz: archLen });
   }
-  const canopyPurlinMat = new THREE.MeshStandardMaterial({ color: '#465468', roughness: 0.5, metalness: 0.5, emissive: '#1e2c3d', emissiveIntensity: 0.5 });
+  const canopyPurlinMat = new THREE.MeshStandardMaterial({ color: '#63758b', roughness: 0.45, metalness: 0.5, emissive: '#2a4360', emissiveIntensity: 0.85 });
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), canopyPurlinMat, purlinItems, 'center-canopy-purlins');
-  for (let i = 0; i < 9; i++) {
-    const z = archZ0 + (archLen * i) / 8;
-    for (let it = 1; it < 24; it += 1) {
-      const th = (it / 24) * Math.PI;
-      ctx.addGold(archCx + (halfSpanX - 0.35) * Math.cos(th), springY + (archH - 0.35) * Math.sin(th), z);
+  for (let i = 0; i < 13; i++) {
+    const z = archZ0 + (archLen * i) / 12;
+    for (let it = 1; it <= 32; it += 1) {
+      const th = (it / 33) * Math.PI;
+      const px = archCx + (halfSpanX - 0.4) * Math.cos(th);
+      const py = springY + (archH - 0.4) * Math.sin(th);
+      ctx.addGold(px, py, z);
+      if (it % 4 === 0 && i % 2 === 0) ctx.addSparkle(px, py, z);
     }
+  }
+  // 大屋根から吊るすペンダント（暖色の球とロッド）
+  {
+    const pendantItems: InstanceItem[] = [];
+    const rodItems: InstanceItem[] = [];
+    const hangPositions = [
+      [366, 566],
+      [383, 565],
+      [400, 567],
+      [366, 590],
+      [383, 592],
+      [400, 590],
+    ] as const;
+    for (const [hx, hz] of hangPositions) {
+      pendantItems.push({ x: hx, y: 11.4, z: hz, sx: 0.46, sy: 0.5, sz: 0.46 });
+      rodItems.push({ x: hx, y: 13.4, z: hz, sx: 0.035, sy: 3.7, sz: 0.035 });
+      ctx.addSparkle(hx, 11.3, hz);
+      ctx.addGold(hx, 10.9, hz);
+    }
+    addInstances(scene, new THREE.SphereGeometry(1, 12, 8), mats.glowSoft, pendantItems, 'center-canopy-pendants');
+    addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 6), mats.metalDark, rodItems, 'center-canopy-pendant-rods');
+  }
+  // 大屋根の下を渡るストリングライト（広場に降る光のカーテン）
+  {
+    const addPlazaStrand = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, sag: number, count = 22): void => {
+      for (let i = 0; i <= count; i++) {
+        const t = i / count;
+        ctx.addGold(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * sag, z1 + (z2 - z1) * t);
+        if (i % 5 === 0) ctx.addSparkle(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * sag, z1 + (z2 - z1) * t);
+      }
+    };
+    for (const z of [560, 568, 586, 594]) addPlazaStrand(357, 7.0, z, 409, 7.0, z, 0.55);
+    for (const x of [365, 383, 401]) addPlazaStrand(x, 8.0, 558, x, 8.0, 596, 0.5);
   }
   // 両端のアーチに沿った暖色のコーブ（足元付近のライン）
   for (let iz = 0; iz <= 1; iz++) {
@@ -398,14 +436,14 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     else ctx.addGold(px, y, pz);
   }
   // シャンデリアの点光源
-  const chLight = new THREE.PointLight('#ffe6bf', 150, 65, 1.8);
+  const chLight = new THREE.PointLight('#ffe6bf', 230, 75, 1.5);
   chLight.position.set(scX, 3.1, scZ);
   scene.add(chLight);
-  ctx.addPointLight(chLight, 150, 110);
-  const chFill = new THREE.PointLight('#ffd6a0', 45, 30, 2.0);
+  ctx.addPointLight(chLight, 230, 170);
+  const chFill = new THREE.PointLight('#ffd6a0', 20, 26, 2.0);
   chFill.position.set(scX - 3.5, -1.2, scZ - 2.0);
   scene.add(chFill);
-  ctx.addPointLight(chFill, 45, 35);
+  ctx.addPointLight(chFill, 20, 16);
 
   // センター広場の植栽（石のプランターに植えたイルミネーションの木）
   const potted = [
@@ -418,7 +456,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     addBox(scene, { material: mats.stoneDark, cx: p.x, cz: p.z, sx: 2.0, sz: 2.0, y0: CENTER.y, y1: CENTER.y + 0.75, name: 'center-tree-planter' });
     addBox(scene, { material: mats.foliage, cx: p.x, cz: p.z, sx: 1.7, sz: 1.7, y0: CENTER.y + 0.75, y1: CENTER.y + 0.95 });
     collision.addBoxCenter(p.x, p.z, 2.0, 2.0, 'center-tree-planter');
-    props.addTree({ x: p.x, z: p.z, baseY: CENTER.y + 0.8, height: 4.6, style: 'evergreen', lights: 48, seed: 7000 + i, leafScale: 0.7 });
+    props.addTree({ x: p.x, z: p.z, baseY: CENTER.y + 0.8, height: 4.7, style: 'evergreen', lights: 95, seed: 7000 + i, leafScale: 0.88 });
   }
   // ベンチ・サイン・小店の灯り
   props.addBench(CENTER.xMin + 2.2, 576, Math.PI / 2, CENTER.y);
@@ -439,10 +477,10 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   addPlane(scene, mats.shop_kasa, 5.6, 2.8, CENTER.xMin + 0.55, -2.4, 578, Math.PI / 2, 0, 'center-west-shop');
 
   // センター広場の青白い補助灯（ガラス屋根の反射の気配）
-  const cpCool = new THREE.PointLight('#cfe2ff', 40, 50, 2.0);
+  const cpCool = new THREE.PointLight('#cfe2ff', 15, 40, 2.0);
   cpCool.position.set(383, 9.5, 574);
   scene.add(cpCool);
-  ctx.addPointLight(cpCool, 40, 30);
+  ctx.addPointLight(cpCool, 15, 12);
 
   void RAMP;
   void rng;

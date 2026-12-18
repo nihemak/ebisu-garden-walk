@@ -252,38 +252,40 @@ export function buildSkywalk(ctx: WorldContext): void {
 
   // ---------- サイン ----------
   // 入口の頭上サイン（プレイヤーの進行方向に対して正面を向く=法線は -tangent）
-  const pEntrance = sampleSkywalkByS(7);
+  const pEntrance = sampleSkywalkByS(13.5);
   const rotEntrance = Math.atan2(-pEntrance.tx, -pEntrance.tz);
   addSign(scene, mats.sign_skywalk, 6.6, 1.65, pEntrance.x, SKYWALK_Y + 2.85, pEntrance.z, rotEntrance, 'sign-skywalk-entrance');
-  // 途中の案内（壁面）
-  for (const s of [120, 245]) {
+  // 途中の案内（壁面・左右交互に複数）
+  let signSide = 1;
+  for (const s of [70, 120, 180, 245, 305]) {
     const p = sampleSkywalkByS(s);
-    const rotY = Math.atan2(p.tz, -p.tx); // 右壁の内向き
+    const rotY = signSide > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx);
     addSign(
       scene,
       mats.sign_gardenPlace,
-      4.6,
-      1.15,
-      p.x - p.tz * (SKYWALK_HALF_W - 0.2),
+      4.4,
+      1.1,
+      p.x + signSide * p.tz * (SKYWALK_HALF_W - 0.2),
       SKYWALK_Y + 2.45,
-      p.z + p.tx * (SKYWALK_HALF_W - 0.2),
+      p.z - signSide * p.tx * (SKYWALK_HALF_W - 0.2),
       rotY,
       'sign-skywalk-mid',
     );
+    signSide *= -1;
   }
   // 点光源（暖色と寒色のミックス）
-  const sl1 = new THREE.PointLight('#ffe2bd', 66, 62, 1.8);
-  sl1.position.set(136, SKYWALK_Y + 2.9, 195);
+  const sl1 = new THREE.PointLight('#ffe2bd', 130, 78, 1.5);
+  sl1.position.set(150, SKYWALK_Y + 2.9, 218);
   scene.add(sl1);
-  ctx.addPointLight(sl1, 66, 52);
-  const sl2 = new THREE.PointLight('#ffe6c7', 66, 62, 1.8);
-  sl2.position.set(188, SKYWALK_Y + 2.9, 274);
+  ctx.addPointLight(sl1, 130, 98);
+  const sl2 = new THREE.PointLight('#ffe6c7', 120, 72, 1.5);
+  sl2.position.set(232, SKYWALK_Y + 2.9, 372);
   scene.add(sl2);
-  ctx.addPointLight(sl2, 66, 52);
-  const sl3 = new THREE.PointLight('#ffe9cf', 58, 55, 1.8);
+  ctx.addPointLight(sl2, 120, 90);
+  const sl3 = new THREE.PointLight('#ffe9cf', 20, 30, 1.8);
   sl3.position.set(240, SKYWALK_Y + 2.9, 390);
   scene.add(sl3);
-  ctx.addPointLight(sl3, 58, 46);
+  ctx.addPointLight(sl3, 20, 16);
 
   // ---------- 外の景色（JR線路・街・遠景） ----------
   // 地表（建物の下の地面）

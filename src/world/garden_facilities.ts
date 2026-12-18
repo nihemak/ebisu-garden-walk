@@ -3,6 +3,7 @@ import type { WorldContext } from './context';
 import { addBox, addInstances, addPlane, addSign, type InstanceItem } from './helpers';
 import { CENTER, CENTER_PLAZA_BLDG, GLASS_SQUARE, LOBBY, PODIUM, TOWER } from './layout';
 import { GardenProps, addGardenSign, createPlaneMat } from './garden_common';
+import { makeFacadeTexture } from './textures';
 
 /** Zone F・G: グラススクエア、センタープラザ（商業棟）、タワー基壇・タワー・1階ロビー */
 export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): void {
@@ -85,10 +86,42 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     const pd = p.zMax - p.zMin;
     const pcx = (p.xMin + p.xMax) / 2;
     const pcz = (p.zMin + p.zMax) / 2;
-    const podMat = createPlaneMat(tex.brickFacade, 14, 3, { basic: true });
+    const podiumTex = makeFacadeTexture({
+      cols: 20,
+      rows: 7,
+      base: '#46362e',
+      mortar: 'rgba(24,18,15,0.85)',
+      litRatio: 0.3,
+      seed: 712,
+      warm: true,
+      width: 512,
+      height: 256,
+      litPalette: ['#edc088', '#ffd9a4', '#d2a06a', '#f4e0c2'],
+    });
+    const podMat = new THREE.MeshBasicMaterial({ map: podiumTex });
     addBox(scene, { material: podMat, cx: pcx, cz: pcz, sx: pw, sz: pd, y0: -4, y1: p.height, name: 'tower-podium' });
     addBox(scene, { material: mats.stoneDark, cx: pcx, cz: pcz, sx: pw + 1.0, sz: pd + 1.0, y0: p.height - 0.35, y1: p.height + 0.25 });
     collision.addBox(p.xMin, p.xMax, p.zMin, p.zMax, 'tower-podium');
+    // 基壇の北面（センター広場側）の柱・コーニス・日除け
+    const pilasterLower: InstanceItem[] = [];
+    const pilasterUpper: InstanceItem[] = [];
+    const awnings: InstanceItem[] = [];
+    for (const x of [358.5, 367, 375.5, 384, 392.5, 401, 409.5, 418, 426.5]) {
+      pilasterLower.push({ x, y: -1.5, z: p.zMin - 0.2, sx: 0.38, sy: 5.0, sz: 0.42 });
+      pilasterUpper.push({ x, y: 6.5, z: p.zMin - 0.12, sx: 0.3, sy: 10.7, sz: 0.24 });
+    }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.brickDark, pilasterLower, 'podium-pilasters-lower');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.brickDark, pilasterUpper, 'podium-pilasters-upper');
+    addBox(scene, { material: mats.stoneDark, cx: 391, cz: p.zMin - 0.25, sx: pw - 2.0, sz: 0.5, y0: 0.75, y1: 1.15, name: 'podium-cornice' });
+    for (let i = 0; i < 6; i++) {
+      awnings.push({ x: 363 + i * 8.2, y: 0.58, z: p.zMin - 0.85, sx: 7.1, sy: 0.12, sz: 1.55 });
+    }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.roofRed, awnings, 'podium-shop-awnings');
+    for (let i = 0; i < 28; i++) {
+      const x = 359 + i * 1.85;
+      ctx.addGold(x, 1.25, p.zMin - 0.55);
+      if (i % 6 === 0) ctx.addSparkle(x, 1.25, p.zMin - 0.55);
+    }
     // 塔本体（基壇の上に立ち上がる）。ファサードは窓の並びを 2×2 反復
     const t = TOWER;
     const tw = t.xMax - t.xMin;
@@ -215,10 +248,10 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     ctx.addSparkle(l.xMax + 0.6, ceilH - 0.4, lcz - 2.5);
     ctx.addSparkle(l.xMax + 0.6, ceilH - 0.4, lcz + 2.5);
     // ロビーの点光源
-    const ll = new THREE.PointLight('#ffe0b8', 44, 25, 1.8);
+    const ll = new THREE.PointLight('#ffe0b8', 100, 27, 1.6);
     ll.position.set(lcx, 3.7, lcz);
     scene.add(ll);
-    ctx.addPointLight(ll, 44, 34);
+    ctx.addPointLight(ll, 100, 76);
     // フォアコート（ロビー前）の灯りと植栽
     props.addTopiary(l.xMax + 3.2, l.zMin + 1.5, 0, 1.8);
     props.addTopiary(l.xMax + 3.2, l.zMax - 1.5, 0, 1.8);
@@ -226,9 +259,9 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
   }
 
   // タワー周辺の広場（フォアコート）と暖色の灯り
-  const fl = new THREE.PointLight('#ffd2a0', 54, 38, 1.8);
+  const fl = new THREE.PointLight('#ffd2a0', 20, 26, 1.8);
   fl.position.set(466, 5.0, 640);
   scene.add(fl);
-  ctx.addPointLight(fl, 54, 44);
+  ctx.addPointLight(fl, 20, 16);
   void CENTER;
 }

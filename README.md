@@ -9,7 +9,7 @@
 
 ## 現在の状態
 
-**M1（縦切り）完了**。`npm install` → `npm run dev`（または `npm run build` / `npm run verify`）で、駅〜スカイウォーク〜ガーデンプレイスを歩ける 3D 散策体験を実行できます。M2 でガーデンプレイス内の主役ゾーンを磨き込みます。
+**M2（主役ゾーン拡張）完了**。`npm install` → `npm run dev`（または `npm run build` / `npm run verify`）で、駅〜スカイウォーク〜ガーデンプレイスを歩ける 3D 散策体験を実行できます。M3 で音・光・設定を磨き込みます。
 
 ## まず読むファイル
 

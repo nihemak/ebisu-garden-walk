@@ -176,7 +176,7 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
         baseY: 0,
         height: 7.2 + (i % 2) * 0.9,
         style: 'platanus',
-        lights: 62,
+        lights: 88,
         seed: 6000 + i * 10 + (side > 0 ? 1 : 2),
       });
     }
@@ -218,14 +218,14 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
   props.addLamp({ x: 449.0, z: 586.0, height: 4.1 });
   props.addLamp({ x: 505.0, z: 609.0, height: 4.1 });
 
-  const pl1 = new THREE.PointLight('#ffd6a4', 52, 42, 1.8);
-  pl1.position.set(468, 6.0, 570);
+  const pl1 = new THREE.PointLight('#ffd6a4', 190, 85, 1.4);
+  pl1.position.set(490, 6.5, 586);
   scene.add(pl1);
-  ctx.addPointLight(pl1, 52, 44);
-  const pl2 = new THREE.PointLight('#ffd6a4', 48, 40, 1.8);
+  ctx.addPointLight(pl1, 190, 132);
+  const pl2 = new THREE.PointLight('#ffd6a4', 20, 30, 1.8);
   pl2.position.set(526, 6.0, 602);
   scene.add(pl2);
-  ctx.addPointLight(pl2, 48, 40);
+  ctx.addPointLight(pl2, 20, 16);
 
   // ============================================================
   // ザ・ガーデンホール（ピンク系の石調・低層ホール）
@@ -268,12 +268,12 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       addBox(scene, { material: mats.glowSoft, cx: x, cz: h.zMin - 0.14, sx: 0.26, sy: 0.34, sz: 0.26, y0: 4.6, y1: 4.94 });
       ctx.addSparkle(x, 4.8, h.zMin - 0.5);
     }
-    const hl = new THREE.PointLight('#ffd9ae', 36, 26, 1.8);
+    const hl = new THREE.PointLight('#ffd9ae', 20, 22, 1.8);
     hl.position.set(hcx, 5.0, h.zMin - 2.5);
     scene.add(hl);
-    ctx.addPointLight(hl, 36, 28);
+    ctx.addPointLight(hl, 20, 16);
     // ホール前の広場（フォアコート）の植栽とベンチ
-    props.addHedgeBox(h.xMin - 1.8, (h.zMin + h.zMax) / 2, 1.0, hd - 1.5, 0.85, 0, true, true);
+    // ホール西側のロビーアプローチを塞がないよう、低い植え込みは置かない（壁面は建物の当たり判定で区切る）
     props.addBench(448.0, 604.0, Math.PI / 2);
     props.addLamp({ x: 449.2, z: 594.0, height: 4.0 });
     props.addTopiary(489.5, 600.0, 0, 1.7);

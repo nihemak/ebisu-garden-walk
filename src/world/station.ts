@@ -46,9 +46,8 @@ export function buildStation(ctx: WorldContext): void {
   // 地下へ続く階段の手すりと天井の気配
   addBox(scene, { material: mats.metalBrass, cx: -2.85, cz: 1.6, sx: 0.08, sz: 3.8, y0: 0.0, y1: 0.95 });
   addBox(scene, { material: mats.metalBrass, cx: 0.45, cz: 1.6, sx: 0.08, sz: 3.8, y0: 0.0, y1: 0.95 });
-  // 1番出口の看板（柱に掲出・プレイヤーの斜め前）
-  addBox(scene, { material: mats.metalDark, cx: 4.6, cz: 0.8, sx: 0.18, sz: 0.18, y0: 0, y1: 3.3 });
-  addSign(scene, mats.sign_exit1, 3.2, 0.8, 4.6, 3.15, 0.9, 0.25, 'sign-exit1');
+  // 1番出口の案内板（エスカレーター基部のアーチ上に掲出）
+  // ※位置は下のアーチ作成後に計算する
   // エスカレーター基部のゲート風アーチ（歩行を邪魔しないよう両脇に柱を置く）
   const gateDir = new THREE.Vector2(ESC_A.x2 - ESC_A.x1, ESC_A.z2 - ESC_A.z1).normalize();
   const gateRight = new THREE.Vector2(-gateDir.y, gateDir.x);
@@ -85,6 +84,22 @@ export function buildStation(ctx: WorldContext): void {
     y1: 4.4,
     rotY: Math.atan2(-gateRight.y, gateRight.x),
   });
+  addSign(
+    scene,
+    mats.sign_exit1,
+    3.4,
+    0.86,
+    ESC_A.x1 - gateDir.x * 0.3,
+    4.95,
+    ESC_A.z1 - gateDir.y * 0.3,
+    Math.atan2(-gateDir.x, -gateDir.y),
+    'sign-exit1',
+  );
+  // アーチ上の金色の電飾（入口の目印）
+  for (let i = 0; i < 15; i++) {
+    const t = i / 14 - 0.5;
+    ctx.addGold(ESC_A.x1 + gateRight.x * t * 7.1, 4.45, ESC_A.z1 + gateRight.y * t * 7.1);
+  }
   // 天井の照明（暖色）と案内板
   const exitLampGeo = new THREE.SphereGeometry(0.16, 10, 8);
   addInstances(
@@ -194,8 +209,8 @@ export function buildStation(ctx: WorldContext): void {
   // 駅ロビーの東壁上の開口部とエスカレーター側壁の隙間を塞ぐ
   const baseLeft = { x: ESC_A.x1 + escLeft.x * (ESC_A.halfW + 0.15), z: ESC_A.z1 + escLeft.y * (ESC_A.halfW + 0.15) };
   const baseRight = { x: ESC_A.x1 + escRight.x * (ESC_A.halfW + 0.15), z: ESC_A.z1 + escRight.y * (ESC_A.halfW + 0.15) };
-  collision.addWall(baseLeft.x, baseLeft.z, 11.4, 10.2, 'escalator-seal-left');
-  collision.addWall(baseRight.x, baseRight.z, 11.4, 5.9, 'escalator-seal-right');
+  collision.addWall(baseLeft.x, baseLeft.z, 11.4, 5.9, 'escalator-seal-left');
+  collision.addWall(baseRight.x, baseRight.z, 11.4, 10.2, 'escalator-seal-right');
   // エスカレーターの壁・天井の建築（明るい石調の吹き抜け）
   const escWallH = 7.5;
   // 左壁（ESCの進行方向に対して左=北東側）と右壁
@@ -244,10 +259,10 @@ export function buildStation(ctx: WorldContext): void {
   }
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowSoft, escCeilLamps, 'escalator-ceiling-lamps');
   // 1番出口の地上を暖かく照らす点光源
-  const exitLight = new THREE.PointLight('#ffd6a2', 60, 30, 1.8);
+  const exitLight = new THREE.PointLight('#ffd6a2', 90, 32, 1.6);
   exitLight.position.set(4.5, 4.3, 4.2);
   scene.add(exitLight);
-  ctx.addPointLight(exitLight, 60, 46);
+  ctx.addPointLight(exitLight, 90, 62);
   // 出口1の地上とエスカレーター上端の継ぎ目を塞ぐ壁
   const topLeft = { x: ESC_A.x2 + escLeft.x * (ESC_A.halfW + 0.55), z: ESC_A.z2 + escLeft.y * (ESC_A.halfW + 0.55) };
   const topRight = { x: ESC_A.x2 + escRight.x * (ESC_A.halfW + 0.55), z: ESC_A.z2 + escRight.y * (ESC_A.halfW + 0.55) };
@@ -372,14 +387,14 @@ export function buildStation(ctx: WorldContext): void {
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWhite, lightStripItems, 'atre-light-strips');
 
   // 天井の点光源（暖色）
-  const l1 = new THREE.PointLight('#ffd9a8', 60, 58, 1.8);
-  l1.position.set(52, ATRE.y + 4.0, 56);
+  const l1 = new THREE.PointLight('#ffd9a8', 140, 95, 1.5);
+  l1.position.set(72, ATRE.y + 4.0, 92);
   scene.add(l1);
-  ctx.addPointLight(l1, 60, 50);
-  const l2 = new THREE.PointLight('#ffe0b5', 55, 54, 1.8);
-  l2.position.set(88, ATRE.y + 4.0, 108);
+  ctx.addPointLight(l1, 140, 100);
+  const l2 = new THREE.PointLight('#ffe0b5', 90, 40, 1.6);
+  l2.position.set(102, ATRE.y + 3.8, 130);
   scene.add(l2);
-  ctx.addPointLight(l2, 55, 45);
+  ctx.addPointLight(l2, 90, 66);
 
   // 通路のベンチ・植栽（左右の壁際。中心は空ける）
   const benchItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
@@ -395,8 +410,45 @@ export function buildStation(ctx: WorldContext): void {
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.wood, benchItems, 'atre-benches');
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.foliage, planterItems, 'atre-planters');
 
-  // 案内サイン（GARDEN GATE 3F）を通路の要所に
-  addSign(scene, mats.sign_gardenGate, 5.6, 1.4, ATRE.x1 + atreDir.x * 8 + atreRight.x * (ATRE.halfW - 0.2), ATRE.y + 3.5, ATRE.z1 + atreDir.y * 8 + atreRight.y * (ATRE.halfW - 0.2), Math.atan2(-atreRight.x, -atreRight.y), 'sign-garden-gate');
+  // 案内サイン（GARDEN GATE 3F）を通路の要所に（入口上部・中ほど・JR 手前）
+  const addOverheadSign = (sPos: number, key: string, width = 5.2, height = 1.25): void => {
+    const cx = ATRE.x1 + atreDir.x * sPos;
+    const cz = ATRE.z1 + atreDir.y * sPos;
+    addSign(scene, mats[`sign_${key}`], width, height, cx, ATRE.y + 3.65, cz, Math.atan2(-atreDir.x, -atreDir.y), `sign-${key}-${Math.round(sPos)}`);
+    // 吊り下げ用の細いロッド
+    for (const side of [-1, 1]) {
+      addBox(scene, {
+        material: mats.metalDark,
+        cx: cx + atreRight.x * side * width * 0.38,
+        cz: cz + atreRight.y * side * width * 0.38,
+        sx: 0.05,
+        sz: 0.05,
+        y0: ATRE.y + 3.65 + height * 0.5,
+        y1: ATRE.y + atreCeilH,
+      });
+    }
+    ctx.addSparkle(cx, ATRE.y + 3.9, cz);
+  };
+  addOverheadSign(14, 'gardenGate', 5.6, 1.4);
+  addOverheadSign(72, 'gardenGate', 4.6, 1.15);
+  addOverheadSign(122, 'eastGate', 4.6, 1.15);
+  // 店先の足元を彩る小プランターとメニュー看板（インスタンス）
+  const menuItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
+  for (const sPos of [20, 44, 68, 92, 110]) {
+    for (const side of [-1, 1]) {
+      const off = side * (ATRE.halfW - 0.75);
+      menuItems.push({
+        x: ATRE.x1 + atreDir.x * sPos + atreRight.x * off,
+        y: ATRE.y + 0.55,
+        z: ATRE.z1 + atreDir.y * sPos + atreRight.y * off,
+        sx: 0.08,
+        sy: 1.1,
+        sz: 0.55,
+        rotY: rotYBeam,
+      });
+    }
+  }
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, menuItems, 'atre-menu-stands');
 
   // ============================================================
   // Zone C: JR恵比寿駅 東口改札前（右手・南西側）
@@ -439,10 +491,10 @@ export function buildStation(ctx: WorldContext): void {
   const windowZ = 132 + atreRight.y * (ATRE.halfW - 0.6);
   addPlane(scene, mats.glowBlue, 5.5, 1.9, windowX, ATRE.y + 2.2, windowZ, Math.atan2(-atreRight.x, -atreRight.y), 0, 'jr-window');
   // 改札内側の明かり（点光源）
-  const l3 = new THREE.PointLight('#bcd7ff', 26, 24, 2.0);
+  const l3 = new THREE.PointLight('#bcd7ff', 20, 20, 2.0);
   l3.position.set(98, ATRE.y + 3.2, 126);
   scene.add(l3);
-  ctx.addPointLight(l3, 26, 18);
+  ctx.addPointLight(l3, 20, 16);
 
   // ============================================================
   // 人の気配（抽象的なシルエット・顔なし）

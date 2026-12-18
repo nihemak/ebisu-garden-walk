@@ -504,8 +504,8 @@ export function makeCityBlockTexture(seed: number, litRatio = 0.45, base = '#121
     const rng = createRng(seed);
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, w, h);
-    const cols = 8;
-    const rows = 8;
+    const cols = 12;
+    const rows = 10;
     const cw = w / cols;
     const rh = h / rows;
     for (let r = 0; r < rows; r++) {

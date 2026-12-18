@@ -32,7 +32,7 @@ export interface World {
   };
 }
 
-const MAX_POINT_LIGHTS = 8;
+const MAX_POINT_LIGHTS = 12;
 
 export function createWorld(scene: THREE.Scene): World {
   const tex = createWorldTextures();

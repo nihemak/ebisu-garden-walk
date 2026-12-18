@@ -89,8 +89,8 @@ export function createWorldTextures(): WorldTextures {
     litPalette: ['#ffdca6', '#f2c37e', '#d9e7f5', '#f7e4bf'],
   });
   const hotelFacade = makeFacadeTexture({
-    cols: 8,
-    rows: 16,
+    cols: 10,
+    rows: 24,
     base: '#696359',
     litRatio: 0.34,
     seed: 202,
@@ -100,8 +100,8 @@ export function createWorldTextures(): WorldTextures {
     litPalette: ['#ffcf8e', '#ffe1ad', '#f6be7c', '#ffe9c6'],
   });
   const terraceFacade = makeFacadeTexture({
-    cols: 8,
-    rows: 18,
+    cols: 12,
+    rows: 30,
     base: '#6f6358',
     litRatio: 0.38,
     seed: 303,
@@ -111,8 +111,8 @@ export function createWorldTextures(): WorldTextures {
     litPalette: ['#ffd9a0', '#ffe8c0', '#e7b57a', '#f3dfc4'],
   });
   const terrace2Facade = makeFacadeTexture({
-    cols: 8,
-    rows: 6,
+    cols: 10,
+    rows: 9,
     base: '#7a6a5c',
     litRatio: 0.4,
     seed: 404,
@@ -318,7 +318,7 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     brickDark: get('brickDark', () => stdDS('#5f3025', 0.95)),
     glassTint: get('glassTint', () => new THREE.MeshStandardMaterial({ color: '#9cc4dd', roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })),
     glassDark: get('glassDark', () => new THREE.MeshStandardMaterial({ color: '#182331', roughness: 0.2, metalness: 0.4, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })),
-    glassRoof: get('glassRoof', () => new THREE.MeshStandardMaterial({ color: '#a7c6e4', roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, emissive: '#263c52', emissiveIntensity: 0.35 })),
+    glassRoof: get('glassRoof', () => new THREE.MeshStandardMaterial({ color: '#a9c9e8', roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide, emissive: '#2a4666', emissiveIntensity: 0.5 })),
     // 発光・灯り（MeshBasic で夜を照らす）
     glowWarm: get('glowWarm', () => basic('#ffd08a')),
     glowGold: get('glowGold', () => basic('#ffc56b')),

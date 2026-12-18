@@ -8,6 +8,7 @@ import {
   type InstanceItem,
 } from './helpers';
 import {
+  BREWERY_BLDG,
   BRICK_END,
   CHATEAU,
   CHATEAU_PLAZA,
@@ -86,9 +87,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
   // 西側の背景との境界（センタープラザ裏・歩道の西端）
   props.addHedgeLine(326, 558, 326, 604, 0.9, 0.9, 0, true, true);
   props.addHedgeLine(326, 604, 354, 604, 0.9, 0.9, 0, true, true);
-  props.addHedgeLine(350, 550, 350, 564, 0.85, 0.9, 0, true, true);
   props.addHedgeLine(350, 596, 350, 604, 0.85, 0.9, 0, true, true);
-  props.addHedgeLine(344, 523, 362, 523, 0.9, 0.9, 0, true, true);
   props.addHedgeLine(356, 522, 356, 550, 0.85, 0.9, 0, true, true);
   // 醸造施設の南西角からプラタナス通り北側の生垣までを塞ぐ
   props.addHedgeLine(434, 530, 434, 570.5, 1.0, 0.95, 0, true, true);
@@ -211,10 +210,53 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       ctx.addGold(564.9, 0.9 + i * 0.4, 633.2);
       ctx.addGold(564.9, 0.9 + i * 0.4, 649.8);
     }
-    const cLight = new THREE.PointLight('#ffd7a4', 75, 44, 1.8);
-    cLight.position.set(552, 6.0, 641.5);
+    // 正面バルコニーと欄干
+    addBox(scene, { material: mats.creamStone, cx: 562.5, cz: 641.5, sx: 1.8, sz: 13.0, y0: 4.95, y1: 5.2 });
+    const balusters: InstanceItem[] = [];
+    for (let i = 0; i < 13; i++) {
+      balusters.push({ x: 561.75, y: 5.55, z: 635.3 + i * 1.03, sx: 0.16, sy: 0.65, sz: 0.16 });
+    }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, balusters, 'chateau-balusters');
+    addBox(scene, { material: mats.creamStone, cx: 561.75, cz: 641.5, sx: 0.22, sz: 13.0, y0: 5.85, y1: 6.05 });
+    // 屋根のドーマー（北斜面・小さな暖色の窓）
+    const dormerBodies: InstanceItem[] = [];
+    const dormerWindows: InstanceItem[] = [];
+    for (const dx of [578, 586, 594, 602]) {
+      dormerBodies.push({ x: dx, y: 15.9, z: 630.6, sx: 1.9, sy: 2.2, sz: 2.0 });
+      dormerWindows.push({ x: dx, y: 15.9, z: 629.55, sx: 1.15, sy: 1.45, sz: 0.08 });
+    }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, dormerBodies, 'chateau-dormers');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWarm, dormerWindows, 'chateau-dormer-windows');
+    // 壁面のライン照明（足元と軒下）
+    for (let i = 0; i < 30; i++) {
+      const z = 632 + i * 0.65;
+      ctx.addGold(563.55, 0.55, z);
+      if (i % 4 === 0) ctx.addSparkle(563.55, 0.55, z);
+    }
+    for (let i = 0; i < 22; i++) {
+      const x = 577 + i * 0.7;
+      ctx.addGold(x, 0.55, 623.35);
+    }
+    for (let i = 0; i < 18; i++) {
+      const z = 622.2 + i * 0.5;
+      ctx.addGold(565.55, 0.55, z);
+      ctx.addGold(564.95, 0.55, 655.5 - i * 0.4);
+    }
+    for (let i = 0; i < 20; i++) {
+      ctx.addGold(578 + i * 1.35, 24.3 + Math.sin((i / 20) * Math.PI) * 0.25, 641.2);
+    }
+    // 西側の塔の軒先と主屋根の妻飾りの電飾
+    for (let i = 0; i < 16; i++) {
+      ctx.addGold(565.1, 17.45, 622.5 + i * 0.62);
+      ctx.addGold(565.1, 17.45, 650.4 + i * 0.62);
+    }
+    for (let i = 0; i < 24; i++) {
+      ctx.addSparkle(566.2, 15.55 + Math.sin((i / 23) * Math.PI) * 0.4, 633.5 + (i / 23) * 16);
+    }
+    const cLight = new THREE.PointLight('#ffd7a4', 190, 52, 1.5);
+    cLight.position.set(548, 7.5, 641.5);
     scene.add(cLight);
-    ctx.addPointLight(cLight, 75, 60);
+    ctx.addPointLight(cLight, 190, 132);
   }
 
   // ============================================================
@@ -273,10 +315,10 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       ctx.addGold(481 + (i / 25) * 62, 9.35, b.zMin - 0.55);
       if (i % 5 === 0) ctx.addSparkle(481 + (i / 25) * 62, 9.35, b.zMin - 0.55);
     }
-    const bLight = new THREE.PointLight('#ffd2a0', 62, 38, 1.8);
-    bLight.position.set(512, 5.0, 655);
+    const bLight = new THREE.PointLight('#ffd2a0', 150, 46, 1.5);
+    bLight.position.set(512, 5.5, 652);
     scene.add(bLight);
-    ctx.addPointLight(bLight, 62, 48);
+    ctx.addPointLight(bLight, 150, 108);
   }
 
   // ============================================================
@@ -323,7 +365,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
   addBackdrop(300, 712, 34, 30, 42, 'cityB', 'background-building-1');
   addBackdrop(732, 640, 30, 28, 40, 'cityC', 'background-building-2');
   addBackdrop(600, 720, 44, 34, 54, 'cityA', 'background-building-3');
-  addBackdrop(340, 500, 30, 26, 36, 'cityC', 'background-building-4');
+  addBackdrop(258, 652, 30, 26, 36, 'cityC', 'background-building-4');
 
   // 遠景のビル群（インスタンスで 3 テクスチャに集約）
   const ringA: InstanceItem[] = [];
@@ -358,11 +400,11 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
 
   // シャトー広場のイルミネーションの木
   const plazaTrees = [
-    { x: 512.0, z: 639.0, h: 6.4, style: 'evergreen' as const, lights: 58, seed: 8101 },
-    { x: 536.0, z: 654.5, h: 6.0, style: 'platanus' as const, lights: 52, seed: 8102 },
-    { x: 558.0, z: 629.0, h: 5.8, style: 'evergreen' as const, lights: 48, seed: 8103 },
-    { x: 492.0, z: 583.0, h: 6.8, style: 'evergreen' as const, lights: 58, seed: 8110 },
-    { x: 499.0, z: 605.0, h: 6.2, style: 'platanus' as const, lights: 50, seed: 8111 },
+    { x: 512.0, z: 639.0, h: 6.4, style: 'evergreen' as const, lights: 88, seed: 8101 },
+    { x: 536.0, z: 654.5, h: 6.0, style: 'platanus' as const, lights: 82, seed: 8102 },
+    { x: 558.0, z: 629.0, h: 5.8, style: 'evergreen' as const, lights: 78, seed: 8103 },
+    { x: 492.0, z: 583.0, h: 6.8, style: 'evergreen' as const, lights: 88, seed: 8110 },
+    { x: 499.0, z: 605.0, h: 6.2, style: 'platanus' as const, lights: 80, seed: 8111 },
   ];
   for (const t of plazaTrees) {
     props.addTree({ x: t.x, z: t.z, baseY: 0, height: t.h, style: t.style, lights: t.lights, seed: t.seed });
@@ -444,6 +486,100 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
     { x: 372.0, z: 588.0, y: -4 },
   ];
   for (const p of people) props.addPerson(p.x, p.z, p.y ?? 0);
+
+  // ============================================================
+  // サッポロ広場と醸造施設（赤レンガ調の創作ファサード・実ロゴ不使用）
+  // ============================================================
+  {
+    // 広場の石畳（サッポロ広場）
+    addPlane(scene, createPlaneMat(tex.stonePaving, 19, 9, { roughness: 0.84 }), 78, 38, 394, 0.017, 503, 0, -Math.PI / 2, 'sapporo-square-paving');
+    const b = BREWERY_BLDG;
+    const bw = b.xMax - b.xMin;
+    const bd = b.zMax - b.zMin;
+    const bcx = (b.xMin + b.xMax) / 2;
+    const bcz = (b.zMin + b.zMax) / 2;
+    const brewMat = createPlaneMat(tex.brickFacadeDark, 6, 5, { basic: true });
+    addBox(scene, { material: brewMat, cx: bcx, cz: bcz, sx: bw, sz: bd, y0: 0, y1: 20, name: 'brewery-building' });
+    addBox(scene, { material: mats.stoneDark, cx: bcx, cz: bcz, sx: bw + 0.4, sz: bd + 0.4, y0: 0, y1: 1.2 });
+    addBox(scene, { material: mats.creamStone, cx: bcx, cz: bcz, sx: bw + 0.6, sz: bd + 0.6, y0: 19.6, y1: 20.2 });
+    // 銅色の屋根（寄棟）と仕込み釜のシルエット
+    addPyramidRoof(scene, mats.roofRed, bcx, bcz, bw / 2 + 0.9, bd / 2 + 0.9, 20.2, 5.2, 0, 'brewery-roof');
+    const copper = new THREE.MeshStandardMaterial({ color: '#a96338', roughness: 0.35, metalness: 0.7, emissive: '#3a1c0c', emissiveIntensity: 0.25 });
+    for (const [kx, kz, kr, kh] of [
+      [452, 492, 2.6, 4.4],
+      [466, 496, 3.0, 5.0],
+      [480, 492, 2.4, 4.0],
+    ] as const) {
+      const kettle = new THREE.Mesh(new THREE.CylinderGeometry(kr * 0.8, kr, kh, 16), copper);
+      kettle.position.set(kx, 23.2 + kh / 2, kz);
+      kettle.name = 'brewery-kettle';
+      scene.add(kettle);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(kr * 0.8, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), copper);
+      dome.position.set(kx, 23.2 + kh, kz);
+      dome.scale.y = 0.6;
+      scene.add(dome);
+      ctx.addSparkle(kx, 23.2 + kh + kr * 0.5, kz);
+    }
+    collision.addBox(b.xMin, b.xMax, b.zMin, b.zMax, 'brewery-building');
+    // 西面（サッポロ広場側）の大窓と入口、看板
+    addPlane(scene, mats.shop_wineShop, 10.6, 5.3, b.xMin - 0.06, 3.4, bcz, -Math.PI / 2, 0, 'brewery-west-window');
+    addPlane(scene, mats.glowWarm, 4.6, 3.6, b.xMin - 0.06, 2.2, b.zMin + 9.0, -Math.PI / 2, 0, 'brewery-entrance');
+    addBox(scene, { material: mats.roofRed, cx: b.xMin - 1.0, cz: b.zMin + 9.0, sx: 2.0, sz: 6.0, y0: 4.1, y1: 4.35 });
+    addBox(scene, { material: mats.metalBrass, cx: b.xMin - 1.0, cz: b.zMin + 9.0, sx: 2.05, sy: 0.1, sz: 6.1, y0: 4.4, y1: 4.5 });
+    addGardenSign(ctx, 'brewery', 5.6, 1.35, b.xMin - 0.1, 10.4, bcz, -Math.PI / 2);
+    // 南面（プラタナス通り方面）の窓と看板
+    addPlane(scene, mats.shop_wineShop, 8.6, 4.3, bcx - 6, 3.2, b.zMax + 0.06, 0, 0, 'brewery-south-window');
+    addGardenSign(ctx, 'brewery', 4.8, 1.15, bcx, 10.2, b.zMax + 0.08, 0);
+    // 足元と軒下の金色の電飾
+    for (let i = 0; i < 26; i++) {
+      const z = b.zMin + 1.5 + i * ((bd - 3) / 25);
+      ctx.addGold(b.xMin - 0.35, 20.4, z);
+      if (i % 4 === 0) ctx.addSparkle(b.xMin - 0.35, 20.4, z);
+      ctx.addGold(b.xMin - 0.35, 1.35, z);
+    }
+    for (let i = 0; i < 20; i++) {
+      const x = b.xMin + 1.5 + i * ((bw - 3) / 19);
+      ctx.addGold(x, 20.4, b.zMax + 0.35);
+      ctx.addGold(x, 1.35, b.zMax + 0.35);
+    }
+    // サッポロ広場の点光源（暖色）
+    const sapLight = new THREE.PointLight('#ffd8a8', 140, 52, 1.5);
+    sapLight.position.set(414, 6.5, 503);
+    scene.add(sapLight);
+    ctx.addPointLight(sapLight, 140, 100);
+    // 広場の植栽・ベンチ・灯り・人影
+    const sqTrees = [
+      { x: 386, z: 498, h: 6.0, lights: 78, seed: 8301 },
+      { x: 416, z: 512, h: 5.8, lights: 72, seed: 8302 },
+      { x: 350, z: 536, h: 5.6, lights: 68, seed: 8303 },
+    ];
+    for (const t of sqTrees) {
+      props.addTree({ x: t.x, z: t.z, baseY: 0, height: t.h, style: 'evergreen', lights: t.lights, seed: t.seed });
+      props.addPlanterBox(t.x, t.z, 1.8, 1.8, 0.42, 0);
+      collision.addBoxCenter(t.x, t.z, 1.8, 1.8, 'sapporo-tree-planter');
+    }
+    props.addBench(403, 519, 0);
+    props.addBench(371, 490, Math.PI);
+    props.addBench(424, 504, -Math.PI / 2);
+    props.addTopiary(364, 514, 0, 1.7);
+    props.addTopiary(428, 516, 0, 1.6);
+    props.addLamp({ x: 366, z: 489, height: 4.2 });
+    props.addLamp({ x: 429, z: 499, height: 4.2 });
+    props.addLamp({ x: 390, z: 518, height: 4.2 });
+    props.addPerson(396, 508, 0);
+    props.addPerson(410, 500, 0);
+    props.addPerson(352, 545, 0);
+    // 広場を横切るストリングライト
+    const strand = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, sag: number): void => {
+      for (let i = 0; i <= 22; i++) {
+        const t = i / 22;
+        ctx.addGold(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * sag, z1 + (z2 - z1) * t);
+        if (i % 5 === 0) ctx.addSparkle(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * sag, z1 + (z2 - z1) * t);
+      }
+    };
+    strand(366, 5.4, 489, 429, 5.4, 499, 0.7);
+    strand(364, 5.4, 514, 429, 5.4, 516, 0.8);
+  }
 
   void rng;
 }
