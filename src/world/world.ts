@@ -11,7 +11,7 @@ import { buildGardenStreet } from './garden_street';
 import { buildGardenFinale } from './garden_finale';
 import { createRng } from './rng';
 import { mergeStaticMeshes } from './merge';
-import type { HeroModels } from './models';
+import { WIND_TIME, type HeroModels } from './models';
 
 export type TimeOfDay = 'night' | 'dusk';
 
@@ -275,6 +275,7 @@ export function createWorld(scene: THREE.Scene, models: HeroModels): World {
     setTimeOfDay,
     getPointLightCount: () => activeLights.length,
     update(dt, elapsed) {
+      WIND_TIME.value = elapsed;
       for (const u of updatables) u.update(dt, elapsed);
     },
     stats: {

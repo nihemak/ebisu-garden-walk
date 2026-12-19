@@ -201,8 +201,51 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         const d = margin + bay * (i + 0.5);
         addPlane(scene, shopMats[i], bay * 0.82, 3.9, a.x + tx * d + nx * 0.1, G + 2.75, a.z + tz * d + nz * 0.1, Math.atan2(nx, nz), 0, 'blue-note-shopfront');
       }
+      // R5: ファサードの柱・胴長押・庇・窓台の植栽（空白の壁をなくす）
+      {
+        const facadeRot = Math.atan2(-tz, tx);
+        const trimMat = sharedMat('blueNoteTrim', () =>
+          new THREE.MeshStandardMaterial({ color: '#c8b28d', roughness: 0.78, emissive: '#463626', emissiveIntensity: 0.26 }),
+        ) as THREE.Material;
+        // 店先の間の付柱（4 本）
+        for (let i = 0; i <= 3; i++) {
+          const d = margin + bay * i;
+          if (i === 0) continue;
+          addBox(scene, { material: mats.woodDark, cx: a.x + tx * d + nx * 0.16, cz: a.z + tz * d + nz * 0.16, sx: 0.24, sy: 0.28, sz: 0.3, y0: G + 0.9, y1: G + 4.6, rotY: facadeRot, name: 'blue-note-pilaster' });
+        }
+        // 店先の上のマリオン（連続した木調の帯）
+        addBox(scene, { material: mats.woodDark, cx: a.x + dx * 0.5 + nx * 0.24, cz: a.z + dz * 0.5 + nz * 0.24, sx: len - margin * 2 + 0.4, sy: 0.24, sz: 0.32, y0: G + 4.55, y1: G + 4.79, rotY: facadeRot, name: 'blue-note-shop-lintel' });
+        // 屋根まわりのコーニス（銅屋根の下の石の帯）
+        addBox(scene, { material: trimMat, cx: a.x + dx * 0.5 + nx * 0.22, cz: a.z + dz * 0.5 + nz * 0.22, sx: len + 0.3, sy: 0.24, sz: 0.52, y0: G + 9.26, y1: G + 9.5, rotY: facadeRot, name: 'blue-note-cornice' });
+        // 腰の石の帯（地面からの立上がり）
+        addBox(scene, { material: mats.stoneDark, cx: a.x + dx * 0.5 + nx * 0.12, cz: a.z + dz * 0.5 + nz * 0.12, sx: len + 0.1, sy: 0.62, sz: 0.32, y0: G, y1: G + 0.62, rotY: facadeRot, name: 'blue-note-plinth' });
+        // 上階の窓台（バルコニー風の張り出し）と植栽
+        const bayUp = (len - 1.6 * 2) / 4;
+        addBox(scene, { material: trimMat, cx: a.x + dx * 0.5 + nx * 0.3, cz: a.z + dz * 0.5 + nz * 0.3, sx: len - 2.4, sy: 0.16, sz: 0.72, y0: G + 5.82, y1: G + 5.98, rotY: facadeRot, name: 'blue-note-balcony-ledge' });
+        const planters: InstanceItem[] = [];
+        const planterGreens: InstanceItem[] = [];
+        for (let i = 0; i < 4; i++) {
+          const d = 1.6 + bayUp * (i + 0.5);
+          const px = a.x + tx * d + nx * 0.36;
+          const pz = a.z + tz * d + nz * 0.36;
+          planters.push({ x: px, y: G + 6.2, z: pz, sx: bayUp * 0.68, sy: 0.36, sz: 0.5, rotY: facadeRot });
+          planterGreens.push({ x: px, y: G + 6.5, z: pz, sx: bayUp * 0.6, sy: 0.34, sz: 0.42, rotY: facadeRot });
+          ctx.addGold(px, G + 6.7, pz);
+          if (i % 2 === 0) ctx.addSparkle(px, G + 6.74, pz);
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, planters, 'blue-note-window-planters');
+        addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, planterGreens, 'blue-note-window-greens');
+        // 屋根の電飾（コーニスに沿って）
+        for (let i = 0; i <= 24; i++) {
+          const tt = i / 24;
+          const px = a.x + dx * tt + nx * 0.56;
+          const pz = a.z + dz * tt + nz * 0.56;
+          if (i % 2 === 0) ctx.addGold(px, G + 9.16, pz);
+          if (i % 6 === 0) ctx.addSparkle(px, G + 9.2, pz);
+        }
+      }
       // 上階の窓（暖色）
-      addLitWindows(scene, { a, b, nx, nz, y: G + 7.1, height: 2.2, count: 4, material: mats.glowWarm, margin: 1.6, offset: 0.1, aspect: 1.1, name: 'blue-note-upper-window' });
+      addLitWindows(scene, { a, b, nx, nz, y: G + 7.1, height: 2.2, count: 4, material: mats.windowWarm, materials: [mats.windowWarm, mats.windowCool, mats.windowWarm2, mats.windowDim], margin: 1.6, offset: 0.1, aspect: 1.1, name: 'blue-note-upper-window' });
       // サインと電飾
       const mx = a.x + dx * 0.5 + nx * 0.35;
       const mz = a.z + dz * 0.5 + nz * 0.35;
@@ -226,7 +269,7 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     {
       const a = { x: 309.0, z: 531.6 };
       const b = { x: 322.9, z: 547.8 };
-      addLitWindows(scene, { a, b, nx: -0.78, nz: -0.62, y: G + 2.6, height: 3.2, count: 2, material: mats.glowWarm, margin: 1.0, offset: 0.12, aspect: 1.2, name: 'blue-note-sw-window' });
+      addLitWindows(scene, { a, b, nx: -0.78, nz: -0.62, y: G + 2.6, height: 3.2, count: 2, material: mats.windowWarm, materials: [mats.windowWarm2, mats.windowDim], margin: 1.0, offset: 0.12, aspect: 1.2, name: 'blue-note-sw-window' });
     }
     const bl = new THREE.PointLight('#ffd0a2', 330, 28, 1.5);
     bl.position.set(341, G + 4.6, 500);

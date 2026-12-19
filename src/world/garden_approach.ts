@@ -278,7 +278,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       addBox(scene, { material: i === 1 ? mats.creamStone : mats.roofRed, cx: awn.x, cz: awn.z, sx: 4.3, sy: 0.13, sz: 1.1, y0: pavBase + 5.15, y1: pavBase + 5.28, rotY: pavRot });
     }
     // 2 階の窓（灯り）
-    addLitWindows(scene, { a: pavLocal(-pavW / 2 + 0.6, faceZ), b: pavLocal(pavW / 2 - 0.6, faceZ), nx: nrm.x, nz: nrm.z, y: pavBase + 7.15, height: 2.1, count: 4, material: mats.glowWarm, margin: 0.9, offset: 0.05, aspect: 1.0, name: 'pavilion-window-upper' });
+    addLitWindows(scene, { a: pavLocal(-pavW / 2 + 0.6, faceZ), b: pavLocal(pavW / 2 - 0.6, faceZ), nx: nrm.x, nz: nrm.z, y: pavBase + 7.15, height: 2.1, count: 4, material: mats.windowWarm, materials: [mats.windowWarm, mats.windowWarm2, mats.windowCool, mats.windowWarm], margin: 0.9, offset: 0.05, aspect: 1.0, name: 'pavilion-window-upper' });
     // 2 階の窓の格子桟
     for (let i = 0; i <= 4; i++) {
       const lx = -pavW / 2 + 0.9 + i * ((pavW - 1.8) / 4);
@@ -305,16 +305,16 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     const nrm = { x: Math.cos(pavRot), z: -Math.sin(pavRot) };
     const a = pavLocal(faceX, -pavD / 2 + 0.8);
     const b = pavLocal(faceX, pavD / 2 - 0.8);
-    addLitWindows(scene, { a, b, nx: nrm.x, nz: nrm.z, y: pavBase + 2.75, height: 3.2, count: 2, material: mats.glowWarm, margin: 0.5, offset: 0.05, aspect: 1.3, name: 'pavilion-side-shop-glow' });
+    addLitWindows(scene, { a, b, nx: nrm.x, nz: nrm.z, y: pavBase + 2.75, height: 3.2, count: 2, material: mats.windowWarm, materials: [mats.windowWarm, mats.windowWarm2], margin: 0.5, offset: 0.05, aspect: 1.3, name: 'pavilion-side-shop-glow' });
     addPlane(scene, mats.shop_pan, 3.0, 3.3, pavLocal(faceX + 0.07, 2.4).x, pavBase + 2.7, pavLocal(faceX + 0.07, 2.4).z, Math.atan2(nrm.x, nrm.z), 0, 'pavilion-side-shop');
   }
   // 北西側（くすのき通りに面する −z 面）と南西側 (−x 面) の窓・入口
   {
     const nrmNW = { x: -Math.sin(pavRot), z: -Math.cos(pavRot) };
-    addLitWindows(scene, { a: pavLocal(-pavW / 2 + 0.7, -faceZ), b: pavLocal(pavW / 2 - 0.7, -faceZ), nx: nrmNW.x, nz: nrmNW.z, y: pavBase + 3.0, height: 2.8, count: 3, material: mats.glowWarm, margin: 0.5, offset: 0.05, aspect: 1.2, name: 'pavilion-road-window' });
-    addLitWindows(scene, { a: pavLocal(-pavW / 2 + 0.7, -faceZ), b: pavLocal(pavW / 2 - 0.7, -faceZ), nx: nrmNW.x, nz: nrmNW.z, y: pavBase + 7.1, height: 2.0, count: 4, material: mats.glowSoft, margin: 0.9, offset: 0.05, aspect: 0.95, name: 'pavilion-road-window-upper' });
+    addLitWindows(scene, { a: pavLocal(-pavW / 2 + 0.7, -faceZ), b: pavLocal(pavW / 2 - 0.7, -faceZ), nx: nrmNW.x, nz: nrmNW.z, y: pavBase + 3.0, height: 2.8, count: 3, material: mats.windowWarm, materials: [mats.windowWarm, mats.windowWarm2, mats.windowDim], margin: 0.5, offset: 0.05, aspect: 1.2, name: 'pavilion-road-window' });
+    addLitWindows(scene, { a: pavLocal(-pavW / 2 + 0.7, -faceZ), b: pavLocal(pavW / 2 - 0.7, -faceZ), nx: nrmNW.x, nz: nrmNW.z, y: pavBase + 7.1, height: 2.0, count: 4, material: mats.windowWarm, materials: [mats.windowWarm, mats.windowCool, mats.windowWarm2, mats.windowDim], margin: 0.9, offset: 0.05, aspect: 0.95, name: 'pavilion-road-window-upper' });
     const nrmSW = { x: -Math.cos(pavRot), z: Math.sin(pavRot) };
-    addLitWindows(scene, { a: pavLocal(-faceX, -pavD / 2 + 0.8), b: pavLocal(-faceX, pavD / 2 - 0.8), nx: nrmSW.x, nz: nrmSW.z, y: pavBase + 3.0, height: 3.2, count: 2, material: mats.glowWarm, margin: 0.5, offset: 0.05, aspect: 1.2, name: 'pavilion-promenade-window' });
+    addLitWindows(scene, { a: pavLocal(-faceX, -pavD / 2 + 0.8), b: pavLocal(-faceX, pavD / 2 - 0.8), nx: nrmSW.x, nz: nrmSW.z, y: pavBase + 3.0, height: 3.2, count: 2, material: mats.windowWarm, materials: [mats.windowWarm2, mats.windowDim], margin: 0.5, offset: 0.05, aspect: 1.2, name: 'pavilion-promenade-window' });
   }
 
   // パビリオンの窓枠・花箱・コーニスの電飾（全 4 面を立体的に見せる）
@@ -425,6 +425,81 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
         ctx.addGold(p.x, pavBase + 17.5, p.z);
         if (k % 4 === 0) ctx.addSparkle(p.x, pavBase + 17.54, p.z);
       }
+    }
+  }
+
+  // R5: パビリオンの石材の柱・帯・雨樋・壁灯（立面の平板さをなくす）
+  {
+    const pilasterMat = sharedMat('pavilionStoneTrim', () =>
+      new THREE.MeshStandardMaterial({ color: '#cbb997', roughness: 0.72, metalness: 0.02, emissive: '#4c3d26', emissiveIntensity: 0.28 }),
+    ) as THREE.Material;
+    // 四隅の付柱
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const p = pavLocal(sx * (pavW / 2 + 0.06), sz * (pavD / 2 + 0.06));
+        addBox(scene, { material: pilasterMat, cx: p.x, cz: p.z, sx: 0.52, sy: 0.52, sz: 0.52, y0: pavBase, y1: pavBase + 8.55, rotY: pavRot, name: 'pavilion-corner-pilaster' });
+        addBox(scene, { material: pilasterMat, cx: p.x, cz: p.z, sx: 0.68, sy: 0.68, sz: 0.68, y0: pavBase, y1: pavBase + 0.55, rotY: pavRot, name: 'pavilion-pilaster-base' });
+        addBox(scene, { material: pilasterMat, cx: p.x, cz: p.z, sx: 0.66, sy: 0.66, sz: 0.66, y0: pavBase + 8.2, y1: pavBase + 8.55, rotY: pavRot, name: 'pavilion-pilaster-cap' });
+      }
+    }
+    // 中间の石の帯（4 面）
+    for (const [lx, lz, wx, wz] of [
+      [0, faceZ + 0.04, pavW + 0.12, 0.14],
+      [0, -(faceZ + 0.04), pavW + 0.12, 0.14],
+      [faceX + 0.04, 0, 0.14, pavD + 0.12],
+      [-(faceX + 0.04), 0, 0.14, pavD + 0.12],
+    ] as [number, number, number, number][]) {
+      const p = pavLocal(lx, lz);
+      addBox(scene, { material: pilasterMat, cx: p.x, cz: p.z, sx: wx, sy: 0.18, sz: wz, y0: pavBase + 4.92, y1: pavBase + 5.1, rotY: pavRot, name: 'pavilion-string-course' });
+    }
+    // 雨樋（真鍮ではなく暗い金属の細い縦樋）
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const p = pavLocal(sx * (pavW / 2 - 0.12), sz * (pavD / 2 + 0.14));
+        addBox(scene, { material: mats.metalDark, cx: p.x, cz: p.z, sx: 0.07, sy: 0.07, sz: 0.07, y0: pavBase + 0.05, y1: pavBase + 8.7, rotY: pavRot, name: 'pavilion-downspout' });
+      }
+    }
+    // 壁に付く小さなスコーン灯（道路側とプラザ側）
+    const sconceSpots: [number, number, number, number][] = [
+      [-(pavW / 2 + 0.24), faceZ - 0.4, -Math.sin(pavRot), -Math.cos(pavRot)],
+      [pavW / 2 + 0.24, faceZ - 0.4, Math.sin(pavRot), Math.cos(pavRot)],
+      [-faceX, 4.1, Math.cos(pavRot), -Math.sin(pavRot)],
+      [faceX, 4.1, -Math.cos(pavRot), Math.sin(pavRot)],
+    ];
+    for (const [lx, lz, nx, nz] of sconceSpots) {
+      const p = pavLocal(lx, lz);
+      addBox(scene, { material: mats.metalDark, cx: p.x + nx * 0.1, cz: p.z + nz * 0.1, sx: 0.36, sy: 0.06, sz: 0.06, y0: pavBase + 5.05, y1: pavBase + 5.11, rotY: Math.atan2(nx, nz), name: 'pavilion-sconce-arm' });
+      addBox(scene, { material: mats.glowWarm, cx: p.x + nx * 0.26, cz: p.z + nz * 0.26, sx: 0.2, sy: 0.32, sz: 0.2, y0: pavBase + 4.92, y1: pavBase + 5.24, rotY: Math.atan2(nx, nz), name: 'pavilion-sconce' });
+      ctx.addSparkle(p.x + nx * 0.26, pavBase + 5.1, p.z + nz * 0.26);
+    }
+    // R5: パビリオンのコーニス（屋根の軒）に積もる雪
+    {
+      const snowRng = createRng(5122);
+      const items: InstanceItem[] = [];
+      const hs = pavW / 2 + 0.34;
+      const hd = pavD / 2 + 0.34;
+      const corners: [number, number][] = [[-hs, -hd], [hs, -hd], [hs, hd], [-hs, hd]];
+      for (let e = 0; e < corners.length; e++) {
+        const [x0, z0] = corners[e];
+        const [x1, z1] = corners[(e + 1) % corners.length];
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        const n = Math.round(len / 1.25);
+        for (let k = 0; k < n; k++) {
+          if (snowRng.chance(0.25)) continue;
+          const tt = (k + 0.5) / n;
+          const p = pavLocal(x0 + (x1 - x0) * tt, z0 + (z1 - z0) * tt);
+          items.push({
+            x: p.x,
+            y: pavBase + 9.06,
+            z: p.z,
+            sx: snowRng.range(0.35, 0.62),
+            sy: snowRng.range(0.08, 0.15),
+            sz: snowRng.range(0.3, 0.48),
+            rotY: pavRot + snowRng.range(-0.3, 0.3),
+          });
+        }
+      }
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), items, 'pavilion-cornice-snow');
     }
   }
 
@@ -587,21 +662,21 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       // 葉の表面の頂点から暖色の電球を多数採取（参考映像の「金色に輝くもみの木」）
       const leafPts = sampleAssetVertices(
         treeModel,
-        ['fir_dark', 'fir_light'],
+        ['fir_card_dark', 'fir_card_light'],
         treeTr,
         Math.round(3000 * modelScale),
         4410,
-        { radialCenter: { x: TREE.x, z: TREE.z }, radialOffset: 0.055, yOffset: 0.025, minY: treeBase + 1.15, maxY: treeBase + 10.85 },
+        { radialCenter: { x: TREE.x, z: TREE.z }, radialOffset: 0.08, yOffset: 0.03, minY: treeBase + 1.15, maxY: treeBase + 10.85, uvEllipse: true },
       );
       for (let i = 0; i < leafPts.length; i += 3) {
         ctx.addGold(leafPts[i], leafPts[i + 1], leafPts[i + 2]);
         const idx = i / 3;
         if (idx % 11 === 0) ctx.addRed(leafPts[i] * 0.5 + TREE.x * 0.5, leafPts[i + 1], leafPts[i + 2] * 0.5 + TREE.z * 0.5);
-        if (idx % 7 === 0) ctx.addSparkle(leafPts[i], leafPts[i + 1] + 0.02, leafPts[i + 2]);
+        if (idx % 9 === 0) ctx.addSparkle(leafPts[i], leafPts[i + 1] + 0.02, leafPts[i + 2]);
       }
       // 幹〜枝に沿うらせん状の明るい電球（輪郭を強調）
       const envR = (u: number) => 3.85 * modelScale * Math.pow(1 - u, 0.86) + 0.3;
-      const spiral = makeSpiralLights(TREE.x, TREE.z, treeBase + 0.15, 10.15 * modelScale, (u) => envR(u) * 1.02, 1900, 4411, 16);
+      const spiral = makeSpiralLights(TREE.x, TREE.z, treeBase + 0.15, 10.15 * modelScale, (u) => envR(u) * 1.02, 1350, 4411, 16);
       for (let i = 0; i < spiral.length; i += 3) {
         ctx.addGold(spiral[i], spiral[i + 1], spiral[i + 2]);
         if ((i / 3) % 6 === 0) ctx.addSparkle(spiral[i], spiral[i + 1] + 0.02, spiral[i + 2]);
@@ -612,11 +687,11 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       const ornamentItems: InstanceItem[] = [];
       const leafSample = sampleAssetVertices(
         treeModel,
-        ['fir_dark', 'fir_light'],
+        ['fir_card_dark', 'fir_card_light'],
         treeTr,
         520,
         4498,
-        { radialCenter: { x: TREE.x, z: TREE.z }, radialOffset: 0.14, yOffset: 0.0, minY: treeBase + 1.4, maxY: treeBase + 10.65 },
+        { radialCenter: { x: TREE.x, z: TREE.z }, radialOffset: 0.16, yOffset: 0.0, minY: treeBase + 1.4, maxY: treeBase + 10.65, uvEllipse: true },
       );
       for (let k = 0; k < 260; k++) {
         const x = leafSample[k * 6];
@@ -629,7 +704,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       addInstances(scene, new THREE.SphereGeometry(0.5, 12, 10), ornamentMat, ornamentItems, 'christmas-tree-ornaments');
       // 天辺の星（立体の八芒星＋発光ハロー）
       const starMat = new THREE.MeshBasicMaterial({ color: '#fff1c2' });
-      starMat.color.multiplyScalar(1.7);
+      starMat.color.multiplyScalar(1.22);
       starMat.userData.bloom = true;
       const starGeo = new THREE.OctahedronGeometry(0.95, 0);
       const star1 = new THREE.Mesh(starGeo, starMat);
@@ -640,13 +715,12 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       star2.rotation.y = Math.PI / 2;
       star2.scale.set(0.34, 1.65, 1);
       scene.add(star2);
-      const haloMat = new THREE.MeshBasicMaterial({ color: '#fff2cf', transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending });
-      haloMat.color.multiplyScalar(1.18);
-      haloMat.userData.bloom = true;
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(1.05, 16, 10), haloMat);
+      const haloMat = new THREE.MeshBasicMaterial({ color: '#fff2cf', transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending });
+      haloMat.color.multiplyScalar(1.0);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.82, 16, 10), haloMat);
       halo.position.copy(star1.position);
       scene.add(halo);
-      for (let i = 0; i < 64; i++) {
+      for (let i = 0; i < 36; i++) {
         ctx.addSparkle(star1.position.x + rngOrn.range(-0.9, 0.9), star1.position.y + rngOrn.range(-0.9, 1.0), star1.position.z + rngOrn.range(-0.9, 0.9));
       }
     } else {
@@ -687,6 +761,67 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       });
     }
     addInstances(scene, new THREE.SphereGeometry(1, 10, 6), snowBand, snowItems, 'tree-base-snow');
+  }
+  // R5: ツリー周囲の石の縁取りリングとギフトボックス、広場の追加ベンチ・植木鉢
+  {
+    // 敷石のリング（外周の円形意匠）
+    const ringSpecs: [number, number, string, string][] = [
+      [5.65, 5.88, '#8a7a64', '0.36'],
+      [7.55, 7.68, '#b08a4a', '0.3'],
+      [10.2, 10.42, '#8a7a64', '0.32'],
+    ];
+    for (const [rIn, rOut, c, op] of ringSpecs) {
+      const mat = sharedMat('clockPlazaRing:' + c, () =>
+        new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: c === '#b08a4a' ? 0.55 : 0.05, emissive: c, emissiveIntensity: 0.22, side: THREE.DoubleSide }),
+      ) as THREE.Material;
+      void op;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 72), mat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(TREE.x, G + 0.045, TREE.z);
+      ring.name = 'clock-plaza-tree-ring';
+      scene.add(ring);
+    }
+    // ギフトボックス（赤・金・深緑・クリーム）と金のリボン
+    const rngGift = createRng(4520);
+    const giftItems: InstanceItem[] = [];
+    const ribbonItems: InstanceItem[] = [];
+    const giftColors = ['#9c1f27', '#b3222c', '#c2973f', '#2f5d46', '#d8c7a2', '#7b1d26', '#a5312a'];
+    const giftAngles = [0.35, 1.15, 1.95, 2.75, 3.55, 4.35, 5.15, 5.95];
+    for (let i = 0; i < giftAngles.length; i++) {
+      const a = giftAngles[i];
+      const rad = rngGift.range(5.0, 5.85);
+      const gx = TREE.x + Math.cos(a) * rad;
+      const gz = TREE.z + Math.sin(a) * rad;
+      const w = rngGift.range(0.38, 0.66);
+      const d = rngGift.range(0.34, 0.56);
+      const h = rngGift.range(0.3, 0.58);
+      const rotY = -a + rngGift.range(-0.3, 0.3);
+      const col = rngGift.pick(giftColors);
+      giftItems.push({ x: gx, y: G + 0.12 + h / 2, z: gz, sx: w, sy: h, sz: d, rotY, color: col });
+      // 金の十字リボン
+      ribbonItems.push({ x: gx, y: G + 0.12 + h + 0.015, z: gz, sx: w * 1.03, sy: 0.035, sz: 0.075, rotY });
+      ribbonItems.push({ x: gx, y: G + 0.12 + h + 0.018, z: gz, sx: 0.075, sy: 0.037, sz: d * 1.03, rotY });
+      ribbonItems.push({ x: gx + rngGift.range(-0.06, 0.06), y: G + 0.12 + h + 0.12, z: gz + rngGift.range(-0.06, 0.06), sx: 0.13, sy: 0.11, sz: 0.13, rotY });
+      ctx.addSparkle(gx, G + 0.12 + h + 0.14, gz);
+      collision.addBoxCenter(gx, gz, w + 0.12, d + 0.12, 'tree-gift');
+    }
+    const giftMat = sharedMat('wrappedGiftMat', () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, metalness: 0.1, emissive: '#24140e', emissiveIntensity: 0.24 })) as THREE.Material;
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), giftMat, giftItems, 'tree-gift-boxes');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalBrass, ribbonItems, 'tree-gift-ribbons');
+    // 追加のベンチと植木鉢
+    props.addBench(321.0, 489.5, -1.42, G);
+    props.addBench(383.5, 502.0, 1.35, G);
+    const extraPots: [number, number, number][] = [
+      [313.5, 497.0, 0.85],
+      [337.5, 521.0, 0.82],
+      [361.5, 467.5, 0.9],
+      [392.5, 503.0, 0.86],
+      [321.0, 512.5, 0.84],
+    ];
+    for (let i = 0; i < extraPots.length; i++) {
+      const [x, z, sc] = extraPots[i];
+      props.addPottedPlant(x, z, G, sc, i * 1.3 + 0.4);
+    }
   }
   // ツリーと時計広場を照らす大きな暖色ライト
   {
@@ -763,14 +898,58 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
   // 入口付近の看板（ツリーと時計塔の案内）
   addGardenSign(ctx, 'market', 3.6, 0.95, 305.0, G + 2.5, 494.0, -1.95);
+  // R5: ゴミ箱（木の胴＋真鍮の縁＋雪帽子）と案内板（GARDEN MAP・ツリーの挨拶板）
+  {
+    const binItems: InstanceItem[] = [];
+    const binRims: InstanceItem[] = [];
+    const binSnow: InstanceItem[] = [];
+    const binSpots: [number, number, number][] = [
+      [311.2, 484.3, 0.3],
+      [350.5, 521.6, 1.1],
+      [371.8, 486.6, 2.0],
+    ];
+    for (const [bx, bz, rot] of binSpots) {
+      binItems.push({ x: bx, y: G + 0.42, z: bz, sx: 0.27, sy: 0.72, sz: 0.27, rotY: rot });
+      binRims.push({ x: bx, y: G + 0.79, z: bz, sx: 0.3, sy: 0.07, sz: 0.3, rotY: rot });
+      binSnow.push({ x: bx, y: G + 0.86, z: bz, sx: 0.25, sy: 0.07, sz: 0.25, rotY: rot });
+      collision.addBoxCenter(bx, bz, 0.56, 0.56, 'plaza-bin');
+    }
+    addInstances(scene, new THREE.CylinderGeometry(0.86, 1.0, 1, 10), mats.woodDark, binItems, 'plaza-bins');
+    addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 10), mats.metalBrass, binRims, 'plaza-bin-rims');
+    addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), binSnow, 'plaza-bin-snow');
+    // 案内板（GARDEN MAP）: 西側の通りから広場へ入る位置に木の柱と真鍮枠で立てる
+    const mapX = 307.6;
+    const mapZ = 503.4;
+    const mapRot = 2.2;
+    for (const off of [-0.92, 0.92]) {
+      const px = mapX + Math.cos(mapRot) * off;
+      const pz = mapZ - Math.sin(mapRot) * off;
+      addBox(scene, { material: mats.woodDark, cx: px, cz: pz, sx: 0.11, sy: 0.11, sz: 0.11, y0: G, y1: G + 2.05, rotY: mapRot, name: 'plaza-map-post' });
+    }
+    addBox(scene, { material: mats.metalBrass, cx: mapX, cz: mapZ, sx: 2.15, sy: 0.78, sz: 0.08, y0: G + 1.98, y1: G + 2.76, rotY: mapRot, name: 'plaza-map-frame' });
+    addGardenSign(ctx, 'plazaMap', 2.0, 0.66, mapX + Math.sin(mapRot) * 0.05, G + 2.37, mapZ + Math.cos(mapRot) * 0.05, mapRot);
+    collision.addBoxCenter(mapX, mapZ, 2.0, 0.5, 'plaza-map');
+    // ツリーの挨拶板（南西側からツリーを見上げる位置）
+    const greetX = 336.2;
+    const greetZ = 514.6;
+    const greetRot = Math.PI * 0.88;
+    for (const off of [-0.7, 0.7]) {
+      const px = greetX + Math.cos(greetRot) * off;
+      const pz = greetZ - Math.sin(greetRot) * off;
+      addBox(scene, { material: mats.woodDark, cx: px, cz: pz, sx: 0.09, sy: 0.09, sz: 0.09, y0: G, y1: G + 1.55, rotY: greetRot, name: 'tree-greeting-post' });
+    }
+    addBox(scene, { material: mats.metalBrass, cx: greetX, cz: greetZ, sx: 1.78, sy: 0.56, sz: 0.07, y0: G + 1.48, y1: G + 2.04, rotY: greetRot, name: 'tree-greeting-frame' });
+    addGardenSign(ctx, 'treeGreeting', 1.64, 0.46, greetX + Math.sin(greetRot) * 0.045, G + 1.76, greetZ + Math.cos(greetRot) * 0.045, greetRot);
+    collision.addBoxCenter(greetX, greetZ, 1.8, 0.4, 'tree-greeting');
+  }
   // 広場の雪の演出（白い雪だまり・木箱・ランタン）
   {
     const snowMat = sharedSnowMat();
     const snowItems: InstanceItem[] = [];
-    for (let i = 0; i < 16; i++) {
-      const x = 312 + rng.range(0, 76);
-      const z = 478 + rng.range(0, 30);
-      snowItems.push({ x, y: G + 0.1, z, sx: rng.range(0.7, 1.6), sy: rng.range(0.22, 0.45), sz: rng.range(0.6, 1.3), rotY: rng.range(0, 3) });
+    for (let i = 0; i < 26; i++) {
+      const x = 306 + rng.range(0, 88);
+      const z = 474 + rng.range(0, 40);
+      snowItems.push({ x, y: G + 0.1, z, sx: rng.range(0.6, 1.6), sy: rng.range(0.2, 0.46), sz: rng.range(0.5, 1.3), rotY: rng.range(0, 3) });
     }
     addInstances(scene, new THREE.SphereGeometry(1, 8, 5), snowMat, snowItems, 'plaza-snow-piles');
   }
@@ -789,44 +968,253 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     uvAcross: 2.2,
     name: 'slope-promenade-floor',
   });
+  // R5: 坂道の両脇の地面の隙間を塞ぐ肩幅の舗装と石の縁取り（T 字開口の縁まで届かせる）
+  {
+    const shoulderMat = sharedPavingMat(tex.brickPaving, 'brickWarm');
+    const curbMat = sharedMat('slopeCurbStone', () =>
+      new THREE.MeshStandardMaterial({ color: '#b7a58a', roughness: 0.78, metalness: 0.02, emissive: '#463a27', emissiveIntensity: 0.28 }),
+    ) as THREE.Material;
+    void shoulderMat;
+    for (const side of [1, -1] as const) {
+      addRibbon(scene, {
+        material: curbMat,
+        points: offsetPoints(SLOPE_POINTS, side * (SLOPE_HALF_W + 0.14)),
+        halfW: 0.18,
+        y: (sv, total) => slopeY(sv, total) + 0.024,
+        vScale: 3,
+        uvAcross: 0.45,
+        name: 'slope-curb-edge',
+      });
+    }
+  }
   // 両側の低い石壁（手すり付き）と植え込み、コライダー。
   // 坂道の入口付近（最初の約 5.5m）は壁を設けず、時計広場から開けて見通せるようにする。
-  const wallStart = 5.5;
+  const wallStart = 0.2;
   const wallPts: Vec2[] = [pointAtS(SLOPE_POINTS, wallStart), SLOPE_POINTS[2], SLOPE_POINTS[3]];
-  const wallY = (s: number, total: number): number => slopeY(wallStart + ((slopeLen - wallStart) * s) / Math.max(1e-6, total), slopeLen);
-  for (const off of [SLOPE_HALF_W + 0.3, -(SLOPE_HALF_W + 0.3)]) {
-    addWallRibbon(scene, {
-      material: mats.stoneLight,
-      points: wallPts,
-      offset: off,
-      height: 0.72,
-      y: (s, total) => wallY(s, total) - 0.02,
-      name: 'slope-low-wall',
-    });
-    addWallRibbon(scene, {
-      material: mats.metalBrass,
-      points: wallPts,
-      offset: off,
-      height: 0.08,
-      y: (s, total) => wallY(s, total) + 0.78,
-      name: 'slope-handrail',
-    });
-    // 壁の外側の低い生け垣（見た目のみ）。入口付近の見通しを良くするため坂の中ほどから
-    const hedgeBasePts: Vec2[] = [pointAtS(SLOPE_POINTS, 11.5), SLOPE_POINTS[2], SLOPE_POINTS[3]];
-    const hp = offsetPoints(hedgeBasePts, off + (off > 0 ? 1.2 : -1.2));
-    for (let i = 0; i < hp.length - 1; i++) {
-      props.addHedgeLine(hp[i].x, hp[i].z, hp[i + 1].x, hp[i + 1].z, 0.75, 0.5, G + 0.1, false, false);
+  const slopeWallStoneTex = tex.stoneBlock.clone();
+  slopeWallStoneTex.wrapS = THREE.RepeatWrapping;
+  slopeWallStoneTex.wrapT = THREE.RepeatWrapping;
+  slopeWallStoneTex.repeat.set(1, 1);
+  slopeWallStoneTex.needsUpdate = true;
+  const slopeWallStoneMat = sharedMat('slopeWallStone', () =>
+    new THREE.MeshStandardMaterial({ map: slopeWallStoneTex, color: '#a59072', roughness: 0.9, emissive: '#241b11', emissiveIntensity: 0.18, side: THREE.DoubleSide }),
+  ) as THREE.Material;
+  const slopeWallCapMat = sharedMat('slopeWallCap', () =>
+    new THREE.MeshStandardMaterial({ color: '#b3a186', roughness: 0.68, metalness: 0.03, emissive: '#3e3222', emissiveIntensity: 0.22 }),
+  ) as THREE.Material;
+  const slopeRailPosts: InstanceItem[] = [];
+  const slopeSnowItems: InstanceItem[] = [];
+  const slopeSnowRng = createRng(5101);
+  // R5: 坂道の両脇を「低い白壁」から、上階の地面（G=15.2m）まで立ち上がる石積みの擁壁に作り直す。
+  // 坂道の下りに応じて壁が高くなり、上部の地面とパラペット（手すり）まで連続して塞ぐ。
+  {
+    const wallTopY = G + 0.56;
+    const railY = G + 0.74;
+    for (const side of [1, -1] as const) {
+      const stations: { x: number; z: number; yb: number; s: number }[] = [];
+      const step = 1.6;
+      for (let ss = wallStart; ss < slopeLen - 0.05; ss += step) {
+        const sp = sampleSlopeAtDistance(ss);
+        const nx = -sp.tz;
+        const nz = sp.tx;
+        stations.push({ x: sp.x + nx * side * (SLOPE_HALF_W + 0.3), z: sp.z + nz * side * (SLOPE_HALF_W + 0.3), yb: sp.y - 0.06, s: ss });
+      }
+      {
+        const sp = sampleSlopeAtDistance(slopeLen);
+        const nx = -sp.tz;
+        const nz = sp.tx;
+        stations.push({ x: sp.x + nx * side * (SLOPE_HALF_W + 0.3), z: sp.z + nz * side * (SLOPE_HALF_W + 0.3), yb: B1_Y - 0.06, s: slopeLen });
+      }
+      // 擁壁の面（下部は坂の地面、上部は G+0.56 のパラペット頂部まで）
+      const positions: number[] = [];
+      const uvs: number[] = [];
+      const indices: number[] = [];
+      let cum = 0;
+      for (let i = 0; i < stations.length; i++) {
+        const st = stations[i];
+        if (i > 0) cum += Math.hypot(st.x - stations[i - 1].x, st.z - stations[i - 1].z);
+        const top = wallTopY;
+        positions.push(st.x, st.yb, st.z, st.x, top, st.z);
+        uvs.push(cum / 3.2, 0, cum / 3.2, (top - st.yb) / 3.2);
+      }
+      for (let i = 0; i < stations.length - 1; i++) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        indices.push(a, c, b, b, c, d);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const wallMesh = new THREE.Mesh(geo, slopeWallStoneMat);
+      wallMesh.name = 'slope-retaining-wall';
+      scene.add(wallMesh);
+      // 笠石（パラペットの天端）
+      const railLine: Vec2[] = stations.map((st) => ({ x: st.x, z: st.z }));
+      // R5: 笠石の上に積もる雪（ところどころに白い雪の塊）
+      for (let i = 1; i < stations.length; i += 2) {
+        if (slopeSnowRng.chance(0.22)) continue;
+        const st = stations[i];
+        slopeSnowItems.push({
+          x: st.x + slopeSnowRng.range(-0.08, 0.08),
+          y: wallTopY + 0.075,
+          z: st.z + slopeSnowRng.range(-0.08, 0.08),
+          sx: slopeSnowRng.range(0.22, 0.38),
+          sy: slopeSnowRng.range(0.06, 0.11),
+          sz: slopeSnowRng.range(0.18, 0.34),
+          rotY: slopeSnowRng.range(0, 3),
+        });
+      }
+      addRibbon(scene, {
+        material: slopeWallCapMat,
+        points: railLine,
+        halfW: 0.22,
+        y: () => wallTopY + 0.02,
+        vScale: 4,
+        uvAcross: 0.5,
+        name: 'slope-wall-cap',
+      });
+      // 真鍮の手すり（笠石の上を連続して通す）
+      for (let i = 0; i < stations.length - 1; i++) {
+        addChordBox(
+          scene,
+          { x: stations[i].x, y: railY, z: stations[i].z },
+          { x: stations[i + 1].x, y: railY, z: stations[i + 1].z },
+          0.085,
+          0.075,
+          mats.metalBrass,
+          'slope-handrail',
+        );
+      }
+      // 手すりの支柱と笠石の上の電飾
+      let accAlong = 0;
+      for (let i = 0; i < stations.length; i++) {
+        const st = stations[i];
+        if (i > 0) accAlong += Math.hypot(st.x - stations[i - 1].x, st.z - stations[i - 1].z);
+        if (i % 2 === 0) {
+          slopeRailPosts.push({ x: st.x, y: wallTopY + 0.15, z: st.z, sx: 0.085, sy: 0.26, sz: 0.085 });
+        }
+        if (i > 0) {
+          const prev = stations[i - 1];
+          const segLen = Math.hypot(st.x - prev.x, st.z - prev.z);
+          const nLights = Math.max(2, Math.round(segLen / 0.55));
+          for (let k = 1; k <= nLights; k++) {
+            const tt = k / nLights;
+            const lx = prev.x + (st.x - prev.x) * tt;
+            const lz = prev.z + (st.z - prev.z) * tt;
+            ctx.addGold(lx, wallTopY + 0.08 + Math.sin((accAlong + segLen * tt) * 0.8) * 0.05, lz);
+            if (k % 4 === 0) ctx.addSparkle(lx, wallTopY + 0.1, lz);
+          }
+        }
+      }
+      // R5: 壁の付け柱（バットレス）と壁灯で長い壁の単調さをなくす
+      for (const ss of [8.5, 17.0, 25.5, 34.0]) {
+        const sp = sampleSlopeAtDistance(ss);
+        const nx = -sp.tz;
+        const nz = sp.tx;
+        const lat = side * (SLOPE_HALF_W + 0.22);
+        const bx = sp.x + nx * lat;
+        const bz = sp.z + nz * lat;
+        const btm = sp.y - 0.04;
+        addBox(scene, {
+          material: slopeWallCapMat,
+          cx: bx,
+          cz: bz,
+          sx: 0.42,
+          sy: 0.3,
+          sz: 0.34,
+          y0: btm,
+          y1: G + 0.6,
+          rotY: -Math.atan2(sp.tz, sp.tx),
+          name: 'slope-wall-buttress',
+        });
+      }
+      for (const [ss, litSide] of [[11.5, 1], [20.0, -1], [28.5, 1], [37.0, -1]] as [number, number][]) {
+        if (litSide !== side) continue;
+        const sp = sampleSlopeAtDistance(ss);
+        const nx = -sp.tz;
+        const nz = sp.tx;
+        const lat = side * (SLOPE_HALF_W + 0.12);
+        const lx = sp.x + nx * lat;
+        const lz = sp.z + nz * lat;
+        const ly = sp.y + 2.35;
+        const rotY = Math.atan2(-side * nx, -side * nz);
+        addBox(scene, { material: mats.metalDark, cx: lx, cz: lz, sx: 0.14, sy: 0.5, sz: 0.16, y0: ly - 0.05, y1: ly + 0.45, rotY, name: 'slope-wall-lamp-bracket' });
+        addBox(scene, { material: mats.glowWarm, cx: lx - nx * 0.12 * side, cz: lz - nz * 0.12 * side, sx: 0.24, sy: 0.3, sz: 0.24, y0: ly + 0.42, y1: ly + 0.72, rotY, name: 'slope-wall-lantern' });
+        ctx.addSparkle(lx - nx * 0.12 * side, ly + 0.58, lz - nz * 0.12 * side);
+      }
+      // 擁壁の外側（上階の地面の縁）に低い生け垣
+      const hedgeBasePts: Vec2[] = [pointAtS(SLOPE_POINTS, 11.5), SLOPE_POINTS[2], SLOPE_POINTS[3]];
+      const hp = offsetPoints(hedgeBasePts, side * (SLOPE_HALF_W + 1.5));
+      for (let i = 0; i < hp.length - 1; i++) {
+        props.addHedgeLine(hp[i].x, hp[i].z, hp[i + 1].x, hp[i + 1].z, 0.78, 0.52, G + 0.2, false, true);
+        // R5: 坂道の外側の生け垣の上に雪をところどころ載せる
+        const segLen = Math.hypot(hp[i + 1].x - hp[i].x, hp[i + 1].z - hp[i].z);
+        const n = Math.max(2, Math.round(segLen / 0.85));
+        for (let k = 0; k < n; k++) {
+          if (slopeSnowRng.chance(0.28)) continue;
+          const tt = (k + 0.5) / n;
+          slopeSnowItems.push({
+            x: hp[i].x + (hp[i + 1].x - hp[i].x) * tt,
+            y: G + 0.2 + 0.52 + 0.05,
+            z: hp[i].z + (hp[i + 1].z - hp[i].z) * tt,
+            sx: slopeSnowRng.range(0.3, 0.52),
+            sy: slopeSnowRng.range(0.07, 0.13),
+            sz: slopeSnowRng.range(0.24, 0.4),
+            rotY: slopeSnowRng.range(0, 3),
+          });
+        }
+      }
     }
-    // 壁の上を流れる金色の電飾
-    for (let i = 0; i <= 44; i++) {
-      const t = i / 44;
-      const along = wallStart + t * (slopeLen - wallStart);
-      const p = sampleSlopeAtDistance(along);
-      const nx = -p.tz;
-      const nz = p.tx;
-      const side = off > 0 ? 1 : -1;
-      ctx.addGold(p.x + nx * side * (SLOPE_HALF_W + 0.28), p.y + 0.88 + Math.sin(i * 0.9) * 0.08, p.z + nz * side * (SLOPE_HALF_W + 0.28));
-      if (i % 11 === 0) ctx.addSparkle(p.x + nx * side * (SLOPE_HALF_W + 0.28), p.y + 0.92, p.z + nz * side * (SLOPE_HALF_W + 0.28));
+  }
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalBrass, slopeRailPosts, 'slope-handrail-posts');
+  addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), slopeSnowItems, 'slope-wall-snow');
+  // R5: 坂道の路面の細工（真鍮のマンホール蓋・排水溝）と、両脇の壁の柱頭飾り
+  {
+    const slopeK = (G - B1_Y) / slopeLen; // 下り勾配
+    const slopeNormal = (tx: number, tz: number): THREE.Vector3 => new THREE.Vector3(slopeK * tx, 1, slopeK * tz).normalize();
+    const slopeTangent = (tx: number, tz: number): THREE.Vector3 => new THREE.Vector3(tx, -slopeK, tz).normalize();
+    // 真鍮のマンホール蓋 2 枚（表面に沿って寝かせる）
+    for (const [sDist, lat, r] of [[5.4, 1.15, 0.42], [10.6, -1.05, 0.38]] as [number, number, number][]) {
+      const p = sampleSlopeAtDistance(sDist);
+      const nrm = slopeNormal(p.tx, p.tz);
+      const T = slopeTangent(p.tx, p.tz);
+      const L = new THREE.Vector3(-p.tz, 0, p.tx).normalize();
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(L, T, nrm));
+      const cx = p.x - p.tz * lat + nrm.x * 0.014;
+      const cy = p.y + nrm.y * 0.014;
+      const cz = p.z + p.tx * lat + nrm.z * 0.014;
+      const lid = new THREE.Mesh(new THREE.CircleGeometry(r, 24), mats.metalBrass);
+      lid.position.set(cx, cy, cz);
+      lid.quaternion.copy(q);
+      lid.name = 'slope-manhole-lid';
+      scene.add(lid);
+      const inner = new THREE.Mesh(new THREE.CircleGeometry(r * 0.3, 16), mats.metalDark);
+      inner.position.set(cx + nrm.x * 0.004, cy + nrm.y * 0.004, cz + nrm.z * 0.004);
+      inner.quaternion.copy(q);
+      scene.add(inner);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.66, r * 0.76, 24), mats.metalDark);
+      ring.position.set(cx + nrm.x * 0.003, cy + nrm.y * 0.003, cz + nrm.z * 0.003);
+      ring.quaternion.copy(q);
+      scene.add(ring);
+    }
+    // 排水溝のグレーチング（両脇の壁際に等間隔で置く）
+    const grateGeo = new THREE.BoxGeometry(0.14, 0.52, 0.022);
+    for (const lat of [SLOPE_HALF_W - 0.42, -(SLOPE_HALF_W - 0.42)]) {
+      for (const sDist of [2.9, 6.9, 10.9, 15.2, 20.6, 26.5]) {
+        const p = sampleSlopeAtDistance(sDist);
+        const nrm = slopeNormal(p.tx, p.tz);
+        const T = slopeTangent(p.tx, p.tz);
+        const L = new THREE.Vector3(-p.tz, 0, p.tx).normalize();
+        const grate = new THREE.Mesh(grateGeo, mats.metalDark);
+        grate.position.set(p.x - p.tz * lat + nrm.x * 0.013, p.y + nrm.y * 0.013, p.z + p.tx * lat + nrm.z * 0.013);
+        grate.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(L, T, nrm));
+        grate.name = 'slope-drain-grate';
+        scene.add(grate);
+      }
     }
   }
   for (let i = 0; i < wallPts.length - 1; i++) {
@@ -931,6 +1319,31 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
         addChordBox(scene, p0, p1, 0.16, 0.18, steelMat, 'promenade-canopy-purlin');
       }
     }
+    // R5: 細い中間パーリン（ガラス面の分割を細かく）と軒樋
+    for (const frac of [-0.66, -0.24, 0.24, 0.66]) {
+      const lat = frac * halfW;
+      for (let i = 0; i < lenSegs; i++) {
+        const p0 = at(stations[i], lat, 0.1);
+        const p1 = at(stations[i + 1], lat, 0.1);
+        addChordBox(scene, p0, p1, 0.085, 0.1, steelMat, 'promenade-canopy-purlin-thin');
+      }
+    }
+    for (const lat of [-halfW - 0.02, halfW + 0.02]) {
+      for (let i = 0; i < lenSegs; i++) {
+        const p0 = at(stations[i], lat, 0.06);
+        const p1 = at(stations[i + 1], lat, 0.06);
+        addChordBox(scene, p0, p1, 0.16, 0.17, steelMat, 'promenade-canopy-gutter');
+      }
+    }
+    // ガラス面の縦の細い目地（パネル分割）
+    for (const frac of [-0.66, -0.46, -0.24, 0, 0.24, 0.46, 0.66]) {
+      const lat = frac * halfW;
+      for (let i = 0; i < lenSegs; i++) {
+        const p0 = at(stations[i], lat, 0.02);
+        const p1 = at(stations[i + 1], lat, 0.02);
+        addChordBox(scene, p0, p1, 0.045, 0.05, steelMat, 'promenade-canopy-glazing-bar');
+      }
+    }
     // 柱（両側 4 本ずつ）と桁
     for (const i of [0, 2, 4, 6, 8]) {
       const st = stations[i];
@@ -972,6 +1385,44 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
         if (k % 3 === 0) ctx.addSparkle(top.x, top.y - len, top.z);
       }
     }
+    // R5: キャノピーの中央に吊り下げペンダント（ロッド＋暖色のガラス球）
+    {
+      const rods: InstanceItem[] = [];
+      const globes: InstanceItem[] = [];
+      for (const i of [2, 4, 6]) {
+        const top = at(stations[i], 0, 0.0);
+        const gy = top.y - 1.05;
+        rods.push({ x: top.x, y: top.y - 0.55, z: top.z, sx: 0.035, sy: 1.0, sz: 0.035 });
+        globes.push({ x: top.x, y: gy, z: top.z, sx: 0.16, sy: 0.19, sz: 0.16 });
+        ctx.addSparkle(top.x, gy, top.z);
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, rods, 'promenade-pendant-rods');
+      addInstances(scene, new THREE.SphereGeometry(1, 10, 8), mats.glowWarm, globes, 'promenade-pendant-globes');
+    }
+  }
+  // R5: 坂道の案内サイン（擁壁の内側に真鍮枠の創作サイン）
+  {
+    const sp = sampleSlopeAtDistance(8.4);
+    const side = 1;
+    const nx = -sp.tz;
+    const nz = sp.tx;
+    const sx = sp.x + nx * side * (SLOPE_HALF_W + 0.22);
+    const sz = sp.z + nz * side * (SLOPE_HALF_W + 0.22);
+    const sy = sp.y + 2.15;
+    const rotY = Math.atan2(-side * nx, -side * nz);
+    addBox(scene, { material: mats.metalBrass, cx: sx, cz: sz, sx: 1.98, sy: 0.54, sz: 0.07, y0: sy - 0.27, y1: sy + 0.27, rotY, name: 'slope-sign-frame' });
+    addGardenSign(ctx, 'slope', 1.76, 0.44, sx - side * nx * 0.05, sy, sz - side * nz * 0.05, rotY);
+    // R5: 反対側の擁壁にも小さな店先案内（マルシェ・ショップの紹介）を掛ける
+    const sp2 = sampleSlopeAtDistance(10.4);
+    const side2 = -1;
+    const nx2 = -sp2.tz;
+    const nz2 = sp2.tx;
+    const s2x = sp2.x + nx2 * side2 * (SLOPE_HALF_W + 0.22);
+    const s2z = sp2.z + nz2 * side2 * (SLOPE_HALF_W + 0.22);
+    const s2y = sp2.y + 2.15;
+    const rotY2 = Math.atan2(-side2 * nx2, -side2 * nz2);
+    addBox(scene, { material: mats.metalBrass, cx: s2x, cz: s2z, sx: 1.7, sy: 0.5, sz: 0.07, y0: s2y - 0.25, y1: s2y + 0.25, rotY: rotY2, name: 'slope-shop-sign-frame' });
+    addGardenSign(ctx, 'b1Directory', 1.5, 0.4, s2x - side2 * nx2 * 0.05, s2y, s2z - side2 * nz2 * 0.05, rotY2);
   }
   // 坂道沿いのゴールドのプラタナス並木（Blender 製モデル＋葉と幹の電飾。左右 4 本ずつ）
   {
@@ -994,6 +1445,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
           lights: 105,
           seed: 5200 + i * 10 + (side > 0 ? 1 : 2),
           leafScale: 0.96,
+          detail: 'high',
         });
       }
     }

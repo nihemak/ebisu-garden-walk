@@ -7,8 +7,11 @@ import {
   makeClockFaceTexture,
   makeFacadeTexture,
   makeGlowTexture,
+  makeInteriorWindowTexture,
+  makeStoneBlockTexture,
   makeSignTexture,
   makeShopFrontTexture,
+  makeVaultGlassTexture,
 } from './textures';
 
 export interface WorldTextures {
@@ -17,6 +20,12 @@ export interface WorldTextures {
   brickPaving: THREE.CanvasTexture;
   brickWall: THREE.CanvasTexture;
   stonePaving: THREE.CanvasTexture;
+  stoneBlock: THREE.CanvasTexture;
+  vaultGlass: THREE.CanvasTexture;
+  windowWarm: THREE.CanvasTexture;
+  windowWarm2: THREE.CanvasTexture;
+  windowCool: THREE.CanvasTexture;
+  windowDim: THREE.CanvasTexture;
   clockFace: THREE.CanvasTexture;
   towerFacade: THREE.CanvasTexture;
   hotelFacade: THREE.CanvasTexture;
@@ -53,22 +62,54 @@ export function createWorldTextures(): WorldTextures {
   // 赤レンガ調の扇状（ファン）コブル舗装（R2: 動画のガーデンプレイス舗装に合わせて刷新）
   const brickPaving = makeFanCobbleTexture();
   const brickWall = makeBrickTexture(['#7d4634', '#8f523c', '#6f3d2e', '#955a42'], '#40342e', 31, 'wall');
+  // R5: 石畳に石ごとの色むら・汚れ・霜の粒を加える
   const stonePaving = makeCanvasTexture(256, 256, (ctx, w, h) => {
-    const rng = { v: 0.5 };
-    ctx.fillStyle = '#39352f';
+    ctx.fillStyle = '#332f2a';
     ctx.fillRect(0, 0, w, h);
     const n = 4;
     const s = w / n;
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
-        rng.v = 0.86 + ((i * 7 + j * 13) % 11) * 0.012;
-        ctx.fillStyle = `rgb(${Math.round(158 * rng.v)},${Math.round(146 * rng.v)},${Math.round(126 * rng.v)})`;
+        const k = (i * 7 + j * 13) % 11;
+        const v = 0.88 + k * 0.011;
+        const warm = (i + j) % 3 === 0 ? 1.05 : 1.0;
+        const cool = (i * 3 + j) % 5 === 0 ? 0.94 : 1.0;
+        ctx.fillStyle = `rgb(${Math.round(166 * v * warm * cool)},${Math.round(152 * v)},${Math.round(128 * v * cool)})`;
         ctx.fillRect(i * s + 2, j * s + 2, s - 4, s - 4);
-        ctx.fillStyle = 'rgba(255,245,225,0.06)';
+        // 石の上端のハイライトと下端の影
+        ctx.fillStyle = 'rgba(255,245,225,0.07)';
         ctx.fillRect(i * s + 2, j * s + 2, s - 4, 2);
+        ctx.fillStyle = 'rgba(20,16,12,0.10)';
+        ctx.fillRect(i * s + 2, j * s + s - 4, s - 4, 2);
+        // 石目のにじみ（小さな染み）
+        if ((i * 5 + j * 3) % 4 === 0) {
+          ctx.fillStyle = 'rgba(46,36,26,0.10)';
+          ctx.beginPath();
+          ctx.ellipse(i * s + s * (0.3 + 0.2 * ((k % 3) / 2)), j * s + s * 0.62, s * 0.28, s * 0.16, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
+    // 汚れと霜の粒
+    for (let q = 0; q < 500; q++) {
+      const r = (q * 37) % 100;
+      if (r < 55) ctx.fillStyle = 'rgba(18,14,10,0.10)';
+      else if (r < 88) ctx.fillStyle = 'rgba(255,246,228,0.05)';
+      else ctx.fillStyle = 'rgba(222,234,248,0.16)';
+      const x = ((q * 73) % 256);
+      const y = ((q * 151 + 17) % 256);
+      ctx.fillRect(x, y, 2, 2);
+    }
   });
+  const stoneBlock = makeStoneBlockTexture();
+  const vaultGlass = makeVaultGlassTexture();
+  vaultGlass.wrapS = THREE.RepeatWrapping;
+  vaultGlass.wrapT = THREE.ClampToEdgeWrapping;
+  vaultGlass.needsUpdate = true;
+  const windowWarm = makeInteriorWindowTexture('warm');
+  const windowWarm2 = makeInteriorWindowTexture('warm2');
+  const windowCool = makeInteriorWindowTexture('cool');
+  const windowDim = makeInteriorWindowTexture('dim');
   const clockFace = makeClockFaceTexture();
   const towerFacade = makeFacadeTexture({
     cols: 9,
@@ -216,6 +257,10 @@ export function createWorldTextures(): WorldTextures {
     chateau: { text: 'LE CHATEAU', sub: 'フランス風レストラン', bg: '#2a1d18', fg: '#fff0d8', accent: '#e2bd86' },
     slope: { text: 'PROMENADE', sub: '坂道のプロムナード', bg: '#281c15', fg: '#ffe9c2', accent: '#e6bd7c' },
     market: { text: 'MARCHÉ', sub: 'クリスマスマルシェ', bg: '#2d1f16', fg: '#ffe8c4', accent: '#e5bc82' },
+    plazaMap: { text: 'GARDEN MAP', sub: '時計広場 案内', bg: '#1e1b19', fg: '#f7ecd8', accent: '#d8b476' },
+    casePlaque: { text: 'CRYSTAL CHANDELIER', sub: 'ガラスケースの展示', bg: '#221a12', fg: '#fff0d2', accent: '#e2bd82' },
+    b1Directory: { text: 'CENTER PLAZA B1', sub: 'ショップ & レストラン', bg: '#1d1a17', fg: '#f8ecd8', accent: '#d8b476' },
+    treeGreeting: { text: 'MERRY WINTER', sub: '時計広場のクリスマスツリー', bg: '#2a1714', fg: '#fff0d8', accent: '#e8b96e' },
   };
   const signs: Record<string, THREE.CanvasTexture> = {};
   for (const [k, d] of Object.entries(signDefs)) {
@@ -247,6 +292,12 @@ export function createWorldTextures(): WorldTextures {
     brickPaving,
     brickWall,
     stonePaving,
+    stoneBlock,
+    vaultGlass,
+    windowWarm,
+    windowWarm2,
+    windowCool,
+    windowDim,
     clockFace,
     towerFacade,
     hotelFacade,
@@ -324,6 +375,10 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     brickPaving: get('brickPaving', () => new THREE.MeshStandardMaterial({ map: tex.brickPaving, roughness: 0.9 })),
     brickWall: get('brickWall', () => new THREE.MeshStandardMaterial({ map: tex.brickWall, roughness: 0.92, side: THREE.DoubleSide })),
     stonePaving: get('stonePaving', () => new THREE.MeshStandardMaterial({ map: tex.stonePaving, roughness: 0.86 })),
+    windowWarm: get('windowWarm', () => new THREE.MeshBasicMaterial({ map: tex.windowWarm })),
+    windowWarm2: get('windowWarm2', () => new THREE.MeshBasicMaterial({ map: tex.windowWarm2 })),
+    windowCool: get('windowCool', () => new THREE.MeshBasicMaterial({ map: tex.windowCool })),
+    windowDim: get('windowDim', () => new THREE.MeshBasicMaterial({ map: tex.windowDim })),
     clockFace: get('clockFace', () => new THREE.MeshBasicMaterial({ map: tex.clockFace })),
     chateauWall: get('chateauWall', () => new THREE.MeshStandardMaterial({ map: tex.chateauWall, roughness: 0.85, side: THREE.DoubleSide })),
     // ファサード（夜の窓明かりをテクスチャに含む）

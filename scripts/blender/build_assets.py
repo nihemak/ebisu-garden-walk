@@ -33,9 +33,11 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_material(name, srgb, rough=0.8, metal=0.0, emission=None, em_strength=0.0):
+def make_material(name, srgb, rough=0.8, metal=0.0, emission=None, em_strength=0.0, double_sided=False):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
+    if double_sided:
+        mat.use_backface_culling = False
     bsdf = mat.node_tree.nodes.get('Principled BSDF')
     bsdf.inputs['Base Color'].default_value = (*srgb_to_lin(srgb), 1.0)
     bsdf.inputs['Roughness'].default_value = rough
@@ -76,17 +78,21 @@ class Builder:
 
     def _part(self, mat):
         if mat not in self.parts:
-            self.parts[mat] = {'verts': [], 'faces': [], 'smooth': []}
+            self.parts[mat] = {'verts': [], 'faces': [], 'smooth': [], 'uvs': []}
             self.order.append(mat)
         return self.parts[mat]
 
-    def add(self, mat, verts, faces, smooth=True):
+    def add(self, mat, verts, faces, smooth=True, face_uvs=None):
         p = self._part(mat)
         off = len(p['verts'])
         p['verts'].extend([tuple(v) for v in verts])
-        for f in faces:
+        for fi, f in enumerate(faces):
             p['faces'].append([off + i for i in f])
             p['smooth'].append(smooth)
+            if face_uvs is not None and fi < len(face_uvs):
+                p['uvs'].append(list(face_uvs[fi]))
+            else:
+                p['uvs'].append([(0.0, 0.0)] * len(f))
 
     def tri_count(self):
         n = 0
@@ -212,21 +218,48 @@ def add_disc(b, mat, center, radius, z=None, thickness=0.02, sides=16, smooth=Fa
     add_lathe(b, mat, [(0, -thickness / 2), (radius, -thickness / 2), (radius, thickness / 2), (0, thickness / 2)], sides=sides, center=center, smooth=smooth)
 
 
+def add_card(b, mat, center, width, height, axis, roll=0.0):
+    """葉カード（四角形の透過テクスチャ面）を、軸方向（茎→先端）に合わせて配置する。"""
+    center = Vector(center)
+    axis = Vector(axis)
+    if axis.length < 1e-5:
+        axis = Vector((0, 0, 1))
+    axis.normalize()
+    # ローカル Z を軸方向へ合わせ、Z まわりに roll で回す
+    quat = axis.to_track_quat('Z', 'Y')
+    rot = quat.to_matrix().to_4x4() @ Matrix.Rotation(roll, 4, 'Z')
+    hw, hh = width / 2.0, height / 2.0
+    local = [Vector((-hw, 0, -hh)), Vector((hw, 0, -hh)), Vector((hw, 0, hh)), Vector((-hw, 0, hh))]
+    verts = [center + (rot @ v) for v in local]
+    # 表裏どちらからでも見えるよう面は 1 枚（マテリアルは両面）
+    b.add(mat, verts, [[0, 1, 2, 3]], smooth=False, face_uvs=[[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]])
+
+
 def export_asset(name, builder, materials):
     all_verts = []
     all_faces = []
+    all_face_uvs = []
     face_mats = []
     face_smooth = []
     for mat_name in builder.order:
         p = builder.parts[mat_name]
         off = len(all_verts)
         all_verts.extend(p['verts'])
-        for f, sm in zip(p['faces'], p['smooth']):
+        for f, sm, uvs in zip(p['faces'], p['smooth'], p['uvs']):
             all_faces.append([off + i for i in f])
+            all_face_uvs.append(uvs)
             face_mats.append(mat_name)
             face_smooth.append(sm)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(all_verts, [], all_faces)
+    mesh.update()
+    # UV レイヤー（葉カード用。UV のない面は (0,0)）
+    uv_layer = mesh.uv_layers.new(name='UVMap')
+    for pi, poly in enumerate(mesh.polygons):
+        uvs = all_face_uvs[pi] if pi < len(all_face_uvs) else []
+        for k, li in enumerate(poly.loop_indices):
+            uv = uvs[k] if k < len(uvs) else (0.0, 0.0)
+            uv_layer.data[li].uv = (float(uv[0]), float(uv[1]))
     mesh.validate()
     mesh.update()
     obj = bpy.data.objects.new(name, mesh)
@@ -246,7 +279,7 @@ def export_asset(name, builder, materials):
         use_selection=True,
         export_apply=True,
         export_yup=True,
-        export_texcoords=False,
+        export_texcoords=True,
         export_normals=True,
         export_materials='EXPORT',
         export_cameras=False,
@@ -256,7 +289,7 @@ def export_asset(name, builder, materials):
 
 
 # ============================================================
-# 1. 高精細なもみの木（クリスマスツリー用・高さ約11.3m）
+# 1. もみの木（R5: 枝・葉カード・UV テクスチャで植物らしいシルエットに）
 # ============================================================
 def build_conifer():
     clear_scene()
@@ -268,98 +301,103 @@ def build_conifer():
         t = k / 10.0
         return Vector((0.10 * math.sin(k * 0.7), 0.08 * math.cos(k * 0.9), H * 0.95 * t))
 
-    # 幹（根元は根張り、上へ taper）
+    # 幹
     prev = Vector((0, 0, 0))
     for k in range(1, 11):
         p = spine(k)
         r0 = 0.34 * (1 - 0.92 * (k - 1) / 10.0) + 0.045
         r1 = 0.34 * (1 - 0.92 * k / 10.0) + 0.045
         if k == 1:
-            r0 = 0.42
+            r0 = 0.44
         add_cylinder_between(b, 'bark', prev, p, r0, r1, sides=9)
         prev = p
+    # 根張り
+    for k in range(5):
+        a = k * 2 * math.pi / 5 + 0.25
+        add_cylinder_between(b, 'bark', Vector((0, 0, 0.5)), Vector((math.cos(a) * 0.62, math.sin(a) * 0.62, 0.0)), 0.13, 0.06, sides=6)
 
     def trunk_at(z):
         t = max(0.0, min(1.0, z / (H * 0.95)))
         return Vector((0.10 * math.sin(t * 10 * 0.7), 0.08 * math.cos(t * 10 * 0.9), z))
 
-    tiers = 10
+    tiers = 11
     for i in range(tiers):
         t = i / (tiers - 1)
-        zf = 1.35 + i * (8.95 / (tiers - 1))
-        R = 3.85 * (1 - t) ** 0.86 + 0.32
+        zf = 1.25 + i * (9.0 / (tiers - 1))
+        R = 3.75 * (1 - t) ** 0.86 + 0.3
         nbr = max(5, round(11 - 4 * t))
         base_ang = i * 2.35
         for j in range(nbr):
             ang = base_ang + j * 2 * math.pi / nbr + rng.uniform(-0.16, 0.16)
-            L = R * rng.uniform(0.84, 1.06)
-            droop = (-0.42 * (1 - t) + 0.20 * t) * rng.uniform(0.7, 1.2)
-            p0 = trunk_at(zf)
+            L = R * rng.uniform(0.84, 1.08)
+            droop = (-0.45 * (1 - t) + 0.18 * t) * rng.uniform(0.7, 1.2)
+            p0 = trunk_at(zf + rng.uniform(-0.12, 0.12))
             dirv = Vector((math.cos(ang), math.sin(ang), 0))
             p1 = p0 + dirv * (L * 0.52) + Vector((0, 0, droop * 0.55))
             p2 = p0 + dirv * L + Vector((0, 0, droop))
-            rb0 = 0.048 * (1 - 0.55 * t) + 0.016
+            rb0 = 0.05 * (1 - 0.55 * t) + 0.016
             rb1 = 0.026 * (1 - 0.5 * t) + 0.008
             add_cylinder_between(b, 'bark', p0, p1, rb0, rb1, sides=5)
             add_cylinder_between(b, 'bark', p1, p2, rb1, 0.007, sides=5)
-            # 小枝＋葉の房（3 か所）
-            for u in (0.38, 0.66, 0.93):
+            # 主枝にも大きめの葉カード（枝の内側〜中間）
+            axis_m = (p2 - p0).normalized()
+            for kc, (cu, cr) in enumerate(((0.42, 0.0), (0.42, math.pi / 2))):
+                c_axis = Vector((math.cos(ang) * 0.4, math.sin(ang) * 0.4, 0.85)).normalized()
+                hc = L * rng.uniform(0.72, 0.92)
+                c = p0 + (p2 - p0) * cu + Vector((0, 0, 0.08 + 0.05 * kc))
+                add_card(b, 'fir_card_dark' if rng.random() < 0.7 else 'fir_card_light', c + c_axis * (hc * 0.1), hc * 0.56, hc, c_axis, cr + rng.uniform(-0.3, 0.3))
+            # 小枝＋葉カード（3 か所）
+            for u in (0.38, 0.67, 0.94):
                 base = p0.lerp(p2, u)
                 sgn = rng.choice((-1, 1))
                 phi = ang + sgn * rng.uniform(0.65, 1.25)
-                # 小枝は進行方向の左右斜め下／上へ
-                tw = L * rng.uniform(0.23, 0.36) * (1.0 - 0.25 * u)
+                tw = L * rng.uniform(0.24, 0.38) * (1.0 - 0.22 * u)
                 tip = base + Vector((math.cos(phi) * tw, math.sin(phi) * tw, -0.06 * rng.uniform(0.4, 1.0)))
-                add_cylinder_between(b, 'bark', base, tip, 0.016 * (1 - 0.4 * u), 0.005, sides=4)
-                for w, sc in ((0.55, 0.9), (0.95, 1.05)):
-                    c = base.lerp(tip, w) + Vector((0, 0, 0.02))
-                    # 葉の房は横に広がる扁平なクラスタ
-                    sx = tw * 0.98 * sc * rng.uniform(0.85, 1.1)
-                    sy = (0.26 + 0.12 * (1 - u)) * rng.uniform(0.85, 1.2)
-                    sz = (0.15 + 0.05 * rng.random()) * rng.uniform(0.85, 1.2)
-                    rot = Euler((0, 0, phi + rng.uniform(-0.5, 0.5)))
-                    mat = 'fir_light' if rng.random() < (0.25 + 0.45 * u + 0.2 * t) else 'fir_dark'
-                    add_icosphere(b, mat, c, (sx, sy, sz), rot=rot, subdiv=2)
-                # 小さな上向きの芽（明るい緑）
-                if rng.random() < 0.55:
-                    c2 = base.lerp(tip, 1.05) + Vector((0, 0, 0.08))
-                    add_icosphere(b, 'fir_light', c2, (0.16, 0.14, 0.13), subdiv=0)
-    # 天辺の若枝と葉（星は three.js 側で追加）
-    for k in range(9):
-        a = k * 2.4
-        r = 0.25 + 0.1 * (k % 3)
-        c = Vector((math.cos(a) * r, math.sin(a) * r, 10.55 + (k % 3) * 0.14))
-        add_icosphere(b, 'fir_light' if k % 2 == 0 else 'fir_dark', c, (0.33, 0.3, 0.28), subdiv=2)
-    add_icosphere(b, 'fir_light', (0, 0, 11.05), (0.24, 0.24, 0.38), subdiv=2)
+                add_cylinder_between(b, 'bark', base, tip, 0.016 * (1 - 0.4 * u), 0.004, sides=4)
+                tw_axis = (tip - base)
+                if tw_axis.length < 1e-4:
+                    tw_axis = Vector((math.cos(phi), math.sin(phi), 0))
+                tw_axis.normalize()
+                hc = tw * rng.uniform(1.05, 1.35) + 0.22
+                c = base + tw_axis * (hc * 0.5 - 0.06) + Vector((0, 0, 0.03))
+                wc = hc * rng.uniform(0.5, 0.6)
+                mat_light = rng.random() < (0.26 + 0.4 * u + 0.18 * t)
+                mat = 'fir_card_light' if mat_light else 'fir_card_dark'
+                rolls = (0.0, math.pi / 3, 2 * math.pi / 3) if rng.random() < 0.82 else (0.0, math.pi / 2)
+                for rr_ in rolls:
+                    add_card(b, mat, c, wc, hc, tw_axis, rr_ + rng.uniform(-0.18, 0.18))
+    # 天辺の若枝（軸を上にした葉カード）
+    for k in range(10):
+        a = k * 2 * math.pi / 10 + rng.uniform(-0.2, 0.2)
+        c = Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, 10.75 + (k % 3) * 0.12))
+        axis = Vector((math.cos(a) * 0.32, math.sin(a) * 0.32, 1.0)).normalized()
+        add_card(b, 'fir_card_light' if k % 2 == 0 else 'fir_card_dark', c + axis * 0.32, 0.42, 0.8, axis, a)
+    add_card(b, 'fir_card_light', Vector((0, 0, 11.35)), 0.36, 0.78, Vector((0, 0, 1)), 0.0)
+    add_card(b, 'fir_card_light', Vector((0, 0, 11.35)), 0.36, 0.78, Vector((0, 0, 1)), math.pi / 2)
 
     mats = {
-        'bark': make_material('bark', (0.34, 0.25, 0.18), rough=0.95),
-        'fir_dark': make_material('fir_dark', (0.10, 0.21, 0.12), rough=0.92, emission=(0.03, 0.08, 0.04), em_strength=0.35),
-        'fir_light': make_material('fir_light', (0.20, 0.36, 0.19), rough=0.9, emission=(0.06, 0.12, 0.05), em_strength=0.45),
+        'bark': make_material('bark', (0.24, 0.18, 0.12), rough=0.95),
+        'fir_card_dark': make_material('fir_card_dark', (0.9, 0.95, 0.88), rough=0.9, double_sided=True),
+        'fir_card_light': make_material('fir_card_light', (0.95, 1.0, 0.92), rough=0.88, double_sided=True),
     }
     export_asset('conifer_tree', b, mats)
 
 
 # ============================================================
-# 2. 金色のプラタナス（坂道・並木用・高さ約7.5m）
+# 2. 金色のプラタナス（R5: 枝＋葉クラスタカード。詳細版と簡略版）
 # ============================================================
-def build_platanus():
-    clear_scene()
-    rng = random.Random(4202)
-    b = Builder()
-    # 少し傾いた幹
+def _platanus_geometry(b, rng, detailed=True):
     trunk_pts = [Vector((0, 0, 0)), Vector((0.10, 0.04, 1.1)), Vector((0.16, -0.03, 2.2)), Vector((0.10, 0.02, 3.3))]
     radii = [0.36, 0.30, 0.24, 0.20]
     for i in range(len(trunk_pts) - 1):
-        add_cylinder_between(b, 'bark', trunk_pts[i], trunk_pts[i + 1], radii[i], radii[i + 1], sides=9)
+        add_cylinder_between(b, 'bark', trunk_pts[i], trunk_pts[i + 1], radii[i], radii[i + 1], sides=9 if detailed else 6)
     # 根張り
-    for k in range(5):
-        a = k * 2 * math.pi / 5 + 0.3
-        add_cylinder_between(b, 'bark', Vector((0, 0, 0.4)), Vector((math.cos(a) * 0.55, math.sin(a) * 0.55, 0.0)), 0.13, 0.07, sides=6)
-
+    for k in range(5 if detailed else 3):
+        a = k * 2 * math.pi / (5 if detailed else 3) + 0.3
+        add_cylinder_between(b, 'bark', Vector((0, 0, 0.4)), Vector((math.cos(a) * 0.55, math.sin(a) * 0.55, 0.0)), 0.13, 0.07, sides=6 if detailed else 4)
     top = trunk_pts[-1]
     limbs = []
-    n_limbs = 5
+    n_limbs = 5 if detailed else 4
     for i in range(n_limbs):
         ang = i * 2 * math.pi / n_limbs + rng.uniform(-0.25, 0.25)
         up0 = 0.70 + rng.uniform(-0.12, 0.12)
@@ -367,53 +405,90 @@ def build_platanus():
         p0 = top + Vector((math.cos(ang) * 0.08, math.sin(ang) * 0.08, -0.15 * rng.random()))
         mid = p0 + Vector((math.cos(ang) * L * 0.55, math.sin(ang) * L * 0.55, L * up0 * 0.6))
         tip = p0 + Vector((math.cos(ang) * L, math.sin(ang) * L, L * up0))
-        add_cylinder_between(b, 'bark', p0, mid, 0.15, 0.10, sides=7)
-        add_cylinder_between(b, 'bark', mid, tip, 0.10, 0.045, sides=6)
+        add_cylinder_between(b, 'bark', p0, mid, 0.15, 0.10, sides=7 if detailed else 5)
+        add_cylinder_between(b, 'bark', mid, tip, 0.10, 0.045, sides=6 if detailed else 4)
         limbs.append((p0, mid, tip, ang))
-        # 2 本のサブリム
-        for s in range(2):
-            side = rng.choice((-1, 1))
-            a2 = ang + side * rng.uniform(0.45, 0.9)
-            L2 = rng.uniform(1.0, 1.55)
-            b0 = mid.lerp(tip, 0.25 + 0.35 * rng.random())
-            b1 = b0 + Vector((math.cos(a2) * L2, math.sin(a2) * L2, L2 * rng.uniform(0.38, 0.62)))
-            add_cylinder_between(b, 'bark', b0, b1, 0.07, 0.022, sides=5)
-            limbs.append((b0, b0.lerp(b1, 0.55), b1, a2))
+        if detailed:
+            for s_ in range(2):
+                side = rng.choice((-1, 1))
+                a2 = ang + side * rng.uniform(0.45, 0.9)
+                L2 = rng.uniform(1.0, 1.55)
+                b0 = mid.lerp(tip, 0.25 + 0.35 * rng.random())
+                b1 = b0 + Vector((math.cos(a2) * L2, math.sin(a2) * L2, L2 * rng.uniform(0.38, 0.62)))
+                add_cylinder_between(b, 'bark', b0, b1, 0.07, 0.022, sides=5)
+                limbs.append((b0, b0.lerp(b1, 0.55), b1, a2))
+    return top, limbs
 
-    # 葉の房（枝先と途中に、小さめの房を多数重ねて植物らしい陰影を出す）
-    clumps = []
-    for (p0, mid, tip, ang) in limbs:
-        for u in (0.52, 0.76, 0.98):
-            c = p0.lerp(tip, u) + Vector((rng.uniform(-0.32, 0.32), rng.uniform(-0.32, 0.32), rng.uniform(-0.16, 0.32)))
-            clumps.append(c)
-        c = p0.lerp(mid, 0.8) + Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), rng.uniform(0.15, 0.45)))
-        clumps.append(c)
-    # 樹冠の頂部（小さめの房を輪状に重ねる）
-    for k in range(12):
-        a = k * 2 * math.pi / 12 + rng.uniform(-0.3, 0.3)
-        r = rng.uniform(0.25, 1.35)
-        clumps.append(top + Vector((math.cos(a) * r, math.sin(a) * r, 3.15 + rng.uniform(-0.4, 0.65))))
-    for c in clumps:
-        sx = rng.uniform(0.36, 0.72)
-        sy = rng.uniform(0.34, 0.64)
-        sz = rng.uniform(0.24, 0.5)
-        rot = Euler((rng.uniform(0, 3.14), rng.uniform(0, 3.14), rng.uniform(0, 3.14)))
-        mat = 'leaves_gold' if rng.random() < 0.58 else 'leaves_amber'
-        add_icosphere(b, mat, c, (sx, sy, sz), rot=rot, subdiv=2)
-    # 内側の深い陰影クラスタ（葉の隙間の暗がり）
-    for k in range(18):
-        a = rng.uniform(0, 6.28)
-        rr = rng.uniform(0.25, 1.55)
-        c = top + Vector((math.cos(a) * rr, math.sin(a) * rr, rng.uniform(1.4, 3.2)))
-        add_icosphere(b, 'leaves_deep', c, (rng.uniform(0.32, 0.58), rng.uniform(0.3, 0.52), rng.uniform(0.24, 0.42)), rot=Euler((rng.uniform(0, 3), rng.uniform(0, 3), 0)), subdiv=2)
 
+def _add_platanus_cards(b, rng, top, limbs, detailed=True):
+    clusters = []
+    if detailed:
+        for (p0, mid, tip, ang) in limbs:
+            for u in (0.55, 0.8, 0.99):
+                c = p0.lerp(tip, u) + Vector((rng.uniform(-0.32, 0.32), rng.uniform(-0.32, 0.32), rng.uniform(-0.14, 0.36)))
+                clusters.append((c, 2 if rng.random() < 0.8 else 3, 1.15 + rng.uniform(0.0, 0.45)))
+            c = p0.lerp(mid, 0.8) + Vector((rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), rng.uniform(0.15, 0.5)))
+            clusters.append((c, 2, 1.05 + rng.uniform(0.0, 0.3)))
+        for k in range(12):
+            a = k * 2 * math.pi / 12 + rng.uniform(-0.3, 0.3)
+            r = rng.uniform(0.25, 1.35)
+            clusters.append((top + Vector((math.cos(a) * r, math.sin(a) * r, 3.15 + rng.uniform(-0.4, 0.65))), 2, 1.15 + rng.uniform(0.0, 0.4)))
+        for k in range(10):
+            a = rng.uniform(0, 6.28)
+            rr = rng.uniform(0.25, 1.45)
+            clusters.append((top + Vector((math.cos(a) * rr, math.sin(a) * rr, rng.uniform(1.5, 2.9))), 2, 1.0 + rng.uniform(0.0, 0.25)))
+    else:
+        # 簡略版: 主枝の先に大きな葉カードを 1 枚ずつ
+        for (p0, mid, tip, ang) in limbs:
+            for u in (0.72, 0.98):
+                c = p0.lerp(tip, u) + Vector((rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), rng.uniform(-0.1, 0.25)))
+                clusters.append((c, 1, 1.35 + rng.uniform(0.0, 0.3)))
+        for k in range(6):
+            a = k * 2 * math.pi / 6 + rng.uniform(-0.3, 0.3)
+            r = rng.uniform(0.3, 0.9)
+            clusters.append((top + Vector((math.cos(a) * r, math.sin(a) * r, 3.2 + rng.uniform(-0.3, 0.4))), 1, 1.25 + rng.uniform(0.0, 0.25)))
+    for (c, ncards, size) in clusters:
+        # 葉カードの軸は「上向き＋わずかな外向き」。茎側が下になる。
+        axis = Vector((rng.uniform(-0.22, 0.22), rng.uniform(-0.22, 0.22), 1.0)).normalized()
+        base_center = c + Vector((0, 0, -size * 0.26))
+        # 深い陰影の葉は低め・内側に多めに
+        for k in range(ncards):
+            roll = (k * math.pi / ncards) + rng.uniform(-0.3, 0.3)
+            r = rng.random()
+            mat = 'leaf_card_gold' if r < 0.56 else ('leaf_card_amber' if r < 0.86 else 'leaf_card_deep')
+            if c.z < top.z + 1.2 and r < 0.35:
+                mat = 'leaf_card_deep'
+            add_card(b, mat, base_center + Vector((rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), rng.uniform(0, 0.18))), size * rng.uniform(0.82, 1.0), size * rng.uniform(1.0, 1.12), axis, roll)
+
+
+def build_platanus():
+    clear_scene()
+    rng = random.Random(4202)
+    b = Builder()
+    top, limbs = _platanus_geometry(b, rng, detailed=True)
+    _add_platanus_cards(b, rng, top, limbs, detailed=True)
     mats = {
         'bark': make_material('bark', (0.22, 0.17, 0.12), rough=0.95),
-        'leaves_gold': make_material('leaves_gold', (0.72, 0.52, 0.16), rough=0.8, emission=(0.42, 0.26, 0.07), em_strength=0.55),
-        'leaves_amber': make_material('leaves_amber', (0.82, 0.62, 0.22), rough=0.78, emission=(0.48, 0.32, 0.10), em_strength=0.6),
-        'leaves_deep': make_material('leaves_deep', (0.42, 0.30, 0.10), rough=0.86, emission=(0.22, 0.14, 0.04), em_strength=0.35),
+        'leaf_card_gold': make_material('leaf_card_gold', (0.92, 0.9, 0.82), rough=0.82, double_sided=True),
+        'leaf_card_amber': make_material('leaf_card_amber', (1.0, 0.95, 0.86), rough=0.8, double_sided=True),
+        'leaf_card_deep': make_material('leaf_card_deep', (0.82, 0.78, 0.68), rough=0.86, double_sided=True),
     }
     export_asset('platanus_gold', b, mats)
+
+
+def build_platanus_low():
+    clear_scene()
+    rng = random.Random(4203)
+    b = Builder()
+    top, limbs = _platanus_geometry(b, rng, detailed=False)
+    _add_platanus_cards(b, rng, top, limbs, detailed=False)
+    mats = {
+        'bark': make_material('bark', (0.22, 0.17, 0.12), rough=0.95),
+        'leaf_card_gold': make_material('leaf_card_gold', (0.92, 0.9, 0.82), rough=0.82, double_sided=True),
+        'leaf_card_amber': make_material('leaf_card_amber', (1.0, 0.95, 0.86), rough=0.8, double_sided=True),
+        'leaf_card_deep': make_material('leaf_card_deep', (0.82, 0.78, 0.68), rough=0.86, double_sided=True),
+    }
+    export_asset('platanus_gold_low', b, mats)
 
 
 # ============================================================
@@ -506,29 +581,46 @@ def build_potted_plant():
     add_lathe(b, 'terracotta', [(0.18, 0.0), (0.23, 0.02), (0.30, 0.42), (0.345, 0.45), (0.35, 0.55), (0.315, 0.575), (0.30, 0.55)], sides=14, smooth=True)
     # 土
     add_lathe(b, 'soil', [(0.0, 0.50), (0.295, 0.50), (0.295, 0.525), (0.0, 0.525)], sides=14, smooth=False)
-    # 枝葉（5 本の茎と葉の房）
-    for s in range(6):
-        a = s * 2 * math.pi / 6 + rng.uniform(-0.3, 0.3)
+    # 枝葉（6 本の茎と葉カード）
+    for s_ in range(6):
+        a = s_ * 2 * math.pi / 6 + rng.uniform(-0.3, 0.3)
         r = rng.uniform(0.04, 0.16)
         base = Vector((math.cos(a) * r, math.sin(a) * r, 0.5))
         h = rng.uniform(0.42, 0.72)
         tip = base + Vector((math.cos(a) * 0.16, math.sin(a) * 0.16, h))
         mid = base.lerp(tip, 0.55) + Vector((rng.uniform(-0.06, 0.06), rng.uniform(-0.06, 0.06), 0.0))
         add_tube_path(b, 'stem', [base, mid, tip], 0.018, sides=5, joint_spheres=False)
-        for u in (0.55, 0.85, 1.05):
-            c = base.lerp(tip, u) + Vector((rng.uniform(-0.08, 0.08), rng.uniform(-0.08, 0.08), 0.02))
-            sc = rng.uniform(0.13, 0.22)
-            mat = 'plant_light' if rng.random() < 0.5 else 'plant_dark'
-            add_icosphere(b, mat, c, (sc * 1.25, sc, sc * 0.75), rot=Euler((rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3))), subdiv=2)
-        if rng.random() < 0.7:
-            c = tip + Vector((0, 0, 0.04))
+        axis = (tip - base).normalized()
+        # 茎に沿って 2 段 × 2 枚（計 4 枚）の葉カードを直交気味に重ねる
+        for lvl, (u, base_size) in enumerate(((0.42, 0.36), (0.72, 0.42))):
+            for kc in range(2):
+                roll = rng.uniform(0, math.pi) + kc * math.pi / 2
+                size = base_size * rng.uniform(0.86, 1.12)
+                c = base.lerp(tip, u) + Vector((0, 0, 0.03 + 0.05 * lvl))
+                mat = 'plant_card_light' if rng.random() < 0.5 else 'plant_card_dark'
+                add_card(b, mat, c, size * 0.96, size, axis, roll)
+        # 先端の芽（発光する小花）
+        if rng.random() < 0.8:
+            c = tip + Vector((0, 0, 0.05))
             add_icosphere(b, 'plant_blossom', c, 0.045, subdiv=1)
+    # 上部を埋める葉カード（6 枚を放射状に重ねて茂みを豊かに）
+    for k in range(6):
+        a = k * math.pi / 3
+        add_card(
+            b,
+            'plant_card_light' if k % 2 == 0 else 'plant_card_dark',
+            Vector((rng.uniform(-0.09, 0.09), rng.uniform(-0.09, 0.09), 1.02 + (k % 2) * 0.04)),
+            0.46,
+            0.52,
+            Vector((math.cos(a) * 0.36, math.sin(a) * 0.36, 1.0)).normalized(),
+            a + 0.3,
+        )
     mats = {
         'terracotta': make_material('terracotta', (0.65, 0.25, 0.13), rough=0.86),
         'soil': make_material('soil', (0.14, 0.095, 0.065), rough=0.98),
         'stem': make_material('stem', (0.20, 0.16, 0.09), rough=0.9),
-        'plant_dark': make_material('plant_dark', (0.10, 0.23, 0.12), rough=0.9, emission=(0.03, 0.07, 0.035), em_strength=0.35),
-        'plant_light': make_material('plant_light', (0.22, 0.40, 0.19), rough=0.88, emission=(0.06, 0.13, 0.055), em_strength=0.45),
+        'plant_card_dark': make_material('plant_card_dark', (0.88, 0.94, 0.86), rough=0.88, double_sided=True),
+        'plant_card_light': make_material('plant_card_light', (0.96, 1.0, 0.92), rough=0.86, double_sided=True),
         'plant_blossom': make_material('plant_blossom', (0.95, 0.82, 0.52), rough=0.6, emission=(0.8, 0.6, 0.25), em_strength=0.8),
     }
     export_asset('potted_plant', b, mats)
@@ -590,6 +682,7 @@ def main():
     clear_scene()
     build_conifer()
     build_platanus()
+    build_platanus_low()
     build_bench()
     build_lamp()
     build_potted_plant()

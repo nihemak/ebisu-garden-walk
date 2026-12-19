@@ -275,19 +275,71 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       { x: 322, z: 380, w: 26, d: 26, h: 26, mat: 'cityC', rotY: -0.15 },
       { x: 278, z: 350, w: 24, d: 24, h: 22, mat: 'cityB', rotY: 0.0 },
     ];
-    // 背景用の専用マテリアル（低画質では非表示にするため cityA/B を複製して lowHide を付ける）
+    // 背景用の専用マテリアル（低画質では非表示にするため cityA/B と屋上設備のマテリアルを複製して lowHide を付ける）
     const bgMatA = markLowHide((mats.cityA as THREE.MeshBasicMaterial).clone());
     const bgMatB = markLowHide((mats.cityB as THREE.MeshBasicMaterial).clone());
-    for (const b of bgDefs) {
+    const bgRoofMat = markLowHide((mats.roofDark as THREE.MeshStandardMaterial).clone());
+    const bgAcMat = markLowHide((mats.metalDark as THREE.MeshStandardMaterial).clone());
+    const bgTankMat = markLowHide((mats.concreteDark as THREE.MeshStandardMaterial).clone());
+    const bgAntennaMat = markLowHide((mats.metalLight as THREE.MeshStandardMaterial).clone());
+    const bgAcItems: InstanceItem[] = [];
+    const bgTankItems: InstanceItem[] = [];
+    const bgAntennaItems: InstanceItem[] = [];
+    const bgRng = createRng(7788);
+    for (let bi = 0; bi < bgDefs.length; bi++) {
+      const b = bgDefs[bi];
+      const rot = b.rotY ?? 0;
+      const top = G - 0.5 + b.h;
       // 個別に名前を付けずマテリアル単位でマージさせる（背景は bgMatA / bgMatB の 2 コールに集約）
-      addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: G - 0.5, y1: G - 0.5 + b.h, rotY: b.rotY ?? 0, material: b.mat === 'cityB' ? bgMatB : bgMatA, name: 'garden-bg-tower' });
+      addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: G - 0.5, y1: top, rotY: rot, material: b.mat === 'cityB' ? bgMatB : bgMatA, name: 'garden-bg-tower' });
+      // R5: パラペット（屋根の縁）と屋上設備・給水塔・アンテナでスカイラインに表情を付ける
+      addBox(scene, { material: bgRoofMat, cx: b.x, cz: b.z, sx: b.w + 0.45, sy: 0.45, sz: b.d + 0.45, y0: top, y1: top + 0.45, rotY: rot, name: 'garden-bg-parapet' });
+      // 屋上の塔屋（高いビルのみ）
       if (b.h >= 48) {
-        addBox(scene, { material: mats.metalDark, cx: b.x, cz: b.z, sx: b.w * 0.5, sy: 1.8, sz: b.d * 0.5, y0: G - 0.5 + b.h, y1: G + 1.3 + b.h, rotY: b.rotY ?? 0, name: 'garden-bg-rooftop' });
-        ctx.addRed(b.x, G + b.h + 2.0, b.z);
+        addBox(scene, { material: bgRoofMat, cx: b.x, cz: b.z, sx: b.w * 0.42, sy: b.d * 0.36, sz: b.d * 0.42, y0: top + 0.45, y1: top + 2.3, rotY: rot, name: 'garden-bg-rooftop-penthouse' });
+        ctx.addRed(b.x, top + 2.9, b.z);
+      }
+      const c = Math.cos(rot);
+      const sn = Math.sin(rot);
+      const at = (lx: number, lz: number, y: number, sx: number, sy: number, sz: number): InstanceItem => ({
+        x: b.x + lx * c + lz * sn,
+        y,
+        z: b.z - lx * sn + lz * c,
+        sx,
+        sy,
+        sz,
+        rotY: rot,
+      });
+      // 室外機・空調設備（全棟に 2〜4 基）
+      const acN = 2 + Math.floor(bgRng.range(0, 2.99));
+      for (let k = 0; k < acN; k++) {
+        const lx = bgRng.range(-b.w * 0.3, b.w * 0.3);
+        const lz = bgRng.range(-b.d * 0.3, b.d * 0.3);
+        bgAcItems.push(at(lx, lz, top + 0.45 + 0.45, bgRng.range(1.6, 2.8), bgRng.range(0.7, 1.1), bgRng.range(1.3, 2.2)));
+      }
+      // 給水塔（一部のビル）
+      if (b.h >= 30 && bi % 2 === 0) {
+        const lx = bgRng.range(-b.w * 0.22, b.w * 0.22);
+        const lz = bgRng.range(-b.d * 0.22, b.d * 0.22);
+        bgTankItems.push(at(lx, lz, top + 0.45 + 1.55, 1.05, 1.7, 1.05));
+      }
+      // アンテナ（一部のビル）
+      if (bi % 2 === 0 || b.h >= 40) {
+        const lx = bgRng.range(-b.w * 0.25, b.w * 0.25);
+        const lz = bgRng.range(-b.d * 0.25, b.d * 0.25);
+        bgAntennaItems.push(at(lx, lz, top + 3.4, 0.08, 5.2, 0.08));
       }
     }
-    // 遠景のスカイライン（霧の向こうにうっすら見える低いシルエット）
-    const farMat = markLowHide(new THREE.MeshBasicMaterial({ color: '#182036' }));
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), bgAcMat, bgAcItems, 'garden-bg-ac');
+    addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 10), bgTankMat, bgTankItems, 'garden-bg-water-tanks');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), bgAntennaMat, bgAntennaItems, 'garden-bg-antennas');
+    // 遠景のスカイライン（R5: 無地の暗い箱をやめ、窓明かりのある遠景テクスチャにする）
+    const farTex = tex.cityC.clone();
+    farTex.wrapS = THREE.RepeatWrapping;
+    farTex.wrapT = THREE.RepeatWrapping;
+    farTex.repeat.set(5, 4);
+    farTex.needsUpdate = true;
+    const farMat = markLowHide(new THREE.MeshBasicMaterial({ map: farTex, color: '#93a4c6' }));
     for (const [x, z, w, h] of [
       [760, 560, 70, 110],
       [800, 690, 80, 140],

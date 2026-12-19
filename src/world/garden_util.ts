@@ -193,6 +193,8 @@ export interface LitWindowOpts {
   height: number;
   count: number;
   material: THREE.Material;
+  /** 窓ごとに素材を切り替える場合のリスト（指定時は material より優先） */
+  materials?: THREE.Material[];
   /** 窓の縦横比（幅 / 高さ） */
   aspect?: number;
   /** 端からの余白（m） */
@@ -205,6 +207,7 @@ export interface LitWindowOpts {
 /** 線分 a→b に沿って、指定した向きの店先・窓の平面を並べる（夜の明るい窓辺） */
 export function addLitWindows(scene: THREE.Object3D, opts: LitWindowOpts): void {
   const { a, b, y, height, count, material } = opts;
+  const materialList = opts.materials && opts.materials.length > 0 ? opts.materials : null;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   const len = Math.hypot(dx, dz) || 1e-6;
@@ -227,7 +230,7 @@ export function addLitWindows(scene: THREE.Object3D, opts: LitWindowOpts): void 
     const px = a.x + tx * d + nx * off;
     const pz = a.z + tz * d + nz * off;
     const geo = new THREE.PlaneGeometry(winW, hh);
-    const mesh = new THREE.Mesh(geo, material);
+    const mesh = new THREE.Mesh(geo, materialList ? materialList[i % materialList.length] : material);
     mesh.position.set(px, y, pz);
     mesh.rotation.y = rotY;
     mesh.name = opts.name ?? 'lit-window';
@@ -285,7 +288,7 @@ export function sharedPavingMat(tex: THREE.Texture, kind: 'brickWarm' | 'stoneIv
     tex.wrapT = THREE.RepeatWrapping;
     tex.needsUpdate = true;
     if (kind === 'brickWarm') {
-      return new THREE.MeshStandardMaterial({ map: tex, color: '#c9a686', roughness: 0.82, metalness: 0.02, emissive: '#2f1609', emissiveIntensity: 0.22 });
+      return new THREE.MeshStandardMaterial({ map: tex, color: '#c3ab94', roughness: 0.78, metalness: 0.04, emissive: '#2a1c14', emissiveIntensity: 0.2 });
     }
     return new THREE.MeshStandardMaterial({ map: tex, color: '#e0ccb2', roughness: 0.72, metalness: 0.02, emissive: '#4b3826', emissiveIntensity: 0.28 });
   }) as THREE.MeshStandardMaterial;
@@ -441,6 +444,38 @@ export function addLightPool(
   mesh.rotation.set(-Math.PI / 2, rotY, 0, 'YXZ');
   mesh.renderOrder = 2;
   mesh.name = 'light-pool';
+  scene.add(mesh);
+  return mesh;
+}
+
+
+/** オブジェクトの足元に落ちる柔らかい接地影（黒い放射グラデーションの平面。材質を共有してマージされる） */
+export function addContactShadow(
+  scene: THREE.Object3D,
+  glowTex: THREE.Texture,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  opacity = 0.28,
+  rotY = 0,
+): THREE.Mesh {
+  const mat = sharedMat(`contactShadow:${opacity}:${glowTex.uuid}`, () =>
+    new THREE.MeshBasicMaterial({
+      map: glowTex,
+      color: '#000000',
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  ) as THREE.MeshBasicMaterial;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(-Math.PI / 2, rotY, 0, 'YXZ');
+  mesh.renderOrder = 1;
+  mesh.name = 'contact-shadow';
   scene.add(mesh);
   return mesh;
 }
