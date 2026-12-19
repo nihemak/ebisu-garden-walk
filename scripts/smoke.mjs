@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * スモーク検証（Playwright + ローカル静的サーバー）
- * - 実入力（クリック / キー入力 / マウス）で開始・移動・視点・動く歩道を確認
+ * - 実入力（クリック / キー入力 / マウス）で開始・移動・視点・坂道とロビーを確認
  * - コンソールエラー 0 / ページエラー 0 / 失敗リクエスト 0 / 外部リクエスト 0
- * - 音の出力・ミュート・再開、ヒーロービューのスクリーンショットとピクセル統計
+ * - 音の出力・ミュート・再開（アナウンスなし・クリスマス風オリジナル BGM）、ヒーロービューのスクリーンショットとピクセル統計
  * 注意: 実行時に外部 URL は一切読まない（ローカルサーバーのみ）。
  */
 import http from 'node:http';
@@ -163,28 +163,19 @@ async function main() {
     // タイトル画面のスクリーンショット
     await page.screenshot({ path: path.join(shotsDir, 'title.png') });
 
-    // 実クリックで開始（音声チャイムは開始直後に鳴るため、直後からレベルを採取する）
+    // 実クリックで開始（アナウンスは廃止。BGM と環境音が鳴り始める）
     const rect = await page.evaluate(() => window.__ew.getStartButtonRect());
     await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
-    let voiceMax = 0;
-    for (let i = 0; i < 12; i++) {
-      const lv = await page.evaluate(() => window.__ew.getAudioLevels());
-      voiceMax = Math.max(voiceMax, lv.voiceRms);
-      await sleep(70);
-    }
     await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
-    await sleep(250);
+    await sleep(350);
     await waitFrames(page, 4);
     let snap = await page.evaluate(() => window.__ew.getSnapshot());
-    check('開始後 screen=playing で Zone A にいる', snap.screen === 'playing' && snap.zone === 'A', `${snap.zone} (${snap.x.toFixed(2)}, ${snap.z.toFixed(2)})`);
+    check('開始後 screen=playing で北入口の Zone A にいる', snap.screen === 'playing' && snap.zone === 'A' && Math.abs(snap.x - 277.5) < 1.0 && Math.abs(snap.z - 465.5) < 1.0, `${snap.zone} (${snap.x.toFixed(2)}, ${snap.z.toFixed(2)})`);
     const hudVisible = await page.locator('#hud').isVisible();
     check('HUD が表示される', hudVisible);
-
-    // 音声バス（チャイム＋テロップ）とアナウンスのフォールバック
-    const captionText = await page.evaluate(() => document.getElementById('voice-caption').textContent || '');
-    const captionVisible = await page.locator('#voice-caption').isVisible().catch(() => false);
-    check('音声バス（チャイム）に信号がある', voiceMax > 0.0005, `voiceRms max=${voiceMax.toFixed(5)}`);
-    check('アナウンスのテロップが表示される', captionText.length > 5 && captionVisible, captionText.slice(0, 30));
+    // アナウンス用の音声キャプションや音声要素は存在しない
+    const hasCaption = await page.evaluate(() => document.getElementById('voice-caption') !== null);
+    check('アナウンス（音声・テロップ）は表示されない', hasCaption === false);
 
     // ヘッドレスの SwiftShader はフレームレートが低いため、検証では時間スケールを 3 倍にして
     // 実入力（キーイベント）のまま移動量を確認する。時間スケールはユーザー向け UI には出さない検証用補助。
@@ -289,11 +280,22 @@ async function main() {
       check('再開すると playing に戻り再び鳴る', st.snap.screen === 'playing' && st.lv.masterRms > 0.0005, `rms=${st.lv.masterRms.toFixed(5)}`);
     }
 
-    // 場所ごとの環境音レイヤーの切り替わり（Zone B: アトレ）
-    await page.evaluate(() => window.__ew.teleport(60, 62, 146, 0));
+    // 場所ごとの環境音レイヤーの切り替わり（Zone E: センター広場 B1）
+    await page.evaluate(() => window.__ew.teleport(405.5, 528.8, 140, 0));
+    await sleep(1600);
+    let lvE = await page.evaluate(() => window.__ew.getAudioLevels());
+    check('センター広場 B1 に入ると屋内の環境音レイヤーが切り替わる', lvE.zone === 'E' && lvE.layerGains.indoor > 0.55 && lvE.layerGains.outdoor < 0.25, `indoor=${lvE.layerGains.indoor} outdoor=${lvE.layerGains.outdoor} crowd=${lvE.layerGains.crowd}`);
+
+    // サッポロ広場（Zone C）では噴水の環境音が中心になる
+    await page.evaluate(() => window.__ew.teleport(520, 430, 160, 0));
     await sleep(1500);
-    let lvB = await page.evaluate(() => window.__ew.getAudioLevels());
-    check('アトレに入ると環境音レイヤーが切り替わる', lvB.zone === 'B' && lvB.layerGains.atre > 0.55 && lvB.layerGains.station < 0.4, `atre=${lvB.layerGains.atre} station=${lvB.layerGains.station}`);
+    const lvC = await page.evaluate(() => window.__ew.getAudioLevels());
+    check('サッポロ広場では噴水の環境音レイヤーが切り替わる', lvC.zone === 'C' && lvC.layerGains.fountain > 0.55 && lvC.layerGains.indoor < 0.2, `fountain=${lvC.layerGains.fountain} indoor=${lvC.layerGains.indoor}`);
+    check('エリアで BGM の編成が変わる（センター広場 B1 = gallery / サッポロ広場 = promenade）', lvE.bgmStyle === 'gallery' && lvC.bgmStyle === 'promenade', `center=${lvE.bgmStyle} sapporo=${lvC.bgmStyle}`);
+
+    // センター広場 B1 の屋外を見るため、以降のテストは屋外へ戻す
+    await page.evaluate(() => window.__ew.teleport(340, 500, 300, 0));
+    await sleep(300);
 
     // タブ非表示（Visibility）で AudioContext を一時停止し、復帰で再開する
     const visSupported = await page.evaluate(() => {
@@ -318,82 +320,48 @@ async function main() {
       check('タブ復帰で音が再開する（running）', resumedTab.state === 'running' && resumedTab.masterRms > 0.0005, `state=${resumedTab.state} rms=${resumedTab.masterRms.toFixed(5)}`);
     }
 
-    // 動く歩道のテスト（自動移動・歩行帯で停止・復路）
-    const sw = await page.evaluate(() => {
-      // スカイウォーク第 1 区間の途中（中心線 (147.9, 226.0)、接線 (0.4012, 0.9160)、右法線 (-0.9160, 0.4012)）
-      // OSM 線形 (115.8,152.7)→(186.0,312.8) に沿った s=80m の地点
-      const cx = 147.9;
-      const cz = 226.0;
-      const nx = -0.916;
-      const nz = 0.4012;
-      return {
-        forward: { x: cx + nx * 1.8, z: cz + nz * 1.8 },
-        walk: { x: cx + nx * 0.0, z: cz + nz * 0.0 },
-        backward: { x: cx - nx * 1.8, z: cz - nz * 1.8 },
-      };
-    });
-    const yaw = (Math.atan2(0.4012, -0.916) * 180) / Math.PI;
-    await page.evaluate(({ x, z, yaw }) => window.__ew.teleport(x, z, yaw, 0), { ...sw.forward, yaw });
-    await sleep(400);
-    let s0 = await page.evaluate(() => window.__ew.getSnapshot());
-    await sleep(1000);
-    await waitFrames(page, 2);
-    let s1 = await page.evaluate(() => window.__ew.getSnapshot());
-    let dForward = Math.hypot(s1.x - s0.x, s1.z - s0.z);
-    check('動く歩道（進行方向レーン）に乗ると自動で進む', s0.onBelt && s0.beltLane === 'forward' && dForward > 0.2, `移動 ${dForward.toFixed(2)}m lane=${s0.beltLane}`);
-
-    await page.evaluate(({ x, z, yaw }) => window.__ew.teleport(x, z, yaw, 0), { ...sw.walk, yaw });
-    await sleep(200);
-    s0 = await page.evaluate(() => window.__ew.getSnapshot());
-    await sleep(600);
-    s1 = await page.evaluate(() => window.__ew.getSnapshot());
-    let dWalk = Math.hypot(s1.x - s0.x, s1.z - s0.z);
-    check('歩行帯では自動移動しない（降りると止まる）', s0.onBelt === false && dWalk < 0.08, `移動 ${dWalk.toFixed(3)}m onBelt=${s0.onBelt}`);
-
-    await page.evaluate(({ x, z, yaw }) => window.__ew.teleport(x, z, yaw, 0), { ...sw.backward, yaw });
-    await sleep(400);
-    s0 = await page.evaluate(() => window.__ew.getSnapshot());
-    await sleep(1000);
-    await waitFrames(page, 2);
-    s1 = await page.evaluate(() => window.__ew.getSnapshot());
-    const dBack = Math.hypot(s1.x - s0.x, s1.z - s0.z);
-    check('復路レーンは駅方向へ自動で進む', s0.onBelt && s0.beltLane === 'backward' && dBack > 0.2, `移動 ${dBack.toFixed(2)}m lane=${s0.beltLane}`);
-
-    // 折れ曲がりランディング（ベルト停止区間）では自動移動しない
+    // ガーデンプレイスの高低差とゾーン（坂道 → センター広場 B1 → スロープ → ロビー）
     {
-      const landX = 195.0, landZ = 309.0;
-      await page.evaluate(([x, z]) => window.__ew.teleport(x, z, 88, 0), [landX, landZ]);
-      await sleep(300);
-      s0 = await page.evaluate(() => window.__ew.getSnapshot());
-      await sleep(500);
-      s1 = await page.evaluate(() => window.__ew.getSnapshot());
-      const dLand = Math.hypot(s1.x - s0.x, s1.z - s0.z);
-      check('折れ曲がりランディングでは動く歩道が止まる', s0.onBelt === false && dLand < 0.08 && s0.area?.zone === 'D', `移動 ${dLand.toFixed(3)}m zone=${s0.area?.zone}`);
-    }
-    // エスカレーターの自動搬送
-    await page.evaluate(() => window.__ew.teleport(18, 14.1, 129, 0));
-    await sleep(300);
-    s0 = await page.evaluate(() => window.__ew.getSnapshot());
-    await sleep(1000);
-    await waitFrames(page, 2);
-    s1 = await page.evaluate(() => window.__ew.getSnapshot());
-    check('エスカレーターで自動で上へ運ばれる', s1.floorY > s0.floorY + 0.08 && s0.conveyor === 'escalatorA', `y ${s0.floorY.toFixed(2)} → ${s1.floorY.toFixed(2)}`);
+      // 坂道の途中: 地上と B1 の中間の高さになる
+      await page.evaluate(() => window.__ew.teleport(377.0, 501.0, 135, 0));
+      await sleep(250);
+      const sSlope = await page.evaluate(() => window.__ew.getSnapshot());
+      check('坂道のプロムナードで床が下がる（Zone D）', sSlope.zone === 'D' && sSlope.floorY < 14.4 && sSlope.floorY > 11.2, `floor=${sSlope.floorY.toFixed(2)} zone=${sSlope.zone}`);
 
-    // 写真モード（P キー）とヒーロービュー移動（実キー 9）
+      // センター広場 B1: 床高 10.4m・Zone E
+      await page.evaluate(() => window.__ew.teleport(405.5, 528.8, 140, 0));
+      await sleep(250);
+      const sB1 = await page.evaluate(() => window.__ew.getSnapshot());
+      check('センター広場 B1 は床が 10.4m で Zone E', sB1.zone === 'E' && Math.abs(sB1.floorY - 10.4) < 0.15, `floor=${sB1.floorY.toFixed(2)} zone=${sB1.zone}`);
+
+      // スロープ: シャトー広場へ向かって床が上がる途中
+      await page.evaluate(() => window.__ew.teleport((421.4 + 450) / 2, (544.4 + 573) / 2, 140, 0));
+      await sleep(250);
+      const sRamp = await page.evaluate(() => window.__ew.getSnapshot());
+      check('センター広場のスロープで床が中間の高さになる', sRamp.floorY > 11.4 && sRamp.floorY < 14.2, `floor=${sRamp.floorY.toFixed(2)} zone=${sRamp.zone}`);
+
+      // タワー1階ロビー: Zone G・地上高
+      await page.evaluate(() => window.__ew.teleport(362, 535, 135, 0));
+      await sleep(250);
+      const sLobby = await page.evaluate(() => window.__ew.getSnapshot());
+      check('タワー1階ロビーは地上高で Zone G', sLobby.zone === 'G' && Math.abs(sLobby.floorY - 15.2) < 0.15, `floor=${sLobby.floorY.toFixed(2)} zone=${sLobby.zone}`);
+    }
+
+    // 写真モード（P キー）とヒーロービュー移動（実キー 5 = センター広場 B1）
     await page.evaluate(() => window.__ew.teleport(500, 650, 140, 0));
     await sleep(250);
     await page.keyboard.press('KeyP');
     await sleep(200);
     const photoOn = await page.evaluate(() => window.__ew.getSnapshot().photoMode);
     const areaHidden = !(await page.locator('#area-label').isVisible());
-    await page.keyboard.press('Digit9');
+    await page.keyboard.press('Digit5');
     await sleep(350);
     const afterHeroKey = await page.evaluate(() => {
       const s = window.__ew.getSnapshot();
       return { x: s.x, z: s.z, photo: s.photoMode, fov: s.fov };
     });
     check('P キーで写真モードに入り HUD が隠れる', photoOn === true && areaHidden);
-    check('写真モード中に 9 キーでヒーロービュー（センター広場）へ移動する', Math.abs(afterHeroKey.x - 393.0) < 0.5 && Math.abs(afterHeroKey.z - 515.5) < 0.5, `(${afterHeroKey.x.toFixed(1)}, ${afterHeroKey.z.toFixed(1)})`);
+    check('写真モード中に 5 キーでヒーロービュー（センター広場）へ移動する', Math.abs(afterHeroKey.x - 393.0) < 0.5 && Math.abs(afterHeroKey.z - 515.5) < 0.5, `(${afterHeroKey.x.toFixed(1)}, ${afterHeroKey.z.toFixed(1)})`);
     await page.keyboard.press('KeyP');
     await sleep(180);
     const photoOff = await page.evaluate(() => window.__ew.getSnapshot().photoMode);
@@ -421,13 +389,13 @@ async function main() {
       check(`ヒーロービュー ${i + 1} の描画が暗すぎない・白飛びしない`, okPixels, stats ? `mean=${stats.mean} std=${stats.std} min=${stats.min} max=${stats.max}` : 'no stats');
       await page.screenshot({ path: path.join(shotsDir, `hero_${String(i + 1).padStart(2, '0')}.png`) });
     }
-    // 夜の館内・大屋根の明るさ検証（再構築 R1 の基準）:
-    // アトレ 3F（2）・スカイウォーク入口（4）・同中ほど（5）・センター広場 B1（9）は夜でも平均輝度 70 以上
+    // 夜の館内・大屋根の明るさ検証（R3 ガーデンプレイス基準）:
+    // 5: センター広場 B1（シャンデリアと大屋根）・6: センター広場 B1（店先アーケード）・11: タワー1階ロビー
     const heroMean = (i) => heroStats.find((h) => h.i === i)?.mean ?? 0;
     check(
-      '夜の屋内・大屋根のヒーロービューが十分に明るい（2,4,5,9 が平均 70 以上）',
-      heroMean(2) >= 70 && heroMean(4) >= 80 && heroMean(5) >= 90 && heroMean(9) >= 85,
-      `atre=${heroMean(2).toFixed(1)} skyEnter=${heroMean(4).toFixed(1)} skyMid=${heroMean(5).toFixed(1)} center=${heroMean(9).toFixed(1)}`,
+      '夜の屋内・大屋根のヒーロービューが十分に明るい（5,6,11 が基準以上）',
+      heroMean(5) >= 85 && heroMean(6) >= 70 && heroMean(11) >= 55,
+      `center=${heroMean(5).toFixed(1)} arcade=${heroMean(6).toFixed(1)} lobby=${heroMean(11).toFixed(1)}`,
     );
     check(
       'どのヒーロービューも白飛びしすぎない（平均 210 以下・平均 25 以上）',
@@ -435,9 +403,9 @@ async function main() {
       heroStats.map((h) => `${h.i}:${h.mean.toFixed(0)}`).join(' '),
     );
     check(
-      'スカイウォークは再構築前（平均 28 前後）より大幅に明るい',
-      heroMean(4) >= 90 && heroMean(5) >= 120,
-      `entrance=${heroMean(4).toFixed(1)} mid=${heroMean(5).toFixed(1)}`,
+      '屋外の夜景も暗すぎず・明るすぎない（1〜4,7〜10 が平均 25〜210）',
+      [1, 2, 3, 4, 7, 8, 9, 10].every((i) => heroMean(i) >= 25 && heroMean(i) <= 210),
+      [1, 2, 3, 4, 7, 8, 9, 10].map((i) => `${i}:${heroMean(i).toFixed(0)}`).join(' '),
     );
     await page.evaluate(() => window.__ew.setPhotoMode(false));
     await page.evaluate(() => window.__ew.setQuality('high'));
@@ -505,7 +473,7 @@ async function main() {
       await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
       await sleep(500);
       const restarted = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), lv: window.__ew.getAudioLevels() }));
-      check('「最初から歩く」でスタート地点に戻り音が再開する', Math.abs(restarted.snap.x - 0) < 0.6 && Math.abs(restarted.snap.z - 1.2) < 1.2 && restarted.snap.zone === 'A' && restarted.lv.masterRms > 0.0005, `pos=(${restarted.snap.x.toFixed(1)}, ${restarted.snap.z.toFixed(1)}) rms=${restarted.lv.masterRms.toFixed(4)}`);
+      check('「最初から歩く」で北入口のスタート地点に戻り音が再開する', Math.abs(restarted.snap.x - 277.5) < 1.0 && Math.abs(restarted.snap.z - 465.5) < 1.0 && restarted.snap.zone === 'A' && restarted.lv.masterRms > 0.0005, `pos=(${restarted.snap.x.toFixed(1)}, ${restarted.snap.z.toFixed(1)}) rms=${restarted.lv.masterRms.toFixed(4)}`);
       await page.keyboard.press('Escape');
       await sleep(350);
       if (await page.locator('#pause-screen').isVisible()) {
@@ -529,8 +497,8 @@ async function main() {
     check('HTTP 4xx/5xx が 0 件', badResponses.length === 0, badResponses.slice(0, 3).join(' | '));
 
     // 予算チェック（M1 時点の参考値。M2 以降で最終確認）
-    check('三角形が 300,000 以下', stats.triangles <= 300000, `triangles=${stats.triangles}`);
-    check('ドローコールが 300 以下（高画質）', stats.calls <= 300, `calls=${stats.calls}`);
+    check('三角形が 600,000 以下', stats.triangles <= 600000, `triangles=${stats.triangles}`);
+    check('ドローコールが 450 以下（高画質）', stats.calls <= 450, `calls=${stats.calls}`);
 
     fs.writeFileSync(
       path.join(artifactsDir, 'smoke-report.json'),

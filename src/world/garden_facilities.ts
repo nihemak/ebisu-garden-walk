@@ -482,15 +482,15 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     // 床（明るい大理石調）
     addPlane(scene, createPlaneMat(tex.stonePaving, 5, 5, { roughness: 0.3, basic: false, color: '#fff4e2' }), lx1 - lx0 + 0.2, lz1 - lz0 + 0.2, (lx0 + lx1) / 2, G + 0.03, (lz0 + lz1) / 2, 0, -Math.PI / 2, 'tower-lobby-floor');
     // 中央の赤絨毯
-    addPlane(scene, new THREE.MeshStandardMaterial({ color: '#7a1f24', roughness: 0.9, emissive: '#3c0c10', emissiveIntensity: 0.5 }), 2.4, lz1 - lz0 - 3.0, (lx0 + lx1) / 2, G + 0.04, (lz0 + lz1) / 2 + 1.0, 0, -Math.PI / 2, 'tower-lobby-carpet');
+    addPlane(scene, new THREE.MeshStandardMaterial({ color: '#7a1f24', roughness: 0.9, emissive: '#3c0c10', emissiveIntensity: 0.32 }), 2.4, lz1 - lz0 - 3.0, (lx0 + lx1) / 2, G + 0.04, (lz0 + lz1) / 2 + 1.0, 0, -Math.PI / 2, 'tower-lobby-carpet');
     // 天井（明るい折り上げ天井 + 発光）
-    const lobbyCeilMat = new THREE.MeshStandardMaterial({ color: '#fff6e6', roughness: 0.7, side: THREE.DoubleSide, emissive: '#b9a17a', emissiveIntensity: 1.05 });
+    const lobbyCeilMat = new THREE.MeshStandardMaterial({ color: '#f1e7d5', roughness: 0.7, side: THREE.DoubleSide, emissive: '#867354', emissiveIntensity: 0.42 });
     addPlane(scene, lobbyCeilMat, lx1 - lx0 + 0.4, lz1 - lz0 + 0.4, (lx0 + lx1) / 2, lobbyCeil, (lz0 + lz1) / 2, 0, Math.PI / 2, 'tower-lobby-ceiling');
     // 木目の折り上げ（中央の楕円）と発光ライン
-    addPlane(scene, new THREE.MeshStandardMaterial({ color: '#c9a578', roughness: 0.6, side: THREE.DoubleSide, emissive: '#6a4a22', emissiveIntensity: 0.7 }), 15, 5.5, (lx0 + lx1) / 2, lobbyCeil - 0.04, (lz0 + lz1) / 2, 0, Math.PI / 2, 'tower-lobby-coffer');
-    for (let i = 0; i < 6; i++) {
-      const zz = lz0 + 3 + i * 4.4;
-      addBox(scene, { material: mats.glowWhite, cx: (lx0 + lx1) / 2, cz: zz, sx: 17.5, sy: 0.06, sz: 0.5, y0: lobbyCeil - 0.14, y1: lobbyCeil - 0.08, name: 'tower-lobby-ceiling-light' });
+    addPlane(scene, new THREE.MeshStandardMaterial({ color: '#b89364', roughness: 0.6, side: THREE.DoubleSide, emissive: '#4a3216', emissiveIntensity: 0.38 }), 15, 5.5, (lx0 + lx1) / 2, lobbyCeil - 0.04, (lz0 + lz1) / 2, 0, Math.PI / 2, 'tower-lobby-coffer');
+    for (let i = 0; i < 5; i++) {
+      const zz = lz0 + 3.4 + i * 4.7;
+      addBox(scene, { material: mats.glowWarm, cx: (lx0 + lx1) / 2, cz: zz, sx: 13.5, sy: 0.05, sz: 0.24, y0: lobbyCeil - 0.14, y1: lobbyCeil - 0.09, name: 'tower-lobby-ceiling-light' });
       ctx.addSparkle((lx0 + lx1) / 2 + 4.5, lobbyCeil - 0.3, zz);
       ctx.addSparkle((lx0 + lx1) / 2 - 4.5, lobbyCeil - 0.3, zz);
     }
@@ -505,7 +505,7 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       scene.add(rod);
     }
     // 壁: 奥（東 x=lx1）・南 z=lz1・西 x=lx0 (z 532..548)・北 z=lz0 (x 360..374)
-    const wallMat = new THREE.MeshStandardMaterial({ color: '#e9d8bd', roughness: 0.62, emissive: '#6f5838', emissiveIntensity: 0.55 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: '#e3d0b3', roughness: 0.62, emissive: '#5a462c', emissiveIntensity: 0.33 });
     const wallDark = new THREE.MeshStandardMaterial({ color: '#6a4d34', roughness: 0.55, metalness: 0.15, emissive: '#33200f', emissiveIntensity: 0.45 });
     addBox(scene, { material: wallMat, cx: lx1 - 0.12, cz: (lz0 + lz1) / 2, sx: 0.3, sz: lz1 - lz0 + 0.4, y0: G, y1: lobbyCeil, name: 'tower-lobby-wall-e' });
     // 奥の壁の腰板（木目）+ エレベーターバンク（3 基） + 発光する行先案内
@@ -519,8 +519,27 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     // 南壁（z=lz1）: 壁 + 大きなアートパネル（発光する抽象画風の色面）
     addBox(scene, { material: wallMat, cx: (lx0 + lx1) / 2, cz: lz1 - 0.12, sx: lx1 - lx0 + 0.3, sz: 0.3, y0: G, y1: lobbyCeil, name: 'tower-lobby-wall-s' });
     addBox(scene, { material: wallDark, cx: (lx0 + lx1) / 2, cz: lz1 - 0.3, sx: lx1 - lx0 - 0.8, sz: 0.08, y0: G, y1: G + 1.1, name: 'tower-lobby-wainscot-s' });
-    addPlane(scene, new THREE.MeshBasicMaterial({ color: '#f5c36a' }), 4.2, 2.4, lx0 + 6.0, G + 2.6, lz1 - 0.32, Math.PI, 0, 'tower-lobby-art-panel-1');
-    addPlane(scene, new THREE.MeshBasicMaterial({ color: '#8fc1e0' }), 2.8, 2.4, lx0 + 10.0, G + 2.6, lz1 - 0.32, Math.PI, 0, 'tower-lobby-art-panel-2');
+    addPlane(scene, new THREE.MeshBasicMaterial({ color: '#e8b45c' }), 4.2, 2.4, lx0 + 6.0, G + 2.6, lz1 - 0.32, Math.PI, 0, 'tower-lobby-art-panel-1');
+    addPlane(scene, new THREE.MeshBasicMaterial({ color: '#7fa9c6' }), 2.8, 2.4, lx0 + 10.0, G + 2.6, lz1 - 0.32, Math.PI, 0, 'tower-lobby-art-panel-2');
+    // アートパネルの額縁（真鍮）と控えめなフレーム（縦横）
+    for (const [cx, w] of [[lx0 + 6.0, 4.2], [lx0 + 10.0, 2.8]] as [number, number][]) {
+      addBox(scene, { material: mats.metalBrass, cx, cz: lz1 - 0.3, sx: w + 0.24, sy: 0.12, sz: 0.08, y0: G + 3.78, y1: G + 3.9, name: 'tower-lobby-art-frame' });
+      addBox(scene, { material: mats.metalBrass, cx, cz: lz1 - 0.3, sx: w + 0.24, sy: 0.12, sz: 0.08, y0: G + 1.34, y1: G + 1.46, name: 'tower-lobby-art-frame' });
+      for (const off of [-w / 2 - 0.06, w / 2 + 0.06]) {
+        addBox(scene, { material: mats.metalBrass, cx: cx + off, cz: lz1 - 0.3, sx: 0.12, sy: 2.56, sz: 0.08, y0: G + 1.32, y1: G + 3.88, name: 'tower-lobby-art-frame' });
+      }
+    }
+    // 天井の木格子（折り上げのアクセント）と壁の縦ルーバー（木目のアクセント）
+    const lobbyLouver: InstanceItem[] = [];
+    for (let i = 0; i < 9; i++) {
+      const xx = lx0 + 3.2 + i * 1.8;
+      lobbyLouver.push({ x: xx, y: G + 2.1, z: lz1 - 0.36, sx: 0.12, sy: 4.2, sz: 0.12 });
+    }
+    for (let i = 0; i < 5; i++) {
+      const zz = lz0 + 3.2 + i * 1.6;
+      lobbyLouver.push({ x: lx0 + 0.32, y: G + 2.1, z: zz, sx: 0.12, sy: 4.2, sz: 0.12 });
+    }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.wood, lobbyLouver, 'tower-lobby-louvers');
     // 西壁（x=lx0、z 532..548）
     addBox(scene, { material: wallMat, cx: lx0 + 0.12, cz: (532 + lz1) / 2, sx: 0.3, sz: lz1 - 532, y0: G, y1: lobbyCeil, name: 'tower-lobby-wall-w' });
     addLitWindows(scene, { a: { x: lx0 + 0.32, z: 534.0 }, b: { x: lx0 + 0.32, z: 546.0 }, nx: 1, nz: 0, y: G + 2.7, height: 2.8, count: 2, material: mats.shop_lumi, margin: 0.6, offset: 0.05, aspect: 1.15, name: 'tower-lobby-shopfront-w' });
@@ -579,14 +598,14 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       }
     }
     // ロビーの明るい点光源（暖色系の白）
-    const ll = new THREE.PointLight('#fff0da', 520, 34, 1.4);
+    const ll = new THREE.PointLight('#ffeed6', 250, 32, 1.45);
     ll.position.set((lx0 + lx1) / 2, G + 4.6, (lz0 + lz1) / 2 + 1.0);
     scene.add(ll);
-    ctx.addPointLight(ll, 520, 380);
-    const llOutside = new THREE.PointLight('#ffe2bd', 320, 28, 1.5);
+    ctx.addPointLight(ll, 250, 175);
+    const llOutside = new THREE.PointLight('#ffe2bd', 165, 26, 1.55);
     llOutside.position.set(353.0, G + 5.0, 524.5);
     scene.add(llOutside);
-    ctx.addPointLight(llOutside, 320, 225);
+    ctx.addPointLight(llOutside, 165, 115);
   }
 
   // 未使用の抑制

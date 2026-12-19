@@ -1,13 +1,5 @@
 import type { CollisionWorld } from '../world/collision';
-import {
-  EYE_HEIGHT,
-  areaInfoAt,
-  conveyorAt,
-  floorHeightAt,
-  type AreaInfo,
-  type ConveyorKind,
-  type ZoneId,
-} from '../world/layout';
+import { EYE_HEIGHT, areaInfoAt, floorHeightAt, type AreaInfo, type ZoneId } from '../world/layout';
 
 export interface InputState {
   forward: boolean;
@@ -40,9 +32,6 @@ export interface PlayerSnapshot {
   floorY: number;
   zone: ZoneId;
   area: AreaInfo;
-  onBelt: boolean;
-  conveyor: ConveyorKind | null;
-  beltLane: 'forward' | 'backward' | null;
   moving: boolean;
   speed: number;
 }
@@ -116,7 +105,6 @@ export class PlayerController {
   }
 
   snapshot(): PlayerSnapshot {
-    const conv = conveyorAt(this.x, this.z);
     const area = areaInfoAt(this.x, this.z, this.floorY);
     const moving = Math.abs(this.vx) + Math.abs(this.vz) > 0.12;
     return {
@@ -129,9 +117,6 @@ export class PlayerController {
       floorY: this.floorY,
       zone: area.zone,
       area,
-      onBelt: conv.onBelt,
-      conveyor: conv.kind,
-      beltLane: conv.beltLane,
       moving,
       speed: Math.hypot(this.vx, this.vz),
     };
@@ -196,15 +181,10 @@ export class PlayerController {
     if (Math.abs(this.vx) < 0.005) this.vx = 0;
     if (Math.abs(this.vz) < 0.005) this.vz = 0;
 
-    // ---- 動く歩道 / エスカレーターの自動搬送 ----
-    const conv = conveyorAt(this.x, this.z);
-    const totalVx = this.vx + conv.vx;
-    const totalVz = this.vz + conv.vz;
-
     // ---- 衝突解決と床高チェック ----
     const prevFloor = this.floorY;
-    let nx = this.x + totalVx * clampedDt;
-    let nz = this.z + totalVz * clampedDt;
+    let nx = this.x + this.vx * clampedDt;
+    let nz = this.z + this.vz * clampedDt;
     const resolved = this.collision.resolve(nx, nz);
     nx = resolved.x;
     nz = resolved.z;
@@ -229,7 +209,7 @@ export class PlayerController {
       this.bobPhase += walked * 4.2;
       this.bobAmp += (Math.min(1, actualSpeed / WALK_SPEED) - this.bobAmp) * Math.min(1, clampedDt * 8);
       this.stepAccum += walked;
-      const stride = conv.onBelt ? 1.7 : 1.05;
+      const stride = 1.05;
       if (this.stepAccum >= stride) {
         this.stepAccum = 0;
         this.onFootstep?.(this.snapshot());

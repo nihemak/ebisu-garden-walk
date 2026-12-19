@@ -43,9 +43,7 @@ html, body {
 /* 写真モードでは風景だけを見せる */
 body.photo-mode .area-label,
 body.photo-mode .crosshair,
-body.photo-mode .belt-indicator,
-body.photo-mode .toast,
-body.photo-mode .voice-caption {
+body.photo-mode .toast {
   display: none !important;
 }
 
@@ -81,18 +79,7 @@ body.photo-mode .voice-caption {
   box-shadow: 0 0 6px rgba(255, 210, 140, 0.45);
 }
 
-.belt-indicator {
-  position: absolute;
-  right: 22px;
-  bottom: 22px;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  color: var(--gold-soft);
-  background: rgba(7, 11, 20, 0.55);
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-}
+
 
 .toast {
   position: absolute;
@@ -124,21 +111,7 @@ body.photo-mode .voice-caption {
   border-radius: 999px;
 }
 
-.voice-caption {
-  position: absolute;
-  left: 50%;
-  bottom: 92px;
-  transform: translateX(-50%);
-  max-width: min(560px, 86vw);
-  padding: 9px 16px;
-  font-size: 13px;
-  line-height: 1.6;
-  background: rgba(7, 11, 20, 0.72);
-  border: 1px solid rgba(242, 200, 121, 0.2);
-  border-radius: 3px;
-  color: var(--gold-soft);
-  text-align: center;
-}
+
 
 /* ---------- Overlays ---------- */
 .overlay {

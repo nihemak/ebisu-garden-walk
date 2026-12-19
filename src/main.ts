@@ -14,7 +14,6 @@ interface Settings {
   bgm: number;
   ambient: number;
   sfx: number;
-  voice: number;
   quality: Quality;
   timeOfDay: TimeOfDay;
   muted: boolean;
@@ -27,7 +26,6 @@ const DEFAULT_SETTINGS: Settings = {
   bgm: 0.45,
   ambient: 0.75,
   sfx: 0.7,
-  voice: 0.7,
   quality: 'high',
   timeOfDay: 'night',
   muted: false,
@@ -49,7 +47,6 @@ function loadSettings(): Settings {
       bgm: clampNumber(parsed.bgm, 0, 1, DEFAULT_SETTINGS.bgm),
       ambient: clampNumber(parsed.ambient, 0, 1, DEFAULT_SETTINGS.ambient),
       sfx: clampNumber(parsed.sfx, 0, 1, DEFAULT_SETTINGS.sfx),
-      voice: clampNumber(parsed.voice, 0, 1, DEFAULT_SETTINGS.voice),
       quality: parsed.quality === 'medium' || parsed.quality === 'low' ? parsed.quality : 'high',
       timeOfDay: parsed.timeOfDay === 'dusk' ? 'dusk' : 'night',
       muted: Boolean(parsed.muted),
@@ -93,10 +90,8 @@ async function boot(): Promise<void> {
   const endScreen = $<HTMLElement>('end-screen');
   const hud = $<HTMLElement>('hud');
   const areaLabel = $<HTMLDivElement>('area-label');
-  const beltIndicator = $<HTMLDivElement>('belt-indicator');
   const toastEl = $<HTMLDivElement>('toast');
   const photoHint = $<HTMLDivElement>('photo-hint');
-  const voiceCaption = $<HTMLDivElement>('voice-caption');
   const helpModal = $<HTMLElement>('help-modal');
   const settingsModal = $<HTMLElement>('settings-modal');
   const creditsModal = $<HTMLElement>('credits-modal');
@@ -140,20 +135,11 @@ async function boot(): Promise<void> {
   world.setTimeOfDay(settings.timeOfDay);
 
   const audio = new AudioEngine();
-  audio.onCaption = (text) => {
-    if (text) {
-      voiceCaption.textContent = text;
-      show(voiceCaption);
-    } else {
-      hide(voiceCaption);
-    }
-  };
   audio.setSettings({
     master: settings.master,
     bgm: settings.bgm,
     ambient: settings.ambient,
     sfx: settings.sfx,
-    voice: settings.voice,
     muted: settings.muted,
   });
 
@@ -213,7 +199,6 @@ async function boot(): Promise<void> {
       bgm: settings.bgm,
       ambient: settings.ambient,
       sfx: settings.sfx,
-      voice: settings.voice,
       muted: settings.muted,
     });
     const muteBox = $<HTMLInputElement>('set-mute');
@@ -458,12 +443,11 @@ async function boot(): Promise<void> {
       bgm: settings.bgm,
       ambient: settings.ambient,
       sfx: settings.sfx,
-      voice: settings.voice,
       muted: settings.muted,
     });
     audio.setPaused(false);
     await audio.startGame();
-    audio.setZone(controller.snapshot().zone, controller.snapshot().onBelt);
+    audio.setZone(controller.snapshot().zone);
     requestPointerLock();
   }
 
@@ -550,7 +534,6 @@ async function boot(): Promise<void> {
   const setBgm = $<HTMLInputElement>('set-bgm');
   const setAmbient = $<HTMLInputElement>('set-ambient');
   const setSfx = $<HTMLInputElement>('set-sfx');
-  const setVoice = $<HTMLInputElement>('set-voice');
   const setQuality = $<HTMLSelectElement>('set-quality');
   const setTime = $<HTMLSelectElement>('set-time');
   const setMute = $<HTMLInputElement>('set-mute');
@@ -562,7 +545,6 @@ async function boot(): Promise<void> {
     setBgm.value = String(Math.round(settings.bgm * 100));
     setAmbient.value = String(Math.round(settings.ambient * 100));
     setSfx.value = String(Math.round(settings.sfx * 100));
-    setVoice.value = String(Math.round(settings.voice * 100));
     setQuality.value = settings.quality;
     setTime.value = settings.timeOfDay;
     setMute.checked = settings.muted;
@@ -572,7 +554,6 @@ async function boot(): Promise<void> {
     $<HTMLSpanElement>('val-bgm').textContent = `${Math.round(settings.bgm * 100)}%`;
     $<HTMLSpanElement>('val-ambient').textContent = `${Math.round(settings.ambient * 100)}%`;
     $<HTMLSpanElement>('val-sfx').textContent = `${Math.round(settings.sfx * 100)}%`;
-    $<HTMLSpanElement>('val-voice').textContent = `${Math.round(settings.voice * 100)}%`;
   }
 
   setFov.addEventListener('input', () => {
@@ -587,7 +568,7 @@ async function boot(): Promise<void> {
     updateSettingsUi();
     saveSettings(settings);
   });
-  const volumeInput = (input: HTMLInputElement, key: 'master' | 'bgm' | 'ambient' | 'sfx' | 'voice'): void => {
+  const volumeInput = (input: HTMLInputElement, key: 'master' | 'bgm' | 'ambient' | 'sfx'): void => {
     input.addEventListener('input', () => {
       settings[key] = clampNumber(Number(input.value) / 100, 0, 1, DEFAULT_SETTINGS[key]);
       updateSettingsUi();
@@ -599,7 +580,6 @@ async function boot(): Promise<void> {
   volumeInput(setBgm, 'bgm');
   volumeInput(setAmbient, 'ambient');
   volumeInput(setSfx, 'sfx');
-  volumeInput(setVoice, 'voice');
   setQuality.addEventListener('change', () => {
     settings.quality = setQuality.value === 'medium' || setQuality.value === 'low' ? setQuality.value : 'high';
     applyQuality();
@@ -664,7 +644,7 @@ async function boot(): Promise<void> {
       redPoints: number;
       sceneObjects: number;
     };
-    getCapabilities(): { webgl2: boolean; webglRenderer: string; speechSynthesis: boolean };
+    getCapabilities(): { webgl2: boolean; webglRenderer: string };
     getStartButtonRect(): { x: number; y: number; width: number; height: number };
     getFrameStats(): { mean: number; std: number; min: number; max: number; nonDarkRatio: number; nan: number; width: number; height: number } | null;
   }
@@ -767,7 +747,6 @@ async function boot(): Promise<void> {
       return {
         webgl2: renderer.capabilities.isWebGL2 !== false,
         webglRenderer: rendererName,
-        speechSynthesis: typeof window.speechSynthesis !== 'undefined',
       };
     },
     getStartButtonRect() {
@@ -819,13 +798,12 @@ async function boot(): Promise<void> {
   controller.onFootstep = (snap) => audio.footstep(snap);
 
   // 初期のアトラクトカメラ
-  const attract = HERO_VIEWS[6];
+  const attract = HERO_VIEWS[1];
   camera.position.set(attract.x, attract.y, attract.z);
   camera.rotation.set((attract.pitch * Math.PI) / 180, (-attract.yaw * Math.PI) / 180, 0, 'YXZ');
 
   let lastAreaName = '';
   let lastZone: ZoneId | null = null;
-  let lastOnBelt = false;
   let frames = 0;
 
   function updateHud(snap: PlayerSnapshot): void {
@@ -834,11 +812,9 @@ async function boot(): Promise<void> {
       lastAreaName = label;
       areaLabel.textContent = label;
     }
-    beltIndicator.classList.toggle('hidden', !snap.onBelt);
-    if (snap.zone !== lastZone || snap.onBelt !== lastOnBelt) {
+    if (snap.zone !== lastZone) {
       lastZone = snap.zone;
-      lastOnBelt = snap.onBelt;
-      audio.setZone(snap.zone, snap.onBelt);
+      audio.setZone(snap.zone);
     }
   }
 

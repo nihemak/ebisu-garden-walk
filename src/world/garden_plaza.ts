@@ -66,10 +66,10 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     pavingTex.needsUpdate = true;
     const mat = new THREE.MeshStandardMaterial({
       map: pavingTex,
-      color: '#f6dcc2',
+      color: '#e9cdb4',
       roughness: 0.88,
-      emissive: '#5a3720',
-      emissiveIntensity: 0.4,
+      emissive: '#452614',
+      emissiveIntensity: 0.3,
     });
     const apron = new THREE.Mesh(geo, mat);
     apron.position.y = G + 0.004;
@@ -92,7 +92,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     floorTex.wrapT = THREE.RepeatWrapping;
     floorTex.repeat.set(0.42, 0.42);
     floorTex.needsUpdate = true;
-    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, color: '#ffeed8', roughness: 0.55, metalness: 0.08, emissive: '#7a5f40', emissiveIntensity: 0.55 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, color: '#f0e3c9', roughness: 0.55, metalness: 0.08, emissive: '#5c452b', emissiveIntensity: 0.25 });
     const floor = new THREE.Mesh(geo, floorMat);
     floor.position.y = B1 + 0.02;
     floor.name = 'center-court-floor';
@@ -126,6 +126,10 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
 
   // 店先のバリエーション（すべて創作の店名テクスチャ）
   const shopKeys = ['aoi', 'lumi', 'pan', 'flower', 'mimosa', 'kasa', 'record', 'hinata', 'studio', 'wineShop', 'toy', 'flower2'];
+  const arcadeFrames: InstanceItem[] = [];
+  const arcadePlanters: InstanceItem[] = [];
+  const arcadeGreens: InstanceItem[] = [];
+  const arcadeLamps: InstanceItem[] = [];
   const addShopRow = (a: Vec2, b: Vec2, nx: number, nz: number, count: number, startIdx: number, baseY: number, height: number): void => {
     const dx = b.x - a.x;
     const dz = b.z - a.z;
@@ -142,9 +146,27 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       const pz = a.z + tz * d + nz * 0.1;
       const mat = mats[`shop_${shopKeys[(startIdx + i) % shopKeys.length]}`];
       const w = bay * 0.82;
+      const beamRot = -Math.atan2(tz, tx);
       addPlane(scene, mat, w, height, px, baseY + height * 0.5, pz, rotY, 0, `court-shop-${i}`);
       // 店先の上の小さな庇（真鍮）
-      addBox(scene, { material: mats.metalBrass, cx: a.x + tx * d + nx * 0.28, cz: a.z + tz * d + nz * 0.28, sx: w + 0.25, sy: 0.1, sz: 0.55, y0: baseY + height + 0.05, y1: baseY + height + 0.15, rotY: Math.atan2(-tz, tx), name: 'court-shop-awning' });
+      addBox(scene, { material: mats.metalBrass, cx: a.x + tx * d + nx * 0.28, cz: a.z + tz * d + nz * 0.28, sx: w + 0.25, sy: 0.1, sz: 0.55, y0: baseY + height + 0.05, y1: baseY + height + 0.15, rotY: beamRot, name: 'court-shop-awning' });
+      // 木調の縦枠とまぐさ（店先に奥行きを出す）
+      for (const off of [-(w / 2 + 0.1), w / 2 + 0.1]) {
+        arcadeFrames.push({ x: px + tx * off + nx * 0.14, y: baseY + height * 0.5 + 0.12, z: pz + tz * off + nz * 0.14, sx: 0.2, sy: height + 0.24, sz: 0.26, rotY: beamRot });
+      }
+      arcadeFrames.push({ x: px + nx * 0.14, y: baseY + height + 0.2, z: pz + nz * 0.14, sx: w + 0.4, sy: 0.2, sz: 0.26, rotY: beamRot });
+      // 店内の暖色ランプ 2 灯（ガラス越しの灯り）
+      for (const off of [-w * 0.3, w * 0.3]) {
+        arcadeLamps.push({ x: px + tx * off + nx * 0.32, y: baseY + height * 0.78, z: pz + tz * off + nz * 0.32, sx: 0.11, sy: 0.11, sz: 0.11 });
+      }
+      // 1 軒おきに店先の植栽プランターと小花の灯り
+      if (i % 2 === 0) {
+        const lx = a.x + tx * d + nx * 0.56;
+        const lz = a.z + tz * d + nz * 0.56;
+        arcadePlanters.push({ x: lx, y: baseY + 0.2, z: lz, sx: w * 0.62, sy: 0.4, sz: 0.55, rotY: beamRot });
+        arcadeGreens.push({ x: lx, y: baseY + 0.6, z: lz, sx: w * 0.55, sy: 0.42, sz: 0.42, rotY: beamRot });
+        for (let k = 0; k < 5; k++) ctx.addGold(lx + tx * (k - 2) * w * 0.1, baseY + 0.86, lz + tz * (k - 2) * w * 0.1);
+      }
     }
   };
 
@@ -155,7 +177,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     // 下層の石の壁
     addWallRibbon(scene, { material: mats.creamStone, points: [COURT_W, COURT_S], offset: 0.12, height: SPRING - B1, y: () => B1, name: 'court-sw-wall' });
     // 上層の壁（窓の背景）
-    addWallRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#f0dfc4', roughness: 0.8, side: THREE.DoubleSide, emissive: '#6b5437', emissiveIntensity: 0.55 }), points: [COURT_W, COURT_S], offset: 0.05, height: SPRING - B1 - 4.6, y: () => B1 + 4.6, name: 'court-sw-upper-wall' });
+    addWallRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#e5d2b4', roughness: 0.8, side: THREE.DoubleSide, emissive: '#5a452b', emissiveIntensity: 0.3 }), points: [COURT_W, COURT_S], offset: 0.05, height: SPRING - B1 - 4.6, y: () => B1 + 4.6, name: 'court-sw-upper-wall' });
     addShopRow(COURT_W, COURT_S, nx, nz, 9, 0, B1 + 0.25, 3.9);
     addLitWindows(scene, { a: COURT_W, b: COURT_S, nx, nz, y: B1 + 7.05, height: 2.5, count: 10, material: mats.glowWarm, margin: 1.3, offset: 0.16, aspect: 1.05, name: 'court-sw-upper-windows' });
     // 上層窓の格子（縦桟）
@@ -169,13 +191,50 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     const nx = -qn.x;
     const nz = -qn.z;
     addWallRibbon(scene, { material: mats.creamStone, points: [COURT_N, COURT_E], offset: -0.12, height: SPRING - B1, y: () => B1, name: 'court-ne-wall' });
-    addWallRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#f2e2c8', roughness: 0.8, side: THREE.DoubleSide, emissive: '#6f583a', emissiveIntensity: 0.55 }), points: [COURT_N, COURT_E], offset: -0.05, height: SPRING - B1 - 4.6, y: () => B1 + 4.6, name: 'court-ne-upper-wall' });
+    addWallRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#e7d4b6', roughness: 0.8, side: THREE.DoubleSide, emissive: '#5c472d', emissiveIntensity: 0.3 }), points: [COURT_N, COURT_E], offset: -0.05, height: SPRING - B1 - 4.6, y: () => B1 + 4.6, name: 'court-ne-upper-wall' });
     addShopRow(COURT_N, COURT_E, nx, nz, 9, 5, B1 + 0.25, 3.9);
     addLitWindows(scene, { a: COURT_N, b: COURT_E, nx, nz, y: B1 + 7.05, height: 2.5, count: 10, material: mats.glowWarm, margin: 1.3, offset: 0.16, aspect: 1.05, name: 'court-ne-upper-windows' });
     addLitWindows(scene, { a: COURT_N, b: COURT_E, nx, nz, y: B1 + 7.05, height: 2.7, count: 10, material: mats.creamStone, margin: 1.24, offset: 0.1, aspect: 0.92, name: 'court-ne-upper-frames' });
     addLitWindows(scene, { a: COURT_N, b: COURT_E, nx, nz, y: B1 + 4.42, height: 0.16, count: 18, material: mats.glowSoft, margin: 0.7, offset: 0.34, aspect: 99, name: 'court-ne-cove' });
     addLitWindows(scene, { a: COURT_N, b: COURT_E, nx, nz, y: SPRING - 0.45, height: 0.14, count: 18, material: mats.glowWarm, margin: 0.7, offset: 0.3, aspect: 99, name: 'court-ne-spring-light' });
   }
+  // 店先の木枠・植栽・暖色ランプ（インスタンスでまとめて描画）
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, arcadeFrames, 'court-shop-frames');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, arcadePlanters, 'court-shop-planters');
+  addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, arcadeGreens, 'court-shop-greens');
+  addInstances(scene, new THREE.SphereGeometry(1, 8, 6), mats.glowWarm, arcadeLamps, 'court-shop-lamps');
+
+  // 上階窓の木調の格子（縦桟と横桟。窓にリズムと奥行きを出す）
+  {
+    const mullions: InstanceItem[] = [];
+    for (const [a, b, nx, nz] of [
+      [COURT_W, COURT_S, qn.x, qn.z],
+      [COURT_N, COURT_E, -qn.x, -qn.z],
+    ] as [Vec2, Vec2, number, number][]) {
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz) || 1e-6;
+      const tx = dx / len;
+      const tz = dz / len;
+      const rot = -Math.atan2(tz, tx);
+      const margin = 1.3;
+      const count = 10;
+      const bay = (len - margin * 2) / count;
+      for (let i = 0; i < count; i++) {
+        const d = margin + bay * (i + 0.5);
+        const cx = a.x + tx * d + nx * 0.22;
+        const cz = a.z + tz * d + nz * 0.22;
+        for (const dy of [-0.85, 0, 0.85]) {
+          mullions.push({ x: cx, y: B1 + 7.05 + dy, z: cz, sx: bay * 0.82, sy: 0.08, sz: 0.1, rotY: rot });
+        }
+        for (const off of [-bay * 0.28, 0, bay * 0.28]) {
+          mullions.push({ x: cx + tx * off, y: B1 + 7.05, z: cz + tz * off, sx: 0.09, sy: 2.6, sz: 0.1, rotY: rot });
+        }
+      }
+    }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, mullions, 'court-window-mullions');
+  }
+
   // 柱（両サイドの店先の間に立つ石のピラスター）
   {
     const pillars: InstanceItem[] = [];
@@ -251,8 +310,8 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       opacity: 0.34,
       side: THREE.DoubleSide,
       depthWrite: false,
-      emissive: '#78a9c6',
-      emissiveIntensity: 0.72,
+      emissive: '#6a98b4',
+      emissiveIntensity: 0.5,
     });
     const vault = new THREE.Mesh(geo, glassMat);
     vault.name = 'center-plaza-vault-glass';
@@ -507,18 +566,18 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   }
   // センター広場の点光源（シャンデリアとアーケード）
   {
-    const cl = new THREE.PointLight('#ffe0b0', 1100, 62, 1.3);
+    const cl = new THREE.PointLight('#ffe0b0', 580, 58, 1.38);
     cl.position.set(bx, B1 + 6.5, bz);
     scene.add(cl);
-    ctx.addPointLight(cl, 1100, 760);
-    const cl2 = new THREE.PointLight('#ffe6c0', 420, 40, 1.45);
+    ctx.addPointLight(cl, 580, 400);
+    const cl2 = new THREE.PointLight('#ffe6c0', 220, 40, 1.52);
     cl2.position.set(M_NW.x + axis.x * 10, B1 + 4.5, M_NW.z + axis.z * 10);
     scene.add(cl2);
-    ctx.addPointLight(cl2, 420, 290);
-    const cl3 = new THREE.PointLight('#ffd9a8', 300, 36, 1.5);
+    ctx.addPointLight(cl2, 220, 150);
+    const cl3 = new THREE.PointLight('#ffd9a8', 165, 36, 1.52);
     cl3.position.set(M_SE.x - axis.x * 9, B1 + 3.6, M_SE.z - axis.z * 9);
     scene.add(cl3);
-    ctx.addPointLight(cl3, 300, 210);
+    ctx.addPointLight(cl3, 165, 115);
   }
   // センター広場のサイン（北西端のアーチ開口の上部）
   addGardenSign(ctx, 'centerPlaza', 5.6, 1.4, M_NW.x + axis.x * 0.45, G + 6.2, M_NW.z + axis.z * 0.45, Math.atan2(-axis.x, -axis.z));

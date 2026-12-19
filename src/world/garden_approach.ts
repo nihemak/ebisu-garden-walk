@@ -14,7 +14,7 @@ import {
 import {
   B1_Y,
   CLOCK_PLAZA,
-  ESC_B,
+  CROSSING_POINTS,
   GARDEN_Y,
   KUSUNOKI_HALF_W,
   KUSUNOKI_POINTS,
@@ -35,7 +35,7 @@ import { createRng } from './rng';
 const G = GARDEN_Y;
 
 /** 地面の明るい発光寄りレンガ舗装マテリアル（夜でも足元が見える） */
-function brightPavingMat(ctx: WorldContext, repeatX: number, repeatY: number, tint = '#ffe9d2', emissive = '#6b4226', emissiveIntensity = 0.4): THREE.Material {
+function brightPavingMat(ctx: WorldContext, repeatX: number, repeatY: number, tint = '#efd6bd', emissive = '#4f2d18', emissiveIntensity = 0.32): THREE.Material {
   const t = ctx.tex.brickPaving.clone();
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
@@ -50,7 +50,7 @@ function brightPavingMat(ctx: WorldContext, repeatX: number, repeatY: number, ti
   });
 }
 
-/** Zone E〜F1: くすのき通り・北入口プロムナード・時計広場・エントランスパビリオン・坂道のプロムナード */
+/** R3: くすのき通り・北入口プロムナード（Zone A）・時計広場（Zone B）・エントランスパビリオン・坂道のプロムナード（Zone D） */
 export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void {
   const { scene, collision, mats, tex } = ctx;
   const rng = createRng(3303);
@@ -90,12 +90,14 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     });
   }
 
-  // 横断歩道のゼブラ（スカイウォーク終点 → 北入口ゲート）。歩行方向に 0.62m 幅の白線を並べる
+  // 横断歩道のゼブラ（くすのき通り側 → 北入口ゲート）。歩行方向に 0.62m 幅の白線を並べる
   {
-    const ax = ESC_B.x1;
-    const az = ESC_B.z1;
-    const dx = ESC_B.x2 - ESC_B.x1;
-    const dz = ESC_B.z2 - ESC_B.z1;
+    const c0 = CROSSING_POINTS[0];
+    const c1 = CROSSING_POINTS[CROSSING_POINTS.length - 1];
+    const ax = c0.x;
+    const az = c0.z;
+    const dx = c1.x - c0.x;
+    const dz = c1.z - c0.z;
     const len = Math.hypot(dx, dz);
     const ux = dx / len;
     const uz = dz / len;
@@ -169,7 +171,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
 
   // ============================================================
-  // 北入口 → JR 線路沿いプロムナード（Zone E）
+  // 北入口 → JR 線路沿いプロムナード（Zone A）
   // ============================================================
   addRibbon(scene, {
     material: sharedPavingMat(tex.brickPaving, 'brickWarm'),
@@ -282,6 +284,11 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       const p = pavLocal(lx, faceZ + 0.08);
       addBox(scene, { material: mats.creamStone, cx: p.x, cz: p.z, sx: 0.18, sy: 2.4, sz: 0.12, y0: pavBase + 5.9, y1: pavBase + 8.3, rotY: pavRot });
     }
+    // 2 階窓の横桟
+    for (const wy of [6.55, 7.75]) {
+      const p = pavLocal(0, faceZ + 0.1);
+      addBox(scene, { material: mats.woodDark, cx: p.x, cz: p.z, sx: pavW - 1.8, sy: 0.08, sz: 0.1, y0: pavBase + wy - 0.04, y1: pavBase + wy + 0.04, rotY: pavRot });
+    }
     // パビリオンの看板
     addGardenSign(ctx, 'clockPlaza', 4.6, 1.15, fCenter.x + nrm.x * 0.14, pavBase + 5.72, fCenter.z + nrm.z * 0.14, pavRot);
     // 入口のランタン
@@ -307,6 +314,117 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     addLitWindows(scene, { a: pavLocal(-pavW / 2 + 0.7, -faceZ), b: pavLocal(pavW / 2 - 0.7, -faceZ), nx: nrmNW.x, nz: nrmNW.z, y: pavBase + 7.1, height: 2.0, count: 4, material: mats.glowSoft, margin: 0.9, offset: 0.05, aspect: 0.95, name: 'pavilion-road-window-upper' });
     const nrmSW = { x: -Math.cos(pavRot), z: Math.sin(pavRot) };
     addLitWindows(scene, { a: pavLocal(-faceX, -pavD / 2 + 0.8), b: pavLocal(-faceX, pavD / 2 - 0.8), nx: nrmSW.x, nz: nrmSW.z, y: pavBase + 3.0, height: 3.2, count: 2, material: mats.glowWarm, margin: 0.5, offset: 0.05, aspect: 1.2, name: 'pavilion-promenade-window' });
+  }
+
+  // パビリオンの窓枠・花箱・コーニスの電飾（全 4 面を立体的に見せる）
+  {
+    const pavFrames: InstanceItem[] = [];
+    const pavFlowerBoxes: InstanceItem[] = [];
+    const pavGreens: InstanceItem[] = [];
+    const pushFlowerBox = (lx: number, lz: number, w: number): void => {
+      const p = pavLocal(lx, lz);
+      pavFlowerBoxes.push({ x: p.x, y: pavBase + 5.98, z: p.z, sx: w, sy: 0.34, sz: 0.54, rotY: pavRot });
+      pavGreens.push({ x: p.x, y: pavBase + 6.3, z: p.z, sx: w - 0.25, sy: 0.42, sz: 0.42, rotY: pavRot });
+      for (let k = 0; k < 5; k++) {
+        const u = (k / 4 - 0.5) * (w - 0.5);
+        ctx.addGold(p.x + Math.cos(pavRot) * u, pavBase + 6.54, p.z - Math.sin(pavRot) * u);
+      }
+    };
+    // プラザ向け (+z) 上階窓の花箱
+    for (const lx of [-5.4, -1.8, 1.8, 5.4]) pushFlowerBox(lx, faceZ + 0.32, 1.95);
+    // くすのき通り向け (−z) の窓枠と花箱
+    for (let k = 0; k <= 4; k++) {
+      const lx = -(pavW / 2 - 0.7) + k * ((pavW - 1.4) / 4);
+      const p = pavLocal(lx, -(faceZ + 0.06));
+      pavFrames.push({ x: p.x, y: pavBase + 7.15, z: p.z, sx: 0.17, sy: 2.3, sz: 0.12, rotY: pavRot });
+      pavFrames.push({ x: p.x, y: pavBase + 3.0, z: p.z, sx: 0.15, sy: 3.0, sz: 0.12, rotY: pavRot });
+    }
+    for (const lx of [-6.0, -2.0, 2.0, 6.0]) pushFlowerBox(lx, -(faceZ + 0.22), 1.9);
+    // 窓ガラスを十字に区切る細い木桟（道路側の窓が単調な板に見えないように）
+    {
+      const gap = pavW - 1.4;
+      const bay4 = gap / 4;
+      const bay3 = gap / 3;
+      for (let i = 0; i < 4; i++) {
+        const lx = -(gap / 2) + bay4 * (i + 0.5);
+        for (const [yy, sy, sx] of [[pavBase + 7.15, 2.1, bay4 * 0.82], [pavBase + 7.15, 0.08, bay4 * 0.82]] as [number, number, number][]) {
+          const p = pavLocal(lx, -(faceZ + 0.1));
+          if (sy > 0.5) pavFrames.push({ x: p.x, y: yy, z: p.z, sx: 0.08, sy, sz: 0.1, rotY: pavRot });
+          else pavFrames.push({ x: p.x, y: yy, z: p.z, sx, sy, sz: 0.1, rotY: pavRot });
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        const lx = -(gap / 2) + bay3 * (i + 0.5);
+        for (const [yy, sy, sx] of [[pavBase + 3.0, 2.8, bay3 * 0.82], [pavBase + 3.0, 0.08, bay3 * 0.82], [pavBase + 2.2, 0.08, bay3 * 0.82], [pavBase + 3.8, 0.08, bay3 * 0.82]] as [number, number, number][]) {
+          const p = pavLocal(lx, -(faceZ + 0.1));
+          if (sy > 0.5) pavFrames.push({ x: p.x, y: yy, z: p.z, sx: 0.08, sy, sz: 0.1, rotY: pavRot });
+          else pavFrames.push({ x: p.x, y: yy, z: p.z, sx, sy, sz: 0.1, rotY: pavRot });
+        }
+      }
+    }
+    // 西側 (−x) と東側 (+x) の花箱
+    for (const lz of [-4.2, 4.2]) {
+      pushFlowerBox(-(faceX + 0.28), lz, 1.85);
+      pushFlowerBox(faceX + 0.28, lz, 1.85);
+    }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, pavFrames, 'pavilion-window-mullions');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, pavFlowerBoxes, 'pavilion-flower-boxes');
+    addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, pavGreens, 'pavilion-flower-greens');
+    // 東側 (+x) の店先に日除けと棚
+    {
+      const p = pavLocal(faceX + 0.45, 1.8);
+      addBox(scene, { material: mats.roofRed, cx: p.x, cz: p.z, sx: 0.95, sy: 0.12, sz: 4.6, y0: pavBase + 4.45, y1: pavBase + 4.57, rotY: pavRot, name: 'pavilion-side-awning' });
+      const q = pavLocal(faceX + 0.26, 1.8);
+      addBox(scene, { material: mats.woodDark, cx: q.x, cz: q.z, sx: 0.3, sy: 0.14, sz: 3.7, y0: pavBase + 0.9, y1: pavBase + 1.04, rotY: pavRot, name: 'pavilion-side-sill' });
+    }
+    // パビリオンのコーニスに沿った金色の電飾（4 辺）
+    const halfW = pavW / 2 + 0.34;
+    const halfD = pavD / 2 + 0.34;
+    const corners: [number, number][] = [
+      [-halfW, -halfD],
+      [halfW, -halfD],
+      [halfW, halfD],
+      [-halfW, halfD],
+    ];
+    let gi = 0;
+    for (let e = 0; e < corners.length; e++) {
+      const [x0, z0] = corners[e];
+      const [x1, z1] = corners[(e + 1) % corners.length];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const n = Math.round(len / 0.62);
+      for (let k = 0; k < n; k++) {
+        const t = k / n;
+        const p = pavLocal(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
+        ctx.addGold(p.x, pavBase + 8.78, p.z);
+        if (gi % 6 === 0) ctx.addSparkle(p.x, pavBase + 8.82, p.z);
+        gi++;
+      }
+    }
+    // 時計塔のバンドと屋根の縁にも電飾
+    for (const lx of [-1, 1]) {
+      for (const lz of [-1, 1]) {
+        const p = pavLocal(4.7 + lx * (5.2 / 2 + 0.32), -5.9 + lz * (5.2 / 2 + 0.32));
+        ctx.addSparkle(p.x, pavBase + 10.6, p.z);
+      }
+    }
+    const towerCorners: [number, number][] = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ];
+    for (let e = 0; e < towerCorners.length; e++) {
+      const [ax, az] = towerCorners[e];
+      const [bx, bz] = towerCorners[(e + 1) % towerCorners.length];
+      for (let k = 0; k < 8; k++) {
+        const t = k / 8;
+        const lx = 4.7 + (ax + (bx - ax) * t) * (5.2 / 2 + 0.34);
+        const lz = -5.9 + (az + (bz - az) * t) * (5.2 / 2 + 0.34);
+        const p = pavLocal(lx, lz);
+        ctx.addGold(p.x, pavBase + 17.5, p.z);
+        if (k % 4 === 0) ctx.addSparkle(p.x, pavBase + 17.54, p.z);
+      }
+    }
   }
 
   // 時計塔（パビリオンの北寄りに立つ。からくり時計付き）
@@ -528,14 +646,14 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
   // ツリーと時計広場を照らす大きな暖色ライト
   {
-    const tl = new THREE.PointLight('#ffd8a8', 700, 62, 1.35);
+    const tl = new THREE.PointLight('#ffd8a8', 560, 60, 1.38);
     tl.position.set(TREE.x - 2.0, G + 8.0, TREE.z - 1.5);
     scene.add(tl);
-    ctx.addPointLight(tl, 700, 480);
-    const tl2 = new THREE.PointLight('#ffe0b8', 300, 40, 1.55);
+    ctx.addPointLight(tl, 560, 385);
+    const tl2 = new THREE.PointLight('#ffe0b8', 250, 40, 1.58);
     tl2.position.set(366.0, G + 5.0, 495.0);
     scene.add(tl2);
-    ctx.addPointLight(tl2, 300, 210);
+    ctx.addPointLight(tl2, 250, 175);
   }
 
   // クリスマスマルシェの小屋（プラザの縁に 5 棟・白い屋根と電飾）

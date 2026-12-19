@@ -3,8 +3,6 @@ import { CollisionWorld } from './collision';
 import { createWorldMaterials, createWorldTextures } from './materials';
 import type { PointLightEntry, Updatable, WorldContext } from './context';
 import { addPoints } from './helpers';
-import { buildStation } from './station';
-import { buildSkywalk } from './skywalk';
 import { GardenProps } from './garden_common';
 import { buildGardenApproach } from './garden_approach';
 import { buildGardenPlaza } from './garden_plaza';
@@ -40,7 +38,6 @@ export function createWorld(scene: THREE.Scene): World {
   const collision = new CollisionWorld();
   const updatables: Updatable[] = [];
   const pointLights: PointLightEntry[] = [];
-  const beltMaterials: { material: THREE.MeshStandardMaterial; speed: number; scale: number }[] = [];
   const goldPoints: number[] = [];
   const sparklePoints: number[] = [];
   const redPoints: number[] = [];
@@ -60,7 +57,6 @@ export function createWorld(scene: THREE.Scene): World {
     sparklePoints,
     redPoints,
     pointLights,
-    beltMaterials,
     addPointLight,
     addGold: (x, y, z) => goldPoints.push(x, y, z),
     addSparkle: (x, y, z) => sparklePoints.push(x, y, z),
@@ -156,9 +152,7 @@ export function createWorld(scene: THREE.Scene): World {
   const ambient = new THREE.AmbientLight('#9fb2d4', 0.34);
   scene.add(ambient);
 
-  // ---------- ワールド構築 ----------
-  buildStation(ctx);
-  buildSkywalk(ctx);
+  // ---------- ワールド構築（R3: ガーデンプレイス直行。駅・アトレ・スカイウォークは休止） ----------
   const props = new GardenProps(ctx);
   buildGardenApproach(ctx, props);
   buildGardenPlaza(ctx, props);
@@ -275,13 +269,6 @@ export function createWorld(scene: THREE.Scene): World {
     setTimeOfDay,
     getPointLightCount: () => activeLights.length,
     update(dt, elapsed) {
-      // ベルトの模様を流す
-      for (const b of beltMaterials) {
-        if (b.material.map) {
-          b.material.map.offset.y -= (b.speed * dt) / b.scale;
-          b.material.map.offset.y = ((b.material.map.offset.y % 1) + 1) % 1;
-        }
-      }
       for (const u of updatables) u.update(dt, elapsed);
     },
     stats: {

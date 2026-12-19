@@ -5,8 +5,11 @@
  * +X = 東、+Z = 南、+Y = 上。
  *
  * 再構築（R1）の座標は OpenStreetMap（ODbL, bbox 139.7075,35.6400,139.7185,35.6482）の
- * 建物外形・歩道・スカイウォーク・道路線形を局所座標へ換算し、公式アクセスマップ・
+ * 建物外形・歩道・道路線形を局所座標へ換算し、公式アクセスマップ・
  * 公式バリアフリー経路・現地の公開静止画で確認した配置をもとにしている。
+ *
+ * R3（2026-12-19）: 駅・アトレ・スカイウォークを休止し、北入口ゲート手前から
+ * ガーデンプレイス内のみを歩く直行構成へ変更。原点・ガーデン屋外の座標は R1 のまま。
  *
  * 高さ（GSI 標高 API の実測値をもとにした相対高）:
  *   1 番出口前の街路      y = 0       （標高 15.2m）
@@ -40,56 +43,16 @@ export interface PolylineSample {
 }
 
 export const EYE_HEIGHT = 1.6;
-export const STREET_Y = 0;
 export const GARDEN_Y = 15.2;
-export const DECK_Y = 15.2;
-export const LEVEL_3F = DECK_Y;
 export const B1_Y = 10.4;
 
-/** 1 番出口 → 3 階のエスカレーター（上り）。水平 41.1m・上昇 15.2m（約 20°） */
-export const ESC_A = { x1: 8, z1: 6, y1: STREET_Y, x2: 40, z2: 31.8, y2: DECK_Y, halfW: 2.0 };
-
-/** アトレ恵比寿 3 階の館内通路（1 番出口側エスカレーター上 → JR 東口・スカイウォーク入口） */
-export const ATRE = { x1: 40, z1: 31.8, x2: 115.8, z2: 152.7, y: DECK_Y, halfW: 3.6 };
-
-/** JR 恵比寿駅 東口改札（通路の右手・南西側）の目安 */
-export const JR_GATE: Vec2 = { x: 99, z: 126 };
-
-/** 恵比寿スカイウォーク（屋内・動く歩道）。OSM の歩道線形をそのまま採用（約 353m） */
-export const SKYWALK_POINTS: Vec2[] = [
-  { x: 115.8, z: 152.7 },
-  { x: 186.0, z: 312.8 },
-  { x: 204.0, z: 305.1 },
-  { x: 264.7, z: 444.5 },
-  { x: 269.4, z: 448.6 },
-];
-export const SKYWALK_HALF_W = 4.0;
-export const SKYWALK_Y = DECK_Y;
-/**
- * 動く歩道の 2 レーンは中央の歩行帯（幅 約 2.8m）を挟んで左右に並ぶ（動画の実配置に合わせた）。
- * レーンは右法線 +1.42〜+2.58m（進行方向）と -1.42〜-2.58m（駅方向）。
- * 折れ曲がり部分のランディング（s≈174.8〜194.4）と、終点のガーデン側エントランスホール（s≥334.7）では止まる。
- */
-export const BELT = {
-  inner: 1.42,
-  outer: 2.58,
-  speed: 1.0,
-  sStart: 1.6,
-  sLanding0: 173.4,
-  sLanding1: 195.6,
-  sHallStart: 333.4,
-};
-
-/** スカイウォーク終点 → 横断歩道 → 北入口（北西ゲート）。ほぼ平面（小さな段差のみ） */
+/** 北入口 → 横断歩道 → 北西ゲート（くすのき通り側）。R3 では北入口手前がスタート地点 */
 export const NORTH_GATE: Vec2 = { x: 277.5, z: 465.0 };
 export const CROSSING_POINTS: Vec2[] = [
   { x: 269.4, z: 448.6 },
   { x: 273.6, z: 457.5 },
   { x: 277.5, z: 465.0 },
 ];
-
-/** 旧版との互換用（終点のレベルな着地スロープ）。上り下りはなく実質フラット */
-export const ESC_B = { x1: 269.4, z1: 448.6, y1: DECK_Y, x2: 277.5, z2: 465.0, y2: DECK_Y, halfW: 2.4 };
 
 /** くすのき通り（西端の恵比寿南橋方面から北東へ。OSM way 92249574 の線形） */
 export const KUSUNOKI_POINTS: Vec2[] = [
@@ -503,8 +466,8 @@ export const TERRACE1_POLY: Vec2[] = [
 ];
 export const TERRACE1 = { cx: 500.0, cz: 684.0, height: 107.97 };
 
-/** スタート地点（1 番出口の地上） */
-export const START = { x: 0, y: 0, z: 1.2, yaw: 118, pitch: 0 };
+/** スタート地点（北入口ゲートの手前。時計広場・パビリオンへ向かって歩き出す） */
+export const START = { x: 277.5, y: GARDEN_Y, z: 465.5, yaw: 112, pitch: 2 };
 
 export interface HeroView {
   id: number;
@@ -519,7 +482,7 @@ export interface HeroView {
 
 /**
  * ヒーローショットのカメラ（docs/VIEWPOINTS.md と対応）。
- * y: カメラ（目）の高さ。地上・3 階の目線は 16.8、B1 は 12.0。
+ * y: カメラ（目）の高さ。地上の目線は 16.8、B1 は 12.0。
  * yaw: 北(-Z)を 0°、東(+X)を 90°、南(+Z)を 180°、西を 270°。
  * forward = (sin(yaw), 0, -cos(yaw))、pitch は上が正。
  */
@@ -527,17 +490,17 @@ const EYE_GROUND = GARDEN_Y + EYE_HEIGHT; // 16.8
 const EYE_B1 = B1_Y + EYE_HEIGHT; // 12.0
 
 export const HERO_VIEWS: HeroView[] = [
-  { id: 1, name: '1番出口 → 正面のエスカレーター', x: 1.5, y: 1.6, z: 1.8, yaw: 122, pitch: 13, fov: 70 },
-  { id: 2, name: 'アトレ恵比寿 3階の館内通路', x: 58.0, y: EYE_GROUND, z: 62.0, yaw: 148, pitch: -2, fov: 68 },
-  { id: 3, name: 'JR恵比寿駅 東口改札前', x: 92.0, y: EYE_GROUND, z: 118.0, yaw: 149, pitch: -2, fov: 70 },
-  { id: 4, name: 'スカイウォーク入口と動く歩道', x: 121.0, y: EYE_GROUND, z: 164.6, yaw: 156, pitch: 1, fov: 72 },
-  { id: 5, name: 'スカイウォーク中ほどの動く歩道と街の眺め', x: 226.3, y: EYE_GROUND, z: 356.3, yaw: 156, pitch: 3, fov: 70 },
-  { id: 6, name: 'スカイウォーク終点 → 北入口とエントランスパビリオン', x: 262.0, y: EYE_GROUND, z: 431.0, yaw: 153, pitch: 1, fov: 70 },
-  { id: 7, name: '時計広場・クリスマスツリーと時計塔', x: 379.0, y: EYE_GROUND, z: 486.5, yaw: 273, pitch: 8, fov: 68 },
-  { id: 8, name: '坂道のプロムナードとガラスの大屋根', x: 364.5, y: EYE_GROUND, z: 488.5, yaw: 137, pitch: -4, fov: 68 },
-  { id: 9, name: 'センター広場・バカラのシャンデリアと大屋根', x: 393.0, y: EYE_B1, z: 515.5, yaw: 140, pitch: 21, fov: 72 },
-  { id: 10, name: 'シャトー広場とフランス風シャトー', x: 495.0, y: EYE_GROUND, z: 574.5, yaw: 221, pitch: 5, fov: 68 },
-  { id: 11, name: 'プラタナス通り越しのタワーと写真美術館', x: 505.0, y: EYE_GROUND, z: 612.0, yaw: 299, pitch: 17, fov: 72 },
+  { id: 1, name: '北入口・エントランスパビリオンと時計塔', x: 277.5, y: EYE_GROUND, z: 465.0, yaw: 112, pitch: 5, fov: 72 },
+  { id: 2, name: '時計広場・クリスマスツリーと時計塔', x: 379.0, y: EYE_GROUND, z: 486.5, yaw: 273, pitch: 8, fov: 68 },
+  { id: 3, name: '時計広場のマルシェと並木', x: 332.0, y: EYE_GROUND, z: 468.0, yaw: 150, pitch: 4, fov: 70 },
+  { id: 4, name: '坂道のプロムナードとガラスの大屋根', x: 364.5, y: EYE_GROUND, z: 488.5, yaw: 137, pitch: -4, fov: 68 },
+  { id: 5, name: 'センター広場・バカラのシャンデリアと大屋根', x: 393.0, y: EYE_B1, z: 515.5, yaw: 140, pitch: 21, fov: 72 },
+  { id: 6, name: 'センター広場 B1・店先のアーケード', x: 418.0, y: EYE_B1, z: 540.0, yaw: 290, pitch: 6, fov: 72 },
+  { id: 7, name: 'サッポロ広場とブリュワリー', x: 512.0, y: EYE_GROUND, z: 424.0, yaw: 205, pitch: 8, fov: 70 },
+  { id: 8, name: 'センタープラザ入口とローズピンクのアーチ', x: 362.0, y: EYE_GROUND, z: 494.0, yaw: 45, pitch: 8, fov: 70 },
+  { id: 9, name: 'シャトー広場とフランス風シャトー', x: 495.0, y: EYE_GROUND, z: 574.5, yaw: 221, pitch: 5, fov: 68 },
+  { id: 10, name: 'プラタナス通り越しのタワーと写真美術館', x: 505.0, y: EYE_GROUND, z: 612.0, yaw: 299, pitch: 17, fov: 72 },
+  { id: 11, name: 'タワー1階ロビーとガラスの照明', x: 362.0, y: EYE_GROUND, z: 535.0, yaw: 135, pitch: 5, fov: 72 },
 ];
 
 function precompute(points: Vec2[]): { lengths: number[]; total: number } {
@@ -551,7 +514,6 @@ function precompute(points: Vec2[]): { lengths: number[]; total: number } {
   return { lengths, total };
 }
 
-const SKY_META = precompute(SKYWALK_POINTS);
 const SLOPE_META = precompute(SLOPE_POINTS);
 const PLATANUS_META = precompute(PLATANUS_POINTS);
 const PROMENADE_META = precompute(PROMENADE_POINTS);
@@ -582,10 +544,6 @@ export function samplePolyline(points: Vec2[], meta: { lengths: number[]; total:
     acc += len;
   }
   return best as PolylineSample;
-}
-
-export function sampleSkywalk(x: number, z: number): PolylineSample {
-  return samplePolyline(SKYWALK_POINTS, SKY_META, x, z);
 }
 
 export function sampleSlope(x: number, z: number): PolylineSample {
@@ -688,33 +646,8 @@ export function platanusCenterX(z: number): number {
   return pts[pts.length - 1].x;
 }
 
-export type ConveyorKind = 'escalatorA' | 'escalatorB' | 'beltForward' | 'beltBackward';
-
-export interface ConveyorState {
-  kind: ConveyorKind | null;
-  vx: number;
-  vz: number;
-  onBelt: boolean;
-  beltLane: 'forward' | 'backward' | null;
-}
-
-/** 床の高さ（y）。歩ける領域は衝突壁で囲われている前提。 */
+/** 床の高さ（y）。プレイヤーはガーデンプレイス内のみを歩く。 */
 export function floorHeightAt(x: number, z: number): number {
-  // 1 番出口 → 3 階エスカレーター
-  const ea = sampleSegment(ESC_A.x1, ESC_A.z1, ESC_A.x2, ESC_A.z2, x, z);
-  if (ea.raw >= -0.4 && ea.raw <= ea.length + 0.4 && Math.abs(ea.lateral) <= ESC_A.halfW + 0.9) {
-    const t = Math.max(0, Math.min(1, ea.raw / ea.length));
-    return ESC_A.y1 + (ESC_A.y2 - ESC_A.y1) * t;
-  }
-
-  // アトレ 3 階の通路
-  const at = sampleSegment(ATRE.x1, ATRE.z1, ATRE.x2, ATRE.z2, x, z);
-  if (at.raw >= -0.6 && at.raw <= at.length + 0.9 && Math.abs(at.lateral) <= ATRE.halfW + 0.9) return ATRE.y;
-
-  // スカイウォーク（3 階・屋内・ガーデンプレイス地上と同じ相対高）
-  const sw = sampleSkywalk(x, z);
-  if (sw.distance <= SKYWALK_HALF_W + 0.9) return SKYWALK_Y;
-
   // 坂道のプロムナード（時計広場 GARDEN_Y → センター広場 B1）
   const sl = sampleSlope(x, z);
   if (sl.distance <= SLOPE_HALF_W + 0.8) {
@@ -732,38 +665,8 @@ export function floorHeightAt(x: number, z: number): number {
   // センター広場（B1）
   if (pointInPolygon(x, z, CENTER_COURT)) return B1_Y;
 
-  // 1 番出口前の街路ロビー
-  if (x < 11.6 && x > -4 && z < 14) return STREET_Y;
-
   // ガーデンプレイス全域（高台の地上レベル。北側のくすのき通り沿い〜サッポロ広場を含む）
-  if (x > 255 && z > 380) return GARDEN_Y;
-
-  return STREET_Y;
-}
-
-/** エスカレーター・動く歩道の自動搬送状態 */
-export function conveyorAt(x: number, z: number): ConveyorState {
-  const none: ConveyorState = { kind: null, vx: 0, vz: 0, onBelt: false, beltLane: null };
-
-  // スカイウォークの動く歩道（入口〜折れ曲がり手前、折れ曲がり先〜終点のエントランスホール手前）
-  const sw = sampleSkywalk(x, z);
-  const onBeltSpan = (sw.s > BELT.sStart && sw.s < BELT.sLanding0) || (sw.s > BELT.sLanding1 && sw.s < BELT.sHallStart);
-  if (onBeltSpan && Math.abs(sw.lateral) <= SKYWALK_HALF_W + 0.2) {
-    if (sw.lateral >= BELT.inner && sw.lateral <= BELT.outer) {
-      return { kind: 'beltForward', vx: sw.tx * BELT.speed, vz: sw.tz * BELT.speed, onBelt: true, beltLane: 'forward' };
-    }
-    if (sw.lateral <= -BELT.inner && sw.lateral >= -BELT.outer) {
-      return { kind: 'beltBackward', vx: -sw.tx * BELT.speed, vz: -sw.tz * BELT.speed, onBelt: true, beltLane: 'backward' };
-    }
-  }
-
-  // 1 番出口 → 3 階のエスカレーター（上り方向へ自動搬送）
-  const ea = sampleSegment(ESC_A.x1, ESC_A.z1, ESC_A.x2, ESC_A.z2, x, z);
-  if (ea.raw > 0.3 && ea.raw < ea.length - 0.3 && Math.abs(ea.lateral) <= ESC_A.halfW - 0.25) {
-    return { kind: 'escalatorA', vx: ea.tx * 0.6, vz: ea.tz * 0.6, onBelt: false, beltLane: null };
-  }
-
-  return none;
+  return GARDEN_Y;
 }
 
 export interface AreaInfo {
@@ -773,98 +676,67 @@ export interface AreaInfo {
 }
 
 export function areaInfoAt(x: number, z: number, y: number): AreaInfo {
-  // 1 番出口前の地上
-  if (x < 11.6 && x > -4 && z < 14 && y < 1.5) {
-    return { zone: 'A', name: '日比谷線 恵比寿駅 1番出口', sub: '地上' };
-  }
-
-  // エスカレーター A（3 階へ上る途中）
-  const ea = sampleSegment(ESC_A.x1, ESC_A.z1, ESC_A.x2, ESC_A.z2, x, z);
-  if (ea.raw > -0.5 && ea.raw < ea.length + 0.5 && Math.abs(ea.lateral) <= ESC_A.halfW + 1.2 && y < DECK_Y - 0.25) {
-    return { zone: 'A', name: '3階へ上るエスカレーター', sub: 'アトレ恵比寿 3F' };
-  }
-
-  // スカイウォーク（入口 → 終点）
-  const sw = sampleSkywalk(x, z);
-  if (sw.distance <= SKYWALK_HALF_W + 1.5 && sw.s >= -0.5 && sw.s <= sw.total + 0.5 && y > DECK_Y - 0.8) {
-    if (sw.s < 18) return { zone: 'D', name: '恵比寿スカイウォーク入口', sub: '動く歩道' };
-    return { zone: 'D', name: '恵比寿スカイウォーク', sub: '動く歩道' };
-  }
-
-  // アトレ 3 階の通路・JR 東口改札前
-  const at = sampleSegment(ATRE.x1, ATRE.z1, ATRE.x2, ATRE.z2, x, z);
-  if (at.raw >= -1 && at.raw <= at.length + 1 && y > DECK_Y - 0.8) {
-    const frac = at.raw / at.length;
-    if (frac > 0.72) return { zone: 'C', name: 'JR恵比寿駅 東口改札前（3階）' };
-    if (frac < 0.08) return { zone: 'B', name: 'アトレ恵比寿 3階', sub: 'エスカレーター上' };
-    return { zone: 'B', name: 'アトレ恵比寿 3階の通路' };
-  }
-
-  // 坂道のプロムナード（時計広場 → センター広場 B1）
-  const sl = sampleSlope(x, z);
-  if (sl.distance <= SLOPE_HALF_W + 1.5 && sl.s > 0.5 && sl.s < sl.total - 0.5) {
-    return { zone: 'F', name: '坂道のプロムナード', sub: 'シャンパンゴールドの並木' };
-  }
-
-  // センター広場（B1・大屋根）
-  if (pointInPolygon(x, z, CENTER_COURT) || (y < GARDEN_Y - 1.5)) {
-    return { zone: 'F', name: 'センター広場', sub: 'B1・ガラスの大屋根' };
-  }
-
   // タワー1階ロビー（Zone G）
   if (x >= LOBBY.xMin - 0.5 && x <= LOBBY.xMax + 0.5 && z >= LOBBY.zMin - 0.5 && z <= LOBBY.zMax + 0.5 && y > GARDEN_Y - 1.0) {
     return { zone: 'G', name: 'タワー1階 公共ロビー', sub: 'エントランスホール' };
   }
 
-  // エントランスパビリオン・時計広場
+  // 坂道のプロムナード（時計広場 → センター広場 B1）→ Zone D
+  const sl = sampleSlope(x, z);
+  if (sl.distance <= SLOPE_HALF_W + 1.5 && sl.s > 0.5 && sl.s < sl.total - 0.5) {
+    return { zone: 'D', name: '坂道のプロムナード', sub: 'シャンパンゴールドの並木' };
+  }
+
+  // センター広場（B1・大屋根）→ Zone E
+  if (pointInPolygon(x, z, CENTER_COURT)) {
+    return { zone: 'E', name: 'センター広場', sub: 'B1・ガラスの大屋根' };
+  }
+
+  // エントランスパビリオン・北入口・プロムナード北側 → Zone A
   if (x >= PAVILION.xMin - 1 && x <= PAVILION.xMax + 1 && z >= PAVILION.zMin - 1 && z <= PAVILION.zMax + 1) {
-    return { zone: 'F', name: 'エントランスパビリオン', sub: 'からくり時計' };
+    return { zone: 'A', name: 'エントランスパビリオン', sub: 'からくり時計' };
   }
+  if (x < 312 && z < 512 && (Math.hypot(x - 277.5, z - 465) < 16 || (x > 268 && x < 312 && z >= 448 && z < 512))) {
+    if (z < 470) return { zone: 'A', name: '北入口・横断歩道', sub: 'くすのき通り' };
+    return { zone: 'A', name: 'JR線路沿いプロムナード', sub: '北入口 → 時計広場' };
+  }
+
+  // 時計広場 → Zone B
   if (x >= CLOCK_PLAZA.xMin - 2 && x <= CLOCK_PLAZA.xMax && z >= CLOCK_PLAZA.zMin && z <= CLOCK_PLAZA.zMax) {
-    return { zone: 'F', name: '時計広場', sub: 'クリスマスツリー・マルシェ' };
+    return { zone: 'B', name: '時計広場', sub: 'クリスマスツリー・マルシェ' };
   }
 
-  // 北入口・JR 線路沿いプロムナード（Zone E）
-  if (x < 312 && z < 512 && (Math.hypot(x - 277.5, z - 465) < 16 || (x > 268 && x < 312 && z >= 455 && z < 512))) {
-    if (z < 470) return { zone: 'E', name: '北入口・横断歩道', sub: 'くすのき通り' };
-    return { zone: 'E', name: 'JR線路沿いプロムナード', sub: '北入口 → 時計広場' };
-  }
-
-  // サッポロ広場
+  // サッポロ広場・本社／ブリュワリー → Zone C
   if (x >= SAPPO_SQUARE.xMin && x <= SAPPO_SQUARE.xMax && z >= SAPPO_SQUARE.zMin && z <= SAPPO_SQUARE.zMax) {
-    return { zone: 'F', name: 'サッポロ広場', sub: '芝生と噴水' };
+    return { zone: 'C', name: 'サッポロ広場', sub: '芝生と噴水' };
   }
 
-  // ガーデンテラス弐番館・シネマ前
+  // ガーデンテラス弐番館・シネマ前／シャトー広場 → Zone F
   if (x >= 462 && x <= 538 && z >= 545 && z <= 585) {
     return { zone: 'F', name: 'シャトー広場', sub: 'ガーデンテラス弐番館前' };
   }
 
-  // プラタナス通り
+  // プラタナス通り → Zone F
   const pl = samplePlatanus(x, z);
   if (pl.distance <= 11 && z > 470) {
     return { zone: 'F', name: 'プラタナス通り', sub: 'イルミネーションの並木' };
   }
 
-  // シャトー広場・シャトー前
+  // シャトー広場・シャトー前 → Zone F
   if (x >= CHATEAU_PLAZA.xMin && x <= CHATEAU_PLAZA.xMax + 8 && z >= CHATEAU_PLAZA.zMin - 4 && z <= CHATEAU_PLAZA.zMax + 18) {
     return { zone: 'F', name: 'シャトー広場', sub: 'フランス風シャトー' };
   }
 
-  // ザ・ガーデンホール前
+  // ザ・ガーデンホール前 → Zone F
   if (x >= 392 && x <= 448 && z >= 590 && z <= 646) {
     return { zone: 'F', name: 'ザ・ガーデンホール前', sub: '多目的ホール' };
   }
 
-  // 東京都写真美術館・BRICK END 前
+  // 東京都写真美術館・BRICK END 前 → Zone F
   if (x >= 330 && x <= 402 && z >= 590 && z <= 692) {
     return { zone: 'F', name: '東京都写真美術館・BRICK END前', sub: '美術館エントランス' };
   }
 
-  // 恵比寿ガーデンプレイス全体（屋外）
-  if (x > 255 && z > 380) {
-    return { zone: 'F', name: '恵比寿ガーデンプレイス', sub: 'ガーデンテラス' };
-  }
-
-  return { zone: 'F', name: '恵比寿ガーデンプレイス' };
+  // 恵比寿ガーデンプレイス全体（屋外）→ Zone F
+  return { zone: 'F', name: '恵比寿ガーデンプレイス', sub: 'ガーデンテラス' };
 }

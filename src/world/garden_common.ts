@@ -83,6 +83,11 @@ export class GardenProps {
   private hutBodies: InstanceItem[] = [];
   private hutRoofs: InstanceItem[] = [];
   private hutCounters: InstanceItem[] = [];
+  private hutTimbers: InstanceItem[] = [];
+  private hutAwnings: InstanceItem[] = [];
+  private hutValances: InstanceItem[] = [];
+  private hutShelves: InstanceItem[] = [];
+  private hutLanterns: InstanceItem[] = [];
   private hutWindows: { material: THREE.Material; x: number; y: number; z: number; w: number; h: number; rotY: number }[] = [];
   private readonly ctx: WorldContext;
   private readonly collision: CollisionWorld;
@@ -102,17 +107,17 @@ export class GardenProps {
     const trunkH = h * (style === 'platanus' ? 0.5 : 0.4);
     const trunkR = 0.16 + h * 0.022;
     this.trunks.push({ x: opts.x, y: baseY + trunkH / 2, z: opts.z, sx: trunkR, sy: trunkH, sz: trunkR });
-    // 枝先の葉の塊（5〜6 個でふっくらと）
-    const blobs = style === 'platanus' ? 6 : 5;
+    // 枝先の葉の塊（7〜8 個でふっくらと重ねる）
+    const blobs = style === 'platanus' ? 8 : 7;
     const canopyCenterY = baseY + trunkH + h * 0.26;
-    const canopyR = h * (style === 'platanus' ? 0.31 : 0.27) * leafScale;
+    const canopyR = h * (style === 'platanus' ? 0.3 : 0.26) * leafScale;
     for (let i = 0; i < blobs; i++) {
       const ang = (i / blobs) * Math.PI * 2 + rng.range(-0.4, 0.4);
-      const rr = i === 0 ? 0 : canopyR * rng.range(0.38, 0.72);
+      const rr = i === 0 ? 0 : canopyR * rng.range(0.4, 0.78);
       const bx = opts.x + Math.cos(ang) * rr;
       const bz = opts.z + Math.sin(ang) * rr;
-      const by = canopyCenterY + (i === 0 ? 0 : rng.range(-0.45, 0.55) * canopyR);
-      const sc = canopyR * (i === 0 ? 1 : rng.range(0.55, 0.82));
+      const by = canopyCenterY + (i === 0 ? 0 : rng.range(-0.55, 0.65) * canopyR);
+      const sc = canopyR * (i === 0 ? 1 : rng.range(0.48, 0.78));
       const tint =
         style === 'platanus'
           ? rng.pick(['#a67c3a', '#b99044', '#8f6b32', '#c9a050', '#8a6a2f'])
@@ -242,11 +247,36 @@ export class GardenProps {
     // 正面の窓（店先テクスチャ）
     const nx = Math.sin(opts.rotY);
     const nz = Math.cos(opts.rotY);
+    const tx = Math.cos(opts.rotY);
+    const tz = -Math.sin(opts.rotY);
     const frontDist = depth / 2 + 0.03;
     const winX = opts.x + nx * frontDist;
     const winZ = opts.z + nz * frontDist;
     const mat = ctx.mats[`shop_${opts.shopKey}`] ?? ctx.mats.shop_lumi;
-    this.hutWindows.push({ material: mat, x: winX, y: baseY + h * 0.56, z: winZ, w: width * 0.84, h: h * 0.68, rotY: opts.rotY });
+    this.hutWindows.push({ material: mat, x: winX, y: baseY + h * 0.52, z: winZ, w: width * 0.84, h: h * 0.58, rotY: opts.rotY });
+    // 木骨の柱（正面の左右）と店先のカウンター棚
+    for (const side of [-1, 1]) {
+      const along = side * (width / 2 - 0.12);
+      this.hutTimbers.push({ x: opts.x + tx * along + nx * (frontDist + 0.02), y: baseY + h * 0.5, z: opts.z + tz * along + nz * (frontDist + 0.02), sx: 0.16, sy: h, sz: 0.16, rotY: opts.rotY });
+    }
+    this.hutShelves.push({ x: opts.x + nx * (frontDist + 0.2), y: baseY + h * 0.24, z: opts.z + nz * (frontDist + 0.2), sx: width * 0.9, sy: 0.12, sz: 0.42, rotY: opts.rotY });
+    // 縞の日除け（クリームのオーニング＋緑の垂れ飾り）
+    this.hutAwnings.push({ x: opts.x + nx * (frontDist + 0.4), y: baseY + h * 0.85, z: opts.z + nz * (frontDist + 0.4), sx: width * 0.96, sy: 0.1, sz: 0.75, rotY: opts.rotY });
+    this.hutValances.push({ x: opts.x + nx * (frontDist + 0.78), y: baseY + h * 0.85 - 0.16, z: opts.z + nz * (frontDist + 0.78), sx: width * 0.96, sy: 0.28, sz: 0.06, rotY: opts.rotY });
+    // 正面を照らす暖色のランタン 2 灯と日除けの電飾
+    for (const side of [-1, 1]) {
+      const along = side * (width / 2 - 0.42);
+      const lx = opts.x + tx * along + nx * (frontDist + 0.62);
+      const lz = opts.z + tz * along + nz * (frontDist + 0.62);
+      this.hutLanterns.push({ x: lx, y: baseY + h * 0.8, z: lz, sx: 0.11, sy: 0.14, sz: 0.11 });
+      this.ctx.addSparkle(lx, baseY + h * 0.8, lz);
+    }
+    for (let k = 0; k < 7; k++) {
+      const along = (k / 6 - 0.5) * width * 0.92;
+      const px = opts.x + tx * along + nx * (frontDist + 0.8);
+      const pz = opts.z + tz * along + nz * (frontDist + 0.8);
+      this.ctx.addGold(px, baseY + h * 0.84, pz);
+    }
     // 屋根の縁に沿った金色の電飾
     for (const side of [-1, 1]) {
       const along = side * (width * 0.46);
@@ -305,6 +335,11 @@ export class GardenProps {
     const roofGeo = new THREE.ConeGeometry(1, 1, 4);
     roofGeo.rotateY(Math.PI / 4);
     addInstances(scene, roofGeo, mats.roofRed, this.hutRoofs, 'market-hut-roofs');
+    addInstances(scene, boxGeo, mats.woodDark, this.hutTimbers, 'market-hut-timbers');
+    addInstances(scene, boxGeo, mats.creamStone, this.hutAwnings, 'market-hut-awnings');
+    addInstances(scene, boxGeo, mats.tealMetal, this.hutValances, 'market-hut-valances');
+    addInstances(scene, boxGeo, mats.woodDark, this.hutShelves, 'market-hut-shelves');
+    addInstances(scene, new THREE.SphereGeometry(1, 10, 8), mats.glowSoft, this.hutLanterns, 'market-hut-lanterns');
     for (let i = 0; i < this.hutWindows.length; i++) {
       const w = this.hutWindows[i];
       addPlane(scene, w.material, w.w, w.h, w.x, w.y, w.z, w.rotY, 0, `market-hut-window-${i}`);

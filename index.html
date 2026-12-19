@@ -16,10 +16,8 @@
       <div id="hud" class="hud hidden" aria-live="polite">
         <div id="area-label" class="area-label"></div>
         <div id="crosshair" class="crosshair" aria-hidden="true"></div>
-        <div id="belt-indicator" class="belt-indicator hidden">動く歩道</div>
         <div id="toast" class="toast hidden" role="status"></div>
         <div id="photo-hint" class="photo-hint hidden">写真モード — P / Esc で戻る</div>
-        <div id="voice-caption" class="voice-caption hidden" role="status"></div>
       </div>
 
       <!-- タイトル画面 -->
@@ -28,9 +26,9 @@
           <p class="eyebrow">冬の夕方から夜の、ひとり散歩</p>
           <h1>恵比寿ガーデンプレイス<br /><span>クリスマスウォーク</span></h1>
           <p class="lead">
-            東京メトロ日比谷線 恵比寿駅 1番出口から、アトレ恵比寿、JR恵比寿駅東口、
-            恵比寿スカイウォークを抜けて、冬の灯りのガーデンプレイスへ。<br />
-            シャンパンゴールドのイルミネーションと、静かな夜の空気を歩く追体験です。
+            北入口のゲートをくぐり、時計広場のクリスマスツリー、坂道のプロムナード、
+            センター広場のガラス大屋根とシャンデリア、サッポロ広場、シャトー広場へ。<br />
+            冬の灯りに包まれた恵比寿ガーデンプレイスを、自由に歩く追体験です。
           </p>
           <div class="title-actions">
             <button id="btn-start" class="primary" type="button">散策をはじめる</button>
@@ -94,8 +92,8 @@
             <li><span class="keys"><kbd>Esc</kbd></span> 一時停止・設定・タイトルへ戻る</li>
           </ul>
           <p class="muted small">
-            スカイウォークでは動く歩道のレーンに乗ると自動で進みます。歩行帯を歩く・立ち止まる・降りることも自由です。
-            移動は順路を強制しません。振り返って駅側へ戻ることもできます。
+            順路は強制しません。時計広場から坂道を下ってセンター広場へ向かうもよし、
+            サッポロ広場やプラタナス通りを先に歩くもよし。気になる広場や路地を自由に散策できます。
           </p>
           <div class="panel-actions">
             <button class="primary close-modal" type="button" data-close="help-modal">閉じる</button>
@@ -125,9 +123,6 @@
 
             <label for="set-sfx">効果音<span id="val-sfx">70%</span></label>
             <input id="set-sfx" type="range" min="0" max="100" step="1" value="70" />
-
-            <label for="set-voice">アナウンス（音声）<span id="val-voice">70%</span></label>
-            <input id="set-voice" type="range" min="0" max="100" step="1" value="70" />
 
             <label for="set-quality">画質</label>
             <select id="set-quality">
@@ -164,9 +159,9 @@
           <h3>調査・参考（参照のみ・素材は不使用）</h3>
           <ul class="credits-list">
             <li>恵比寿ガーデンプレイス公式サイト（アクセス・施設案内・バリアフリールート・エリアマップ・2026 イルミネーション／Baccarat ETERNAL LIGHTS 情報）、公式イベントページの公開静止画（参照のみ）</li>
-            <li>サッポロ不動産開発「恵比寿ガーデンプレイス」物件ページ、アトレ恵比寿公式フロアガイド（参照のみ）</li>
-            <li>Wikipedia「恵比寿駅」「恵比寿ガーデンプレイス」（CC BY-SA 4.0、要約・参照のみ）</li>
-            <li>OpenStreetMap contributors（© OpenStreetMap contributors, ODbL — 建物・道路・スカイウォークの形状を座標換算に使用。地図データ・タイルの再配布はしていません）</li>
+            <li>サッポロ不動産開発「恵比寿ガーデンプレイス」物件ページ（参照のみ）</li>
+            <li>Wikipedia「恵比寿ガーデンプレイス」（CC BY-SA 4.0、要約・参照のみ）</li>
+            <li>OpenStreetMap contributors（© OpenStreetMap contributors, ODbL — 建物・道路・歩道の形状を座標換算に使用。地図データ・タイルの再配布はしていません）</li>
             <li>国土地理院 標高 API（1m レーザ標高の数値を高さ設計の参考に使用）</li>
             <li>Wikimedia Commons・公開ページの静止画（構図・雰囲気の参照のみ。画像は取り込んでいません）</li>
             <li>参考動画 ID: PEQXwUvCBIY / AIUZO46xCD8 / H1eK-iEpr0A / N3Cx3AlWIMM（概要欄・チャプターの参照のみ。映像・音声は不使用）</li>
@@ -174,7 +169,7 @@
           <h3>制作</h3>
           <ul class="credits-list">
             <li>3D 造形・テクスチャ・看板: すべてコードで手続き生成（実在のロゴ・広告・店舗名は不使用）</li>
-            <li>音: Web Audio API によるオリジナル合成、Web Speech API による創作のアナウンス風音声</li>
+            <li>音: Web Audio API によるオリジナル合成（クリスマスをイメージしたオリジナル BGM・環境音・足音・時計塔の鐘。アナウンス音声・実在曲・既存音源は不使用）</li>
             <li>ライブラリ: three.js / Vite / TypeScript</li>
           </ul>
           <div class="panel-actions">

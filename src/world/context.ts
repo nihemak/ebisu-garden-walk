@@ -25,8 +25,6 @@ export interface WorldContext {
   /** 赤系のアクセント（ツリーのオーナメントや赤い灯り） */
   redPoints: number[];
   pointLights: PointLightEntry[];
-  /** 動く歩道ベルトのテクスチャスクロール */
-  beltMaterials: { material: THREE.MeshStandardMaterial; speed: number; scale: number }[];
   addPointLight(light: THREE.PointLight, night: number, dusk?: number): THREE.PointLight;
   addGold(x: number, y: number, z: number): void;
   addSparkle(x: number, y: number, z: number): void;

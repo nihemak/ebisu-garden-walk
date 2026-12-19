@@ -285,9 +285,9 @@ export function sharedPavingMat(tex: THREE.Texture, kind: 'brickWarm' | 'stoneIv
     tex.wrapT = THREE.RepeatWrapping;
     tex.needsUpdate = true;
     if (kind === 'brickWarm') {
-      return new THREE.MeshStandardMaterial({ map: tex, color: '#ffe8d0', roughness: 0.86, emissive: '#6a3f22', emissiveIntensity: 0.4 });
+      return new THREE.MeshStandardMaterial({ map: tex, color: '#efd6bd', roughness: 0.86, emissive: '#4f2d18', emissiveIntensity: 0.32 });
     }
-    return new THREE.MeshStandardMaterial({ map: tex, color: '#fff1dc', roughness: 0.72, emissive: '#7a6246', emissiveIntensity: 0.46 });
+    return new THREE.MeshStandardMaterial({ map: tex, color: '#f3e3cf', roughness: 0.72, emissive: '#6a543a', emissiveIntensity: 0.4 });
   }) as THREE.MeshStandardMaterial;
 }
 
