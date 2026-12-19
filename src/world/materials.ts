@@ -341,6 +341,10 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     cityC: get('cityC', () => new THREE.MeshBasicMaterial({ map: tex.cityC })),
   };
 
+  // 発光マテリアルは選択的ブルームの対象にする
+  for (const [k, m] of Object.entries(M)) {
+    if (k.startsWith('glow')) m.userData.bloom = true;
+  }
   for (const [k, t] of Object.entries(tex.signs)) {
     M[`sign_${k}`] = new THREE.MeshBasicMaterial({ map: t });
   }

@@ -11,6 +11,7 @@ import { buildGardenStreet } from './garden_street';
 import { buildGardenFinale } from './garden_finale';
 import { createRng } from './rng';
 import { mergeStaticMeshes } from './merge';
+import type { HeroModels } from './models';
 
 export type TimeOfDay = 'night' | 'dusk';
 
@@ -30,9 +31,9 @@ export interface World {
   };
 }
 
-const MAX_POINT_LIGHTS = 16;
+const MAX_POINT_LIGHTS = 18;
 
-export function createWorld(scene: THREE.Scene): World {
+export function createWorld(scene: THREE.Scene, models: HeroModels): World {
   const tex = createWorldTextures();
   const mats = createWorldMaterials(tex);
   const collision = new CollisionWorld();
@@ -52,6 +53,7 @@ export function createWorld(scene: THREE.Scene): World {
     collision,
     mats,
     tex,
+    models,
     updatables,
     goldPoints,
     sparklePoints,
@@ -176,8 +178,8 @@ export function createWorld(scene: THREE.Scene): World {
   }
 
   // ---------- イルミネーション（Points 一括描画） ----------
-  const makeGlowMat = (color: string, size: number): THREE.PointsMaterial =>
-    new THREE.PointsMaterial({
+  const makeGlowMat = (color: string, size: number, boost: number): THREE.PointsMaterial => {
+    const mat = new THREE.PointsMaterial({
       map: tex.glow,
       size,
       sizeAttenuation: true,
@@ -188,9 +190,13 @@ export function createWorld(scene: THREE.Scene): World {
       color,
       toneMapped: false,
     });
-  const goldMat = makeGlowMat('#ffc56b', 0.42);
-  const sparkleMat = makeGlowMat('#fff2d2', 0.6);
-  const redMat = makeGlowMat('#ff6a4a', 0.55);
+    // HDR 値に持ち上げて選択的ブルームのしきい値（1.0）を確実に超えさせる
+    mat.color.multiplyScalar(boost);
+    return mat;
+  };
+  const goldMat = makeGlowMat('#ffc56b', 0.28, 1.28);
+  const sparkleMat = makeGlowMat('#fff2d2', 0.4, 2.05);
+  const redMat = makeGlowMat('#ff6a4a', 0.38, 2.0);
   const goldCloud = addPoints(scene, goldPoints, goldMat, 'illumination-gold');
   const sparkleCloud = addPoints(scene, sparklePoints, sparkleMat, 'illumination-sparkle');
   const redCloud = addPoints(scene, redPoints, redMat, 'illumination-red');

@@ -49,11 +49,11 @@ Wikimedia Commons の以下のファイルを構図・光・素材感の参考�
 
 ## 素材・音
 
-- **3D モデル・テクスチャ・看板・店名**: すべて TypeScript（three.js）のコードによる手続き生成・CanvasTexture です。Blender 等の既成モデルや参考画像は取り込んでいません。店名・看板の名称（AOI BOOKS、KISSA LUMI、PAN & CO.、FLOWER ATELIER、SWEETS MIMOSA、TEA ROOM KASA、RECORD & COFFEE、BAKERY HINATA、STUDIO SORA、CAVE DE VIN、LITTLE TOY BOX、MIMOSA FLORIST、CLOCK PLAZA、CENTER PLAZA、GLASS SQUARE、BLUE NOTE PLACE、LE CHATEAU、GARDEN CINEMA、GARDEN HALL、PHOTO GALLERY、BRICK END、GARDEN HOTEL、TOWER LOBBY、PLATANUS STREET、CHATEAU PLAZA、GARDEN PLACE など）はすべて創作です。実在の店舗ロゴ・広告・商品名・ブランド名は使用していません
+- **3D モデル・テクスチャ・看板・店名**: すべて TypeScript（three.js）または Blender 4.0.2 の手続き生成によるオリジナルです（Blender の生成スクリプトは `scripts/blender/build_assets.py`、出力 `src/assets/models/*.glb` を同梱）。既成モデル・スキャンデータ・参考画像・外部テクスチャは取り込んでいません。店名・看板の名称（AOI BOOKS、KISSA LUMI、PAN & CO.、FLOWER ATELIER、SWEETS MIMOSA、TEA ROOM KASA、RECORD & COFFEE、BAKERY HINATA、STUDIO SORA、CAVE DE VIN、LITTLE TOY BOX、MIMOSA FLORIST、CLOCK PLAZA、CENTER PLAZA、GLASS SQUARE、BLUE NOTE PLACE、LE CHATEAU、GARDEN CINEMA、GARDEN HALL、PHOTO GALLERY、BRICK END、GARDEN HOTEL、TOWER LOBBY、PLATANUS STREET、CHATEAU PLAZA、GARDEN PLACE など）はすべて創作です。実在の店舗ロゴ・広告・商品名・ブランド名は使用していません
 - **音**: すべて Web Audio API によるオリジナル合成です。R3 では環境音4レイヤー（屋外の夜気・広場の人の気配・噴水・屋内の空気）、足音、時計塔の鐘、クリスマスをイメージした完全オリジナル BGM（スレイベル・チェレスタ・オルゴール風・弦パッド等の合成音、8 小節ループ、ゾーンで 5 つの編成に変化）を実装しています。**アナウンス音声・テロップ・Web Speech API、駅・電車・改札・動く歩道の音は廃止**しました。実在の駅アナウンス・発車メロディ・既存のクリスマス曲・店内BGM・動画音声は録音も模倣もしていません
 - **フォント**: システムフォント（Hiragino / Yu Gothic / Noto Sans JP / system-ui 等）のみ。外部フォントは読み込みません
 - **画像・動画・音声ファイル**: リポジトリに含まれるアセットファイルはありません（実行時にすべてコード生成）
-- **動画フレーム解析（R2・参考のみ）**: 参考動画 PEQXwUvCBIY のフレームは `/tmp` にのみ一時抽出し、リポジトリへの同梱・再配布・実行時読み込みは行っていません。観察メモは `docs/VIDEO_DIFF_R1.md` に記録し、店舗名・看板・ポスター・路線図はすべて創作に置き換えています。R3 では駅・アトレ・スカイウォークを休止し、ガーデンプレイス内の散策に集中しています
+- **動画フレーム解析（R2・R4・参考のみ）**: 参考動画 PEQXwUvCBIY（R2）、並びに R4 で確認した AIUZO46xCD8・bx5lxwpDK8w・H1eK-iEpr0A・N3Cx3AlWIMM のフレームは `yt-watch.sh` により `/tmp` にのみ一時抽出し、リポジトリへの同梱・再配布・実行時読み込みは行っていません。観察メモは `docs/VIDEO_DIFF_R1.md`・`docs/R4_REFERENCE.md` に記録し、店舗名・看板・ポスター・造形・光の演出はすべて創作に置き換えています。R3 では駅・アトレ・スカイウォークを休止し、ガーデンプレイス内の散策に集中しています
 
 ## ライブラリ・ツール
 

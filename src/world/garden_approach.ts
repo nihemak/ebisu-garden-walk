@@ -29,13 +29,14 @@ import {
   type Vec2,
 } from './layout';
 import { GardenProps, addGardenSign, createPlaneMat } from './garden_common';
-import { addLitWindows, addPolygonColliders, addBlock, addPavingPlane, sharedPavingMat, sharedSnowMat } from './garden_util';
+import { addChordBox, addLitWindows, addLightPool, addPolygonColliders, addBlock, addPavingPlane, sharedMat, sharedPavingMat, sharedSnowMat } from './garden_util';
 import { createRng } from './rng';
+import { addModelInstances, makeSpiralLights, sampleAssetVertices, type ModelTransform } from './models';
 
 const G = GARDEN_Y;
 
 /** 地面の明るい発光寄りレンガ舗装マテリアル（夜でも足元が見える） */
-function brightPavingMat(ctx: WorldContext, repeatX: number, repeatY: number, tint = '#efd6bd', emissive = '#4f2d18', emissiveIntensity = 0.32): THREE.Material {
+function brightPavingMat(ctx: WorldContext, repeatX: number, repeatY: number, tint = '#c9a686', emissive = '#2f1609', emissiveIntensity = 0.22): THREE.Material {
   const t = ctx.tex.brickPaving.clone();
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
@@ -574,82 +575,125 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   pitSoil.position.set(TREE.x, G + 0.5, TREE.z);
   scene.add(pitSoil);
   collision.addBoxCenter(TREE.x, TREE.z, 8.8, 8.8, 'tree-planter');
-  {
-    const ringItems: InstanceItem[] = [];
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2;
-      // 入口（西北）側は開けて、ツリーの根元へ近づけるようにする
-      if (Math.abs(a - Math.PI * 1.25) < 0.35) continue;
-      ringItems.push({ x: TREE.x + Math.cos(a) * 4.75, y: G + 0.62, z: TREE.z + Math.sin(a) * 4.75, sx: 1.05, sy: 0.55, sz: 0.85, rotY: -a + Math.PI / 2 });
-    }
-    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.foliageLit, ringItems, 'tree-planter-hedge');
-  }
 
-  // クリスマスツリー（高さ約 11m・赤系オーナメント 380 個以上・暖色の電飾）
+  // クリスマスツリー（Blender 製の高精細もみの木＋暖色イルミネーション＋オーナメント＋赤い台座）
   {
-    const treeMat = new THREE.MeshStandardMaterial({ color: '#1d4a2f', roughness: 0.9, emissive: '#143822', emissiveIntensity: 0.55 });
-    const layers = [
-      { base: 0.9, h: 3.5, r: 4.3 },
-      { base: 2.55, h: 3.3, r: 3.6 },
-      { base: 4.2, h: 3.05, r: 2.9 },
-      { base: 5.8, h: 2.75, r: 2.2 },
-      { base: 7.35, h: 2.85, r: 1.45 },
-    ];
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 2.6, 10), mats.trunk);
-    trunk.position.set(TREE.x, G + 1.4, TREE.z);
-    scene.add(trunk);
-    const cones: InstanceItem[] = layers.map((l) => ({ x: TREE.x, y: G + l.base + l.h / 2, z: TREE.z, sx: l.r, sy: l.h, sz: l.r }));
-    addInstances(scene, new THREE.ConeGeometry(1, 1, 18), treeMat, cones, 'christmas-tree-cones');
-    const ornamentGeo = new THREE.SphereGeometry(1, 8, 6);
-    const ornamentMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.28, metalness: 0.35, emissive: '#3a1a0c', emissiveIntensity: 0.6 });
-    const ornaments: InstanceItem[] = [];
-    const palette = ['#c9342a', '#d84436', '#a61f19', '#e15a48', '#e8b861', '#f2d59a', '#fff1d2'];
-    for (let i = 0; i < 400; i++) {
-      const layer = layers[rng.int(0, layers.length - 1)];
-      const frac = rng.range(0.08, 0.92);
-      const y = G + layer.base + layer.h * frac;
-      const r = layer.r * (1 - frac * 0.82) + 0.12;
-      const a = rng.range(0, Math.PI * 2);
-      const size = rng.range(0.11, 0.19);
-      const color = rng.chance(0.64) ? rng.pick(palette.slice(0, 4)) : rng.pick(palette.slice(4));
-      ornaments.push({ x: TREE.x + Math.cos(a) * r, y, z: TREE.z + Math.sin(a) * r, sx: size, sy: size, sz: size, color });
+    const treeBase = G;
+    const modelScale = 0.97; // 実高さ 約11.1m
+    const treeModel = ctx.models?.conifer;
+    if (treeModel) {
+      const treeTr: ModelTransform = { x: TREE.x, y: treeBase, z: TREE.z, rotY: 0.4, scale: modelScale };
+      addModelInstances(scene, treeModel, [treeTr], 'clock-tree-model');
+      // 葉の表面の頂点から暖色の電球を多数採取（参考映像の「金色に輝くもみの木」）
+      const leafPts = sampleAssetVertices(
+        treeModel,
+        ['fir_dark', 'fir_light'],
+        treeTr,
+        Math.round(3000 * modelScale),
+        4410,
+        { radialCenter: { x: TREE.x, z: TREE.z }, radialOffset: 0.055, yOffset: 0.025, minY: treeBase + 1.15, maxY: treeBase + 10.85 },
+      );
+      for (let i = 0; i < leafPts.length; i += 3) {
+        ctx.addGold(leafPts[i], leafPts[i + 1], leafPts[i + 2]);
+        const idx = i / 3;
+        if (idx % 11 === 0) ctx.addRed(leafPts[i] * 0.5 + TREE.x * 0.5, leafPts[i + 1], leafPts[i + 2] * 0.5 + TREE.z * 0.5);
+        if (idx % 7 === 0) ctx.addSparkle(leafPts[i], leafPts[i + 1] + 0.02, leafPts[i + 2]);
+      }
+      // 幹〜枝に沿うらせん状の明るい電球（輪郭を強調）
+      const envR = (u: number) => 3.85 * modelScale * Math.pow(1 - u, 0.86) + 0.3;
+      const spiral = makeSpiralLights(TREE.x, TREE.z, treeBase + 0.15, 10.15 * modelScale, (u) => envR(u) * 1.02, 1900, 4411, 16);
+      for (let i = 0; i < spiral.length; i += 3) {
+        ctx.addGold(spiral[i], spiral[i + 1], spiral[i + 2]);
+        if ((i / 3) % 6 === 0) ctx.addSparkle(spiral[i], spiral[i + 1] + 0.02, spiral[i + 2]);
+      }
+      // オーナメント（赤・ゴールド・パール。大きめの球を葉の表面に配置）
+      const rngOrn = createRng(4499);
+      const palette = ['#d33a2c', '#e34b38', '#b0251e', '#e7b75c', '#f1d59a', '#fff2d8', '#9b1d19'];
+      const ornamentItems: InstanceItem[] = [];
+      const leafSample = sampleAssetVertices(
+        treeModel,
+        ['fir_dark', 'fir_light'],
+        treeTr,
+        520,
+        4498,
+        { radialCenter: { x: TREE.x, z: TREE.z }, radialOffset: 0.14, yOffset: 0.0, minY: treeBase + 1.4, maxY: treeBase + 10.65 },
+      );
+      for (let k = 0; k < 260; k++) {
+        const x = leafSample[k * 6];
+        const y = leafSample[k * 6 + 1];
+        const z = leafSample[k * 6 + 2];
+        const size = rngOrn.range(0.10, 0.19);
+        ornamentItems.push({ x, y, z, sx: size, sy: size, sz: size, color: rngOrn.pick(palette) });
+      }
+      const ornamentMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, metalness: 0.42, emissive: '#3a160c', emissiveIntensity: 0.8 });
+      addInstances(scene, new THREE.SphereGeometry(0.5, 12, 10), ornamentMat, ornamentItems, 'christmas-tree-ornaments');
+      // 天辺の星（立体の八芒星＋発光ハロー）
+      const starMat = new THREE.MeshBasicMaterial({ color: '#fff1c2' });
+      starMat.color.multiplyScalar(1.7);
+      starMat.userData.bloom = true;
+      const starGeo = new THREE.OctahedronGeometry(0.95, 0);
+      const star1 = new THREE.Mesh(starGeo, starMat);
+      star1.scale.set(1, 1.65, 0.34);
+      star1.position.set(TREE.x, treeBase + 11.43 * modelScale + 0.38, TREE.z);
+      scene.add(star1);
+      const star2 = star1.clone();
+      star2.rotation.y = Math.PI / 2;
+      star2.scale.set(0.34, 1.65, 1);
+      scene.add(star2);
+      const haloMat = new THREE.MeshBasicMaterial({ color: '#fff2cf', transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending });
+      haloMat.color.multiplyScalar(1.18);
+      haloMat.userData.bloom = true;
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(1.05, 16, 10), haloMat);
+      halo.position.copy(star1.position);
+      scene.add(halo);
+      for (let i = 0; i < 64; i++) {
+        ctx.addSparkle(star1.position.x + rngOrn.range(-0.9, 0.9), star1.position.y + rngOrn.range(-0.9, 1.0), star1.position.z + rngOrn.range(-0.9, 0.9));
+      }
+    } else {
+      // フォールバック（モデル読み込み前の単体テスト等）
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 2.6, 10), mats.trunk);
+      trunk.position.set(TREE.x, G + 1.4, TREE.z);
+      scene.add(trunk);
     }
-    addInstances(scene, ornamentGeo, ornamentMat, ornaments, 'christmas-tree-ornaments');
-    for (let i = 0; i < 420; i++) {
-      const layer = layers[rng.int(0, layers.length - 1)];
-      const frac = rng.range(0.02, 0.98);
-      const y = G + layer.base + layer.h * frac;
-      const r = layer.r * (1 - frac * 0.85) + 0.1;
-      const a = rng.range(0, Math.PI * 2);
-      ctx.addGold(TREE.x + Math.cos(a) * r, y, TREE.z + Math.sin(a) * r);
-      if (i % 6 === 0) ctx.addSparkle(TREE.x + Math.cos(a) * r * 0.95, y + 0.1, TREE.z + Math.sin(a) * r * 0.95);
-      if (i % 9 === 0) ctx.addRed(TREE.x + Math.cos(a) * r * 0.92, y, TREE.z + Math.sin(a) * r * 0.92);
+    // 赤い台座（深紅のスカート＋金の縁取りと飾り）
+    const skirtMat = new THREE.MeshStandardMaterial({ color: '#7c1622', roughness: 0.85, emissive: '#3a0910', emissiveIntensity: 0.55 });
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(4.48, 4.72, 0.72, 40, 1, true), skirtMat);
+    skirt.position.set(TREE.x, treeBase + 0.42, TREE.z);
+    scene.add(skirt);
+    const skirtRim = new THREE.Mesh(new THREE.TorusGeometry(4.7, 0.075, 6, 40), mats.metalBrass);
+    skirtRim.rotation.x = Math.PI / 2;
+    skirtRim.position.set(TREE.x, treeBase + 0.08, TREE.z);
+    scene.add(skirtRim);
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      ctx.addGold(TREE.x + Math.cos(a) * 4.6, treeBase + 0.55 + Math.sin(i * 2.1) * 0.08, TREE.z + Math.sin(a) * 4.6);
+      if (i % 6 === 0) ctx.addSparkle(TREE.x + Math.cos(a) * 4.64, treeBase + 0.58, TREE.z + Math.sin(a) * 4.64);
     }
-    // 星（三日月型の輝き）
-    const starMat = new THREE.MeshBasicMaterial({ color: '#ffe9b0' });
-    const star1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.78, 0), starMat);
-    star1.scale.set(1, 1.6, 0.32);
-    star1.position.set(TREE.x, G + 11.15, TREE.z);
-    scene.add(star1);
-    const star2 = star1.clone();
-    star2.rotation.y = Math.PI / 2;
-    star2.scale.set(0.32, 1.6, 1);
-    scene.add(star2);
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff3d0', transparent: true, opacity: 0.5 }));
-    halo.position.set(TREE.x, G + 11.15, TREE.z);
-    scene.add(halo);
-    for (let i = 0; i < 36; i++) ctx.addSparkle(TREE.x + rng.range(-0.7, 0.7), G + 11.0 + rng.range(-0.7, 1.0), TREE.z + rng.range(-0.7, 0.7));
-    for (let i = 0; i < 30; i++) {
-      const a = (i / 30) * Math.PI * 2;
-      ctx.addGold(TREE.x + Math.cos(a) * 4.2, G + 0.95 + Math.sin(i * 1.7) * 0.14, TREE.z + Math.sin(a) * 4.2);
+    // 根元の雪だまり
+    const snowBand = sharedSnowMat();
+    const snowItems: InstanceItem[] = [];
+    const rngSnow = createRng(4488);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + rngSnow.range(-0.1, 0.1);
+      const r = rngSnow.range(4.85, 5.55);
+      snowItems.push({
+        x: TREE.x + Math.cos(a) * r,
+        y: treeBase + 0.14,
+        z: TREE.z + Math.sin(a) * r,
+        sx: rngSnow.range(0.46, 0.86),
+        sy: rngSnow.range(0.16, 0.30),
+        sz: rngSnow.range(0.46, 0.86),
+        rotY: rngSnow.range(0, 3),
+      });
     }
+    addInstances(scene, new THREE.SphereGeometry(1, 10, 6), snowBand, snowItems, 'tree-base-snow');
   }
   // ツリーと時計広場を照らす大きな暖色ライト
   {
-    const tl = new THREE.PointLight('#ffd8a8', 560, 60, 1.38);
+    const tl = new THREE.PointLight('#ffd8a8', 470, 58, 1.42);
     tl.position.set(TREE.x - 2.0, G + 8.0, TREE.z - 1.5);
     scene.add(tl);
-    ctx.addPointLight(tl, 560, 385);
+    ctx.addPointLight(tl, 470, 325);
     const tl2 = new THREE.PointLight('#ffe0b8', 250, 40, 1.58);
     tl2.position.set(366.0, G + 5.0, 495.0);
     scene.add(tl2);
@@ -682,6 +726,12 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   addStrand(356, 8.6, 488, 382, 6.2, 487, 1.0);
   addStrand(314, 8.7, 498, 342, 6.8, 505, 0.9);
   addStrand(360, 6.8, 500, 388, 5.2, 492, 0.8);
+  // R4: ツリーとマルシェを囲う追加のストリングライト（きらめきを増やす）
+  addStrand(312, 6.4, 482, 338, 8.2, 470, 0.85, 30);
+  addStrand(330, 6.6, 512, 360, 7.6, 514, 0.9, 30);
+  addStrand(364, 7.4, 482, 394, 5.4, 502, 0.85, 30);
+  addStrand(320, 5.2, 492, 340, 6.4, 516, 0.7, 28);
+  addStrand(356, 9.6, 486, 376, 8.2, 506, 0.7, 26);
   // ベンチ・トピアリー・プランター・街灯
   props.addBench(363.5, 503.5, Math.PI * 0.75, G);
   props.addBench(330.0, 507.5, -Math.PI * 0.3, G);
@@ -694,24 +744,22 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   props.addLamp({ x: 333.0, z: 512.5, baseY: G, height: 4.5 });
   props.addLamp({ x: 365.0, z: 478.0, baseY: G, height: 4.5 });
   props.addLamp({ x: 394.0, z: 495.0, baseY: G, height: 4.5 });
-  // テラコッタの植木鉢（丸い緑の植栽と小花の灯り。映像のプランター群に合わせた創作）
+  // テラコッタの植木鉢＋植栽（Blender 製モデル。時計広場の彩り）
   {
-    const potSpots: [number, number][] = [
-      [306.5, 469.8], [316.0, 469.0], [334.5, 468.4], [345.5, 469.2], [355.0, 480.5], [372.5, 482.0],
+    const potSpots: [number, number, number][] = [
+      [306.5, 469.8, 0.92], [316.0, 469.0, 0.86], [334.5, 468.4, 0.9], [345.5, 469.2, 0.88],
+      [355.0, 480.5, 0.95], [372.5, 482.0, 0.9], [358.0, 513.0, 0.88], [389.0, 499.0, 0.92],
     ];
-    const pots: InstanceItem[] = [];
-    const shrubs: InstanceItem[] = [];
-    for (const [x, z] of potSpots) {
-      pots.push({ x, y: G + 0.28, z, sx: 0.38, sy: 0.56, sz: 0.38 });
-      shrubs.push({ x, y: G + 0.82, z, sx: 0.44, sy: 0.42, sz: 0.44 });
-      ctx.addSparkle(x, G + 0.9, z);
+    for (let i = 0; i < potSpots.length; i++) {
+      const [x, z, sc] = potSpots[i];
+      props.addPottedPlant(x, z, G, sc, i * 1.1);
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * Math.PI * 2 + 0.4;
-        ctx.addGold(x + Math.cos(a) * 0.3, G + 0.96 + (k % 2) * 0.05, z + Math.sin(a) * 0.3);
+        ctx.addGold(x + Math.cos(a) * 0.34 * sc, G + 0.95 * sc + (k % 2) * 0.06, z + Math.sin(a) * 0.34 * sc);
       }
     }
-    addInstances(scene, new THREE.CylinderGeometry(1, 0.78, 1, 12), mats.brick, pots, 'clock-plaza-flower-pots');
-    addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, shrubs, 'clock-plaza-potted-shrubs');
+    // ツリーの足元の暖色の光だまり（控えめに）
+    addLightPool(scene, tex.glow, TREE.x, G + 0.055, TREE.z, 22, 22, '#ffc477', 0.055);
   }
   // 入口付近の看板（ツリーと時計塔の案内）
   addGardenSign(ctx, 'market', 3.6, 0.95, 305.0, G + 2.5, 494.0, -1.95);
@@ -793,68 +841,170 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       collision.addWall(a.x + nx * off, a.z + nz * off, b.x + nx * off, b.z + nz * off, 'slope-wall');
     }
   }
-  // 坂道入口のガラスと鉄骨のキャノピー（かつての渡り廊下の位置に合わせた明るい玄関屋根）
+  // 坂道入口のアーチ型ガラスキャノピー（深緑の鉄骨リブ＋電飾。参考映像の光のトンネル風の入口）
   {
-    const p0 = pointAtS(SLOPE_POINTS, 0);
-    const p1 = pointAtS(SLOPE_POINTS, 8.5);
-    const mid = { x: (p0.x + p1.x) / 2, z: (p0.z + p1.z) / 2 };
-    const beamRot = -Math.atan2(p0.tz, p0.tx);
-    // ガラス屋根（平らなスカイライト）
-    addBox(scene, {
-      material: mats.glassRoof,
-      cx: mid.x,
-      cz: mid.z,
-      sx: Math.hypot(p1.x - p0.x, p1.z - p0.z) + 1.6,
-      sy: 0.12,
-      sz: 8.2,
-      y0: G + 5.0,
-      y1: G + 5.12,
-      rotY: beamRot,
-      name: 'promenade-canopy-glass',
-    });
-    // 鉄骨の梁（両側 + 中央）
-    for (const lateral of [-4.0, 0, 4.0]) {
-      const bx = mid.x - p0.tz * lateral;
-      const bz = mid.z + p0.tx * lateral;
-      addBox(scene, { material: mats.metalDark, cx: bx, cz: bz, sx: 10.5, sy: 0.18, sz: 0.18, y0: G + 4.86, y1: G + 5.04, rotY: beamRot });
+    const steelMat = sharedMat('slopeCanopySteel', () =>
+      new THREE.MeshStandardMaterial({ color: '#153b39', roughness: 0.42, metalness: 0.55, emissive: '#07201e', emissiveIntensity: 0.4 }),
+    ) as THREE.Material;
+    const s0 = 0.0;
+    const s1 = 10.6;
+    const halfW = SLOPE_HALF_W + 1.25;
+    const archRise = 1.62;
+    const segs = 8;
+    const lenSegs = 8;
+    const stations: { x: number; y: number; z: number; tx: number; tz: number; nx: number; nz: number }[] = [];
+    for (let i = 0; i <= lenSegs; i++) {
+      const s = s0 + ((s1 - s0) * i) / lenSegs;
+      const p = sampleSlopeAtDistance(s);
+      stations.push({ x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, nx: -p.tz, nz: p.tx });
     }
-    for (const s of [0.8, 4.2, 8.0]) {
-      const p = pointAtS(SLOPE_POINTS, s);
-      for (const lateral of [-4.0, 4.0]) {
-        const px = p.x - p.tz * lateral;
-        const pz = p.z + p.tx * lateral;
-        addBox(scene, { material: mats.metalDark, cx: px, cz: pz, sx: 0.16, sz: 0.16, y0: G, y1: G + 4.96 });
+    const archY = (lat: number, baseY: number): number => {
+      const k = Math.max(0, 1 - (lat / halfW) * (lat / halfW));
+      return baseY + 5.05 + archRise * Math.sqrt(k);
+    };
+    const at = (st: (typeof stations)[number], lat: number, yExtra = 0): { x: number; y: number; z: number } => ({
+      x: st.x + st.nx * lat,
+      y: archY(lat, st.y) + yExtra,
+      z: st.z + st.nz * lat,
+    });
+    // ガラス屋根
+    {
+      const positions: number[] = [];
+      const uvs: number[] = [];
+      const indices: number[] = [];
+      for (let i = 0; i <= lenSegs; i++) {
+        for (let j = 0; j <= segs; j++) {
+          const lat = -halfW + (j / segs) * halfW * 2;
+          const p = at(stations[i], lat, 0.05);
+          positions.push(p.x, p.y, p.z);
+          uvs.push(i / lenSegs * 2, j / segs);
+        }
+      }
+      const row = segs + 1;
+      for (let i = 0; i < lenSegs; i++) {
+        for (let j = 0; j < segs; j++) {
+          const a = i * row + j;
+          const b = a + 1;
+          const c = a + row;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const glassMat = sharedMat('slopeCanopyGlass', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#7baab4',
+          roughness: 0.07,
+          metalness: 0.32,
+          transparent: true,
+          opacity: 0.2,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          emissive: '#2f5c66',
+          emissiveIntensity: 0.36,
+        }),
+      );
+      const glass = new THREE.Mesh(geo, glassMat);
+      glass.name = 'promenade-canopy-glass';
+      scene.add(glass);
+    }
+    // 深緑の鉄骨リブ（アーチ）と縦のつなぎ材、金色の電飾
+    for (let i = 0; i <= lenSegs; i += 2) {
+      const st = stations[i];
+      for (let j = 0; j < segs; j++) {
+        const lat0 = -halfW + (j / segs) * halfW * 2;
+        const lat1 = -halfW + ((j + 1) / segs) * halfW * 2;
+        const p0 = at(st, lat0, 0.12);
+        const p1 = at(st, lat1, 0.12);
+        addChordBox(scene, p0, p1, 0.2, 0.26, steelMat, 'promenade-canopy-rib');
       }
     }
-    // キャノピー下の暖色のライン照明
-    for (let i = 0; i <= 14; i++) {
-      const t = i / 14;
-      ctx.addGold(p0.x + (p1.x - p0.x) * t, G + 4.78, p0.z + (p1.z - p0.z) * t);
+    for (const frac of [-0.86, -0.46, 0, 0.46, 0.86]) {
+      const lat = frac * halfW;
+      for (let i = 0; i < lenSegs; i++) {
+        const p0 = at(stations[i], lat, 0.14);
+        const p1 = at(stations[i + 1], lat, 0.14);
+        addChordBox(scene, p0, p1, 0.16, 0.18, steelMat, 'promenade-canopy-purlin');
+      }
+    }
+    // 柱（両側 4 本ずつ）と桁
+    for (const i of [0, 2, 4, 6, 8]) {
+      const st = stations[i];
+      for (const lat of [-halfW + 0.18, halfW - 0.18]) {
+        const top = at(st, lat, 0.12);
+        addBox(scene, { material: steelMat, cx: top.x, cz: top.z, sx: 0.2, sy: 0.22, sz: 0.2, y0: G, y1: top.y, rotY: Math.atan2(st.nx, st.nz), name: 'promenade-canopy-post' });
+      }
+    }
+    // リブに沿う金色の電飾と、軒先の連続した電球
+    for (let i = 0; i <= lenSegs; i += 2) {
+      const st = stations[i];
+      for (let j = 0; j <= segs * 3; j++) {
+        const lat = -halfW + (j / (segs * 3)) * halfW * 2;
+        const p = at(st, lat, 0.34);
+        ctx.addGold(p.x, p.y, p.z);
+        if (j % 6 === 0) ctx.addSparkle(p.x, p.y + 0.03, p.z);
+      }
+    }
+    for (const lat of [-halfW + 0.12, halfW - 0.12]) {
+      for (let k = 0; k <= 60; k++) {
+        const i = Math.min(lenSegs - 1, Math.floor((k / 60) * lenSegs));
+        const f = (k / 60) * lenSegs - i;
+        const a = at(stations[i], lat, 0.22);
+        const b = at(stations[i + 1], lat, 0.22);
+        ctx.addGold(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
+        if (k % 4 === 0) ctx.addSparkle(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f + 0.03, a.z + (b.z - a.z) * f);
+      }
+    }
+    // 天井から下がるゆれる光のカーテン（短い縦ストリングを左右に並べる）
+    for (const i of [2, 4, 6]) {
+      const st = stations[i];
+      for (let k = -7; k <= 7; k++) {
+        const lat = (k / 15) * (halfW - 0.8) * 2 * 0.72;
+        const top = at(st, lat, 0.1);
+        const len = 0.55 + 0.35 * (1 - Math.abs(k) / 8);
+        for (let q = 1; q <= 4; q++) {
+          ctx.addGold(top.x, top.y - (len * q) / 4, top.z);
+        }
+        if (k % 3 === 0) ctx.addSparkle(top.x, top.y - len, top.z);
+      }
     }
   }
-  // 坂道沿いのシャンパンゴールドの並木（左右 4 本ずつ）
+  // 坂道沿いのゴールドのプラタナス並木（Blender 製モデル＋葉と幹の電飾。左右 4 本ずつ）
   {
-    const treeS = [15.5, 24.0, 32.0, 38.0];
+    const treeS = [12.9, 20.2, 27.4, 34.6];
     for (let i = 0; i < treeS.length; i++) {
       const p = pointAtS(SLOPE_POINTS, treeS[i]);
       const nx = -p.tz;
       const nz = p.tx;
       for (const side of [1, -1]) {
         // 坂の外側の地面はほぼ地上高のままなので、根元は地上に置く
-        const dist = SLOPE_HALF_W + 2.4 + (i % 2) * 0.4;
+        const dist = SLOPE_HALF_W + 2.05 + (i % 2) * 0.35;
         const tx = p.x + nx * side * dist;
         const tz = p.z + nz * side * dist;
         props.addTree({
           x: tx,
           z: tz,
           baseY: G,
-          height: 6.8 + (i % 2) * 1.2,
-          style: 'evergreen',
-          lights: 110,
+          height: 7.6 + (i % 2) * 0.9,
+          style: 'platanus',
+          lights: 105,
           seed: 5200 + i * 10 + (side > 0 ? 1 : 2),
-          leafScale: 0.95,
+          leafScale: 0.96,
         });
       }
+    }
+    // 坂の途中に置く植木鉢（テラコッタ＋植栽）と足元の光だまり
+    for (const [s, side] of [[7.8, -1], [15.5, 1], [23.5, -1], [31.0, 1], [38.2, -1]] as [number, number][]) {
+      const p = pointAtS(SLOPE_POINTS, s);
+      const nx = -p.tz;
+      const nz = p.tx;
+      const lat = side * (SLOPE_HALF_W - 0.55);
+      const y = slopeY(s, slopeLen);
+      props.addPottedPlant(p.x + nx * lat, p.z + nz * lat, y, 0.78 + (s % 4) * 0.03, s);
     }
   }
   // 坂道の街灯（左右交互）
@@ -879,13 +1029,23 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       if (k % 5 === 0) ctx.addSparkle(p.x + nx * lateral, y0 - Math.sin(t * Math.PI) * 1.3, p.z + nz * lateral);
     }
   }
-  // 坂道を照らす暖色ライト
+  // 坂道を照らす暖色ライト（上部・中間・下部）
   {
     const sp = pointAtS(SLOPE_POINTS, slopeLen * 0.5);
-    const sl = new THREE.PointLight('#ffd39c', 330, 46, 1.45);
-    sl.position.set(sp.x, G - 1.2, sp.z);
+    const sl = new THREE.PointLight('#ffd39c', 340, 46, 1.45);
+    sl.position.set(sp.x, G + 2.0, sp.z);
     scene.add(sl);
     ctx.addPointLight(sl, 330, 230);
+    const sTop = pointAtS(SLOPE_POINTS, 7.5);
+    const slTop = new THREE.PointLight('#ffd8a8', 165, 32, 1.54);
+    slTop.position.set(sTop.x, G + 3.6, sTop.z);
+    scene.add(slTop);
+    ctx.addPointLight(slTop, 165, 115);
+    const sBot = pointAtS(SLOPE_POINTS, slopeLen * 0.86);
+    const slBot = new THREE.PointLight('#ffe0b6', 125, 28, 1.56);
+    slBot.position.set(sBot.x, G - 0.2, sBot.z);
+    scene.add(slBot);
+    ctx.addPointLight(slBot, 160, 110);
   }
   void CLOCK_PLAZA;
   void addPlane;

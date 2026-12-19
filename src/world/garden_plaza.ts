@@ -14,7 +14,8 @@ import {
 } from './layout';
 import type { GardenProps } from './garden_common';
 import { addGardenSign, createPlaneMat } from './garden_common';
-import { addLitWindows } from './garden_util';
+import { addLightPool, addLitWindows } from './garden_util';
+import { addModelInstances, type ModelTransform } from './models';
 import { createRng } from './rng';
 
 const G = GARDEN_Y;
@@ -66,10 +67,11 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     pavingTex.needsUpdate = true;
     const mat = new THREE.MeshStandardMaterial({
       map: pavingTex,
-      color: '#e9cdb4',
-      roughness: 0.88,
-      emissive: '#452614',
-      emissiveIntensity: 0.3,
+      color: '#cfae8f',
+      roughness: 0.58,
+      metalness: 0.06,
+      emissive: '#31190b',
+      emissiveIntensity: 0.24,
     });
     const apron = new THREE.Mesh(geo, mat);
     apron.position.y = G + 0.004;
@@ -167,6 +169,19 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         arcadeGreens.push({ x: lx, y: baseY + 0.6, z: lz, sx: w * 0.55, sy: 0.42, sz: 0.42, rotY: beamRot });
         for (let k = 0; k < 5; k++) ctx.addGold(lx + tx * (k - 2) * w * 0.1, baseY + 0.86, lz + tz * (k - 2) * w * 0.1);
       }
+      // 3 軒おきにテラコッタの植木鉢（Blender 製モデル）を店先の脇に置く
+      if (i % 3 === 1) {
+        const pxp = a.x + tx * d + nx * 0.86;
+        const pzp = a.z + tz * d + nz * 0.86;
+        props.addPottedPlant(pxp, pzp, B1, 0.82 + (i % 2) * 0.08, i * 1.3 + startIdx);
+      }
+      // 店先の上のガーランド（金色の粒を連続して垂らす）
+      for (let k = 0; k <= 8; k++) {
+        const gd = margin + bay * (i + k / 8);
+        const gy = baseY + height + 0.32 + Math.sin((k / 8) * Math.PI) * 0.12;
+        ctx.addGold(a.x + tx * gd + nx * 0.38, gy, a.z + tz * gd + nz * 0.38);
+        if (k % 4 === 0) ctx.addSparkle(a.x + tx * gd + nx * 0.4, gy, a.z + tz * gd + nz * 0.4);
+      }
     }
   };
 
@@ -177,7 +192,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     // 下層の石の壁
     addWallRibbon(scene, { material: mats.creamStone, points: [COURT_W, COURT_S], offset: 0.12, height: SPRING - B1, y: () => B1, name: 'court-sw-wall' });
     // 上層の壁（窓の背景）
-    addWallRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#e5d2b4', roughness: 0.8, side: THREE.DoubleSide, emissive: '#5a452b', emissiveIntensity: 0.3 }), points: [COURT_W, COURT_S], offset: 0.05, height: SPRING - B1 - 4.6, y: () => B1 + 4.6, name: 'court-sw-upper-wall' });
+    addWallRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#b9a17f', roughness: 0.82, side: THREE.DoubleSide, emissive: '#46341f', emissiveIntensity: 0.2 }), points: [COURT_W, COURT_S], offset: 0.05, height: SPRING - B1 - 4.6, y: () => B1 + 4.6, name: 'court-sw-upper-wall' });
     addShopRow(COURT_W, COURT_S, nx, nz, 9, 0, B1 + 0.25, 3.9);
     addLitWindows(scene, { a: COURT_W, b: COURT_S, nx, nz, y: B1 + 7.05, height: 2.5, count: 10, material: mats.glowWarm, margin: 1.3, offset: 0.16, aspect: 1.05, name: 'court-sw-upper-windows' });
     // 上層窓の格子（縦桟）
@@ -191,7 +206,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     const nx = -qn.x;
     const nz = -qn.z;
     addWallRibbon(scene, { material: mats.creamStone, points: [COURT_N, COURT_E], offset: -0.12, height: SPRING - B1, y: () => B1, name: 'court-ne-wall' });
-    addWallRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#e7d4b6', roughness: 0.8, side: THREE.DoubleSide, emissive: '#5c472d', emissiveIntensity: 0.3 }), points: [COURT_N, COURT_E], offset: -0.05, height: SPRING - B1 - 4.6, y: () => B1 + 4.6, name: 'court-ne-upper-wall' });
+    addWallRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#bca481', roughness: 0.82, side: THREE.DoubleSide, emissive: '#48361f', emissiveIntensity: 0.2 }), points: [COURT_N, COURT_E], offset: -0.05, height: SPRING - B1 - 4.6, y: () => B1 + 4.6, name: 'court-ne-upper-wall' });
     addShopRow(COURT_N, COURT_E, nx, nz, 9, 5, B1 + 0.25, 3.9);
     addLitWindows(scene, { a: COURT_N, b: COURT_E, nx, nz, y: B1 + 7.05, height: 2.5, count: 10, material: mats.glowWarm, margin: 1.3, offset: 0.16, aspect: 1.05, name: 'court-ne-upper-windows' });
     addLitWindows(scene, { a: COURT_N, b: COURT_E, nx, nz, y: B1 + 7.05, height: 2.7, count: 10, material: mats.creamStone, margin: 1.24, offset: 0.1, aspect: 0.92, name: 'court-ne-upper-frames' });
@@ -307,7 +322,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       roughness: 0.08,
       metalness: 0.18,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.4,
       side: THREE.DoubleSide,
       depthWrite: false,
       emissive: '#6a98b4',
@@ -378,19 +393,35 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       const s = (i / 60) * vaultLen;
       ctx.addSparkle(M_NW.x + axis.x * s, SPRING + VAULT_RISE + 0.55, M_NW.z + axis.z * s);
     }
+    // パーリン（縦のつなぎ材）に沿った金色の電飾と、屋根のガラス面を流れるきらめき
+    for (const frac of [-0.82, -0.5, 0, 0.5, 0.82]) {
+      const t = frac * HALF_W;
+      const y = archY(t) + 0.24;
+      for (let i = 0; i <= 44; i++) {
+        const s = (i / 44) * vaultLen;
+        ctx.addGold(M_NW.x + axis.x * s + qn.x * t, y, M_NW.z + axis.z * s + qn.z * t);
+        if (i % 8 === 0) ctx.addSparkle(M_NW.x + axis.x * s + qn.x * t, y + 0.04, M_NW.z + axis.z * s + qn.z * t);
+      }
+    }
+    // ガラス屋根の内側に吊るされた光の粒（控えめな天井イルミネーション）
+    for (let i = 0; i < 72; i++) {
+      const s = (i / 72) * vaultLen;
+      const t = (Math.sin(i * 12.9898) * 0.5 + Math.cos(i * 7.23) * 0.5) * HALF_W * 0.9;
+      ctx.addSparkle(M_NW.x + axis.x * s + qn.x * t, archY(t) - 0.5 - (i % 3) * 0.35, M_NW.z + axis.z * s + qn.z * t);
+    }
   }
 
   // ガラスの妻壁（北西端と南東端）: 中央に坂道 / スロープの入口開口を空けたアーチ壁
   const glassEndMat = new THREE.MeshStandardMaterial({
-    color: '#cde9f4',
+    color: '#7fa9b0',
     roughness: 0.08,
-    metalness: 0.15,
+    metalness: 0.2,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.25,
     side: THREE.DoubleSide,
     depthWrite: false,
-    emissive: '#78a9c4',
-    emissiveIntensity: 0.65,
+    emissive: '#3a6d77',
+    emissiveIntensity: 0.36,
   });
   const addEndWall = (center: Vec2, openHalf: number, openingBottom: number, openingTop: number, stoneBottom: boolean): void => {
     const wdir = { x: qn.x, z: qn.z };
@@ -506,55 +537,104 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       }
     }
   }
+  // 白いフィリグリー（透かし細工）のアーチパネル（Blender 製 GLB。参考映像の白い籠のようなケース演出）
+  if (ctx.models?.filigree) {
+    const fy = B1 + 0.28;
+    const panels: ModelTransform[] = [
+      { x: bx, y: fy, z: bz - caseHalf - 0.16, rotY: 0, scale: 1 },
+      { x: bx, y: fy, z: bz + caseHalf + 0.16, rotY: Math.PI, scale: 1 },
+      { x: bx + caseHalf + 0.16, y: fy, z: bz, rotY: Math.PI / 2, scale: 1 },
+      { x: bx - caseHalf - 0.16, y: fy, z: bz, rotY: -Math.PI / 2, scale: 1 },
+    ];
+    addModelInstances(scene, ctx.models.filigree, panels, 'chandelier-filigree');
+  }
+
   // シャンデリア本体（高さ約 5m、250 灯の灯り、8,500 ピースを思わせるクリスタル）
   {
     const topY = caseTop - 0.35; // 19.95
     // 吊り下げの支柱
     addBox(scene, { material: bronze, cx: bx, cz: bz, sx: 0.14, sz: 0.14, y0: topY - 2.6, y1: topY, name: 'chandelier-stem' });
     const tiers = [
-      { y: topY - 1.1, r: 2.2, n: 48 },
-      { y: topY - 1.9, r: 2.05, n: 50 },
-      { y: topY - 2.7, r: 1.8, n: 46 },
-      { y: topY - 3.45, r: 1.48, n: 42 },
-      { y: topY - 4.15, r: 1.12, n: 36 },
-      { y: topY - 4.8, r: 0.76, n: 28 },
-      { y: topY - 5.35, r: 0.4, n: 18 },
+      { y: topY - 0.85, r: 2.32, n: 48 },
+      { y: topY - 1.5, r: 2.2, n: 50 },
+      { y: topY - 2.15, r: 2.04, n: 48 },
+      { y: topY - 2.8, r: 1.86, n: 46 },
+      { y: topY - 3.4, r: 1.64, n: 42 },
+      { y: topY - 3.98, r: 1.4, n: 38 },
+      { y: topY - 4.52, r: 1.14, n: 34 },
+      { y: topY - 5.02, r: 0.86, n: 28 },
+      { y: topY - 5.46, r: 0.56, n: 22 },
+      { y: topY - 5.86, r: 0.3, n: 14 },
     ];
-    const crystalMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.08, metalness: 0.2, emissive: '#dcecff', emissiveIntensity: 2.3 });
+    const crystalMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.06, metalness: 0.25, emissive: '#e6f1ff', emissiveIntensity: 1.45 });
+    const crystalWarmMat = new THREE.MeshStandardMaterial({ color: '#fff4de', roughness: 0.08, metalness: 0.2, emissive: '#ffe6bd', emissiveIntensity: 1.3 });
     const bulbMat = new THREE.MeshBasicMaterial({ color: '#fff1cf' });
+    bulbMat.color.multiplyScalar(1.15);
     const crystalItems: InstanceItem[] = [];
+    const crystalWarmItems: InstanceItem[] = [];
     const bulbs: InstanceItem[] = [];
     let bulbCount = 0;
-    for (const t of tiers) {
+    for (let ti = 0; ti < tiers.length; ti++) {
+      const t = tiers[ti];
       // 真鍮のリング
       const torus = new THREE.Mesh(new THREE.TorusGeometry(t.r, 0.045, 6, 36), bronzeLight);
       torus.rotation.x = Math.PI / 2;
       torus.position.set(bx, t.y, bz);
       scene.add(torus);
-      // クリスタルの垂れ（上下 2 段の房）
+      // 内側のリング（一段下に小さく重ねて密度を出す）
+      if (ti < 7) {
+        const inner = new THREE.Mesh(new THREE.TorusGeometry(t.r * 0.62, 0.03, 5, 28), bronzeLight);
+        inner.rotation.x = Math.PI / 2;
+        inner.position.set(bx, t.y - 0.24, bz);
+        scene.add(inner);
+      }
+      // クリスタルの垂れ（外側の房＋内側の房）
       for (let i = 0; i < t.n; i++) {
         const a = (i / t.n) * Math.PI * 2 + (t.r % 0.3);
         const px = bx + Math.cos(a) * t.r;
         const pz = bz + Math.sin(a) * t.r;
-        crystalItems.push({ x: px, y: t.y - 0.26, z: pz, sx: 0.11, sy: 0.44, sz: 0.11, rotY: -a });
-        crystalItems.push({ x: px, y: t.y + 0.14, z: pz, sx: 0.09, sy: 0.3, sz: 0.09, rotY: -a });
-        // 灯り（250 灯に届くよう配置）
-        if (bulbCount < 250 && i % 2 === 0) {
-          bulbs.push({ x: bx + Math.cos(a) * (t.r + 0.14), y: t.y + 0.24, z: bz + Math.sin(a) * (t.r + 0.14), sx: 0.15, sy: 0.2, sz: 0.15 });
+        const warm = (i + ti) % 3 === 0;
+        const arr = warm ? crystalWarmItems : crystalItems;
+        arr.push({ x: px, y: t.y - 0.3, z: pz, sx: 0.105, sy: 0.46, sz: 0.105, rotY: -a });
+        arr.push({ x: px, y: t.y + 0.13, z: pz, sx: 0.085, sy: 0.3, sz: 0.085, rotY: -a });
+        // 垂れ下がるビーズの房（リングから 2 粒）
+        arr.push({ x: px, y: t.y - 0.68, z: pz, sx: 0.065, sy: 0.26, sz: 0.065, rotY: -a });
+        if (i % 2 === 0) arr.push({ x: px, y: t.y - 0.97, z: pz, sx: 0.048, sy: 0.2, sz: 0.048, rotY: -a });
+        if (ti < 7) {
+          const ai = a + 0.15;
+          const ir = t.r * 0.62;
+          crystalItems.push({ x: bx + Math.cos(ai) * ir, y: t.y - 0.5, z: bz + Math.sin(ai) * ir, sx: 0.075, sy: 0.32, sz: 0.075, rotY: -ai });
+        }
+        // 灯り（250 灯を超える数の暖色電球を配置）
+        if (bulbCount < 330 && i % 2 === 0) {
+          bulbs.push({ x: bx + Math.cos(a) * (t.r + 0.14), y: t.y + 0.24, z: bz + Math.sin(a) * (t.r + 0.14), sx: 0.14, sy: 0.19, sz: 0.14 });
           if (i % 4 === 0) ctx.addSparkle(bx + Math.cos(a) * (t.r + 0.2), t.y + 0.26, bz + Math.sin(a) * (t.r + 0.2));
           bulbCount++;
         }
       }
     }
+    // 中心のクリスタルカスケード（8 本の縦の房）
+    for (let sp = 0; sp < 8; sp++) {
+      const a = (sp / 8) * Math.PI * 2 + 0.3;
+      for (let k = 0; k < 9; k++) {
+        const y = topY - 1.3 - k * 0.5;
+        const rr = 0.55 + Math.sin(k * 0.7) * 0.28;
+        crystalItems.push({ x: bx + Math.cos(a) * rr, y, z: bz + Math.sin(a) * rr, sx: 0.07, sy: 0.26, sz: 0.07, rotY: -a });
+      }
+    }
     // 中心の大きなクリスタルと灯り
-    crystalItems.push({ x: bx, y: topY - 3.1, z: bz, sx: 0.7, sy: 1.1, sz: 0.7 });
-    bulbs.push({ x: bx, y: topY - 2.4, z: bz, sx: 0.4, sy: 0.4, sz: 0.4 });
-    bulbs.push({ x: bx, y: topY - 3.9, z: bz, sx: 0.34, sy: 0.34, sz: 0.34 });
-    bulbs.push({ x: bx, y: topY - 5.15, z: bz, sx: 0.3, sy: 0.3, sz: 0.3 });
+    crystalItems.push({ x: bx, y: topY - 3.1, z: bz, sx: 0.62, sy: 1.15, sz: 0.62 });
+    crystalWarmItems.push({ x: bx, y: topY - 2.2, z: bz, sx: 0.38, sy: 0.55, sz: 0.38 });
+    crystalWarmItems.push({ x: bx, y: topY - 4.3, z: bz, sx: 0.32, sy: 0.48, sz: 0.32 });
+    for (let k = 0; k < 6; k++) {
+      bulbs.push({ x: bx, y: topY - 2.05 - k * 0.62, z: bz, sx: 0.28 - k * 0.02, sy: 0.28 - k * 0.02, sz: 0.28 - k * 0.02 });
+    }
     addInstances(scene, new THREE.OctahedronGeometry(1, 0), crystalMat, crystalItems, 'chandelier-crystals');
+    addInstances(scene, new THREE.OctahedronGeometry(1, 0), crystalWarmMat, crystalWarmItems, 'chandelier-crystals-warm');
     addInstances(scene, new THREE.SphereGeometry(1, 8, 6), bulbMat, bulbs, 'chandelier-bulbs');
     // ケース上部のハロー（柔らかな光の膜）
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(2.7, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffe7ba', transparent: true, opacity: 0.16, depthWrite: false }));
+    const haloMat = new THREE.MeshBasicMaterial({ color: '#ffe7ba', transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending });
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(2.5, 16, 12), haloMat);
     halo.position.set(bx, topY - 2.8, bz);
     halo.name = 'chandelier-halo';
     scene.add(halo);
@@ -564,20 +644,22 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       ctx.addGold(bx + Math.cos(a) * 2.75, caseTop - 0.5, bz + Math.sin(a) * 2.75);
     }
   }
+  // 足元の光だまり（シャンデリアの照り返しを控えめに）
+  addLightPool(scene, tex.glow, bx, B1 + 0.075, bz, 22, 22, '#ffcc88', 0.045);
   // センター広場の点光源（シャンデリアとアーケード）
   {
-    const cl = new THREE.PointLight('#ffe0b0', 580, 58, 1.38);
-    cl.position.set(bx, B1 + 6.5, bz);
+    const cl = new THREE.PointLight('#ffe0b0', 420, 54, 1.44);
+    cl.position.set(bx, B1 + 7.6, bz);
     scene.add(cl);
-    ctx.addPointLight(cl, 580, 400);
-    const cl2 = new THREE.PointLight('#ffe6c0', 220, 40, 1.52);
+    ctx.addPointLight(cl, 420, 285);
+    const cl2 = new THREE.PointLight('#ffe6c0', 170, 40, 1.56);
     cl2.position.set(M_NW.x + axis.x * 10, B1 + 4.5, M_NW.z + axis.z * 10);
     scene.add(cl2);
-    ctx.addPointLight(cl2, 220, 150);
-    const cl3 = new THREE.PointLight('#ffd9a8', 165, 36, 1.52);
+    ctx.addPointLight(cl2, 170, 118);
+    const cl3 = new THREE.PointLight('#ffd9a8', 140, 36, 1.55);
     cl3.position.set(M_SE.x - axis.x * 9, B1 + 3.6, M_SE.z - axis.z * 9);
     scene.add(cl3);
-    ctx.addPointLight(cl3, 165, 115);
+    ctx.addPointLight(cl3, 140, 100);
   }
   // センター広場のサイン（北西端のアーチ開口の上部）
   addGardenSign(ctx, 'centerPlaza', 5.6, 1.4, M_NW.x + axis.x * 0.45, G + 6.2, M_NW.z + axis.z * 0.45, Math.atan2(-axis.x, -axis.z));
@@ -618,7 +700,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     const rampTex = tex.brickPaving.clone();
     rampTex.wrapS = THREE.RepeatWrapping;
     rampTex.wrapT = THREE.RepeatWrapping;
-    const rampMat = new THREE.MeshStandardMaterial({ map: rampTex, color: '#ffe8ce', roughness: 0.85, emissive: '#5c3a20', emissiveIntensity: 0.42 });
+    const rampMat = new THREE.MeshStandardMaterial({ map: rampTex, color: '#cfae8f', roughness: 0.58, metalness: 0.06, emissive: '#31190b', emissiveIntensity: 0.24 });
     addRibbon(scene, { material: rampMat, points: rampPts, halfW: RAMP.halfW, y: rampY, vScale: 3, uvAcross: 2, name: 'ramp-floor' });
     // 両側の低い石壁と真鍮の手すり
     for (const side of [1, -1]) {

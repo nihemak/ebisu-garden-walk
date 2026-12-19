@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CollisionWorld } from './collision';
 import type { WorldTextures } from './materials';
+import type { HeroModels } from './models';
 
 export interface Updatable {
   update(dt: number, elapsed: number): void;
@@ -17,6 +18,8 @@ export interface WorldContext {
   collision: CollisionWorld;
   mats: Record<string, THREE.Material>;
   tex: WorldTextures;
+  /** Blender で生成した GLB ヒーローアセット（植物・小物・フィリグリー） */
+  models: HeroModels;
   updatables: Updatable[];
   /** 金色のイルミネーション（Points で一括描画） */
   goldPoints: number[];

@@ -1,7 +1,13 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { AudioEngine, type AudioLevels } from './audio/audio';
 import { PlayerController, type InputState, type PlayerSnapshot } from './player/controller';
 import { createWorld, type TimeOfDay, type World } from './world/world';
+import { loadHeroModels } from './world/models';
 import { HERO_VIEWS, START, EYE_HEIGHT, type ZoneId } from './world/layout';
 import { estimateTextureMemoryMB } from './world/textures';
 
@@ -124,12 +130,15 @@ async function boot(): Promise<void> {
   // 夜の街と館内が暗くつぶれないよう、露出をやや明るめに設定する
   renderer.toneMappingExposure = 1.27;
   renderer.setClearColor('#050912', 1);
+  // ポストプロセス（ブルーム）で複数パスを描くため、描画統計はフレームごとに手動リセットする
+  renderer.info.autoReset = false;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.08, 2400);
   camera.rotation.order = 'YXZ';
 
-  const world: World = createWorld(scene);
+  const models = await loadHeroModels();
+  const world: World = createWorld(scene, models);
   const controller = new PlayerController(world.collision, START.x, START.z, START.yaw);
   controller.reset(START.x, START.z, START.yaw, START.pitch);
   world.setTimeOfDay(settings.timeOfDay);
@@ -143,11 +152,72 @@ async function boot(): Promise<void> {
     muted: settings.muted,
   });
 
+  // ---------- 選択的ブルーム（高・中画質のみ。発光体・窓・電飾のレイヤーだけをにじませる） ----------
+  const BLOOM_LAYER = 1;
+  const bloomComposer = new EffectComposer(renderer);
+  bloomComposer.renderToScreen = false;
+  const bloomRenderPass = new RenderPass(scene, camera);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.38, 0.32, 1.0);
+  bloomComposer.addPass(bloomRenderPass);
+  bloomComposer.addPass(bloomPass);
+
+  const finalComposer = new EffectComposer(renderer);
+  const finalRenderPass = new RenderPass(scene, camera);
+  const mixPass = new ShaderPass(
+    new THREE.ShaderMaterial({
+      uniforms: {
+        baseTexture: { value: null },
+        bloomTexture: { value: bloomComposer.renderTarget2.texture },
+        bloomIntensity: { value: 1.0 },
+      },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform sampler2D baseTexture; uniform sampler2D bloomTexture; uniform float bloomIntensity; varying vec2 vUv; void main() { vec4 base = texture2D(baseTexture, vUv); vec4 bloom = texture2D(bloomTexture, vUv); gl_FragColor = vec4(base.rgb + bloom.rgb * bloomIntensity, base.a); }`,
+    }),
+    'baseTexture',
+  );
+  mixPass.needsSwap = true;
+  const outputPass = new OutputPass();
+  finalComposer.addPass(finalRenderPass);
+  finalComposer.addPass(mixPass);
+  finalComposer.addPass(outputPass);
+
+  const bloomBlack = new THREE.Color('#000000');
+  const markBloomObjects = (): void => {
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Sprite)) return;
+      if (obj.name === 'sky-dome' || obj.name === 'stars' || obj.name === 'moon' || obj.name === 'moonHalo') return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      let bloom = false;
+      for (const raw of mats) {
+        const m = raw as THREE.Material & {
+          isMeshBasicMaterial?: boolean;
+          isPointsMaterial?: boolean;
+          isSpriteMaterial?: boolean;
+          emissive?: THREE.Color;
+          emissiveIntensity?: number;
+        };
+        if (!m) continue;
+        if (m.userData?.bloom === true) bloom = true;
+        if (m.isPointsMaterial) bloom = true;
+        if (m.emissive && (m.emissiveIntensity ?? 0) >= 1.5 && m.emissive.r + m.emissive.g + m.emissive.b > 0.25) bloom = true;
+      }
+      if (bloom) obj.layers.enable(BLOOM_LAYER);
+      else obj.layers.disable(BLOOM_LAYER);
+    });
+  };
+  markBloomObjects();
+  let bloomEnabled = settings.quality !== 'low';
+
   function applyRendererSize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
     renderer.setPixelRatio(effectivePixelRatio());
     renderer.setSize(w, h, false);
+    bloomComposer.setPixelRatio(effectivePixelRatio());
+    bloomComposer.setSize(w, h);
+    finalComposer.setPixelRatio(effectivePixelRatio());
+    finalComposer.setSize(w, h);
+    bloomPass.setSize(w, h);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
   }
@@ -161,6 +231,11 @@ async function boot(): Promise<void> {
 
   function applyQuality(): void {
     applyRendererSize();
+    // 高・中画質では選択的ブルームを有効にする（低画質は軽量な直接描画）
+    bloomEnabled = settings.quality !== 'low';
+    bloomPass.strength = settings.quality === 'high' ? 0.38 : 0.26;
+    bloomPass.radius = settings.quality === 'high' ? 0.32 : 0.28;
+    mixPass.uniforms.bloomIntensity.value = settings.quality === 'high' ? 0.55 : 0.45;
     // 低画質では遠景のビル群などを省いて描画負荷を下げる
     const hideInLow = settings.quality === 'low';
     scene.traverse((obj) => {
@@ -862,7 +937,26 @@ async function boot(): Promise<void> {
       );
     }
 
-    if (renderEnabled) renderer.render(scene, camera);
+    if (renderEnabled) {
+      renderer.info.reset();
+      if (bloomEnabled) {
+        // 1) 発光レイヤーだけを黒背景で描いてブルームを抽出
+        const savedBg = scene.background;
+        const savedFog = scene.fog;
+        scene.background = bloomBlack;
+        scene.fog = null;
+        camera.layers.set(BLOOM_LAYER);
+        bloomComposer.render();
+        // 2) 通常のシーンを描き、ブルームを加算合成してトーンマップする
+        camera.layers.set(0);
+        scene.background = savedBg;
+        scene.fog = savedFog;
+        finalComposer.render();
+      } else {
+        camera.layers.set(0);
+        renderer.render(scene, camera);
+      }
+    }
     frames++;
     if (frames === 2) {
       loading.classList.add('done');

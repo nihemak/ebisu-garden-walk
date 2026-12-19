@@ -285,9 +285,9 @@ export function sharedPavingMat(tex: THREE.Texture, kind: 'brickWarm' | 'stoneIv
     tex.wrapT = THREE.RepeatWrapping;
     tex.needsUpdate = true;
     if (kind === 'brickWarm') {
-      return new THREE.MeshStandardMaterial({ map: tex, color: '#efd6bd', roughness: 0.86, emissive: '#4f2d18', emissiveIntensity: 0.32 });
+      return new THREE.MeshStandardMaterial({ map: tex, color: '#c9a686', roughness: 0.82, metalness: 0.02, emissive: '#2f1609', emissiveIntensity: 0.22 });
     }
-    return new THREE.MeshStandardMaterial({ map: tex, color: '#f3e3cf', roughness: 0.72, emissive: '#6a543a', emissiveIntensity: 0.4 });
+    return new THREE.MeshStandardMaterial({ map: tex, color: '#e0ccb2', roughness: 0.72, metalness: 0.02, emissive: '#4b3826', emissiveIntensity: 0.28 });
   }) as THREE.MeshStandardMaterial;
 }
 
@@ -407,6 +407,40 @@ export function addChordBox(
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
   mesh.scale.set(len, 1, 1);
   mesh.name = name;
+  scene.add(mesh);
+  return mesh;
+}
+
+
+/** 足元の舗装に落ちる暖色の光だまり（加算合成の平面。ブルームと併用して夜の濡れた照り返しを演出） */
+export function addLightPool(
+  scene: THREE.Object3D,
+  glowTex: THREE.Texture,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  color: string,
+  opacity = 0.28,
+  rotY = 0,
+): THREE.Mesh {
+  const mat = sharedMat(`lightPool:${color}:${opacity}:${glowTex.uuid}`, () =>
+    new THREE.MeshBasicMaterial({
+      map: glowTex,
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  ) as THREE.MeshBasicMaterial;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(-Math.PI / 2, rotY, 0, 'YXZ');
+  mesh.renderOrder = 2;
+  mesh.name = 'light-pool';
   scene.add(mesh);
   return mesh;
 }

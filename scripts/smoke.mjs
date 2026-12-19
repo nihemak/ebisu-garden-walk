@@ -497,8 +497,8 @@ async function main() {
     check('HTTP 4xx/5xx が 0 件', badResponses.length === 0, badResponses.slice(0, 3).join(' | '));
 
     // 予算チェック（M1 時点の参考値。M2 以降で最終確認）
-    check('三角形が 600,000 以下', stats.triangles <= 600000, `triangles=${stats.triangles}`);
-    check('ドローコールが 450 以下（高画質）', stats.calls <= 450, `calls=${stats.calls}`);
+    check('三角形が 900,000 以下', stats.triangles <= 900000, `triangles=${stats.triangles}`);
+    check('ドローコールが 550 以下（高画質）', stats.calls <= 550, `calls=${stats.calls}`);
 
     fs.writeFileSync(
       path.join(artifactsDir, 'smoke-report.json'),

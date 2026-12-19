@@ -3,6 +3,8 @@ import type { WorldContext } from './context';
 import type { CollisionWorld } from './collision';
 import { addInstances, addPlane, addSign, type InstanceItem } from './helpers';
 import { createRng, type Rng } from './rng';
+import { addModelInstances, makeSpiralLights, sampleAssetVertices, type ModelTransform } from './models';
+import { sharedMat } from './garden_util';
 
 export function createPlaneMat(
   tex: THREE.Texture,
@@ -89,6 +91,10 @@ export class GardenProps {
   private hutShelves: InstanceItem[] = [];
   private hutLanterns: InstanceItem[] = [];
   private hutWindows: { material: THREE.Material; x: number; y: number; z: number; w: number; h: number; rotY: number }[] = [];
+  private modelPlatanus: { x: number; z: number; baseY: number; height: number; rotY: number; seed: number; lights: number; leafScale: number }[] = [];
+  private modelBenches: ModelTransform[] = [];
+  private modelLamps: ModelTransform[] = [];
+  private modelPots: ModelTransform[] = [];
   private readonly ctx: WorldContext;
   private readonly collision: CollisionWorld;
 
@@ -97,13 +103,29 @@ export class GardenProps {
     this.collision = ctx.collision;
   }
 
-  /** イルミネーションの並木（常緑 or プラタナス風） */
+  /** イルミネーションの並木（常緑 or ゴールドのプラタナス）。プラタナスは Blender 製 GLB を使う */
   addTree(opts: TreeOpts): void {
-    const rng = createRng(opts.seed ?? Math.floor(this.cookie.range(1, 1e6)));
+    const seed = opts.seed ?? Math.floor(this.cookie.range(1, 1e6));
+    const rng = createRng(seed);
     const baseY = opts.baseY ?? 0;
     const style = opts.style ?? 'evergreen';
     const h = opts.height;
     const leafScale = opts.leafScale ?? 1;
+    const platanusModel = this.ctx.models?.platanus;
+    if (style === 'platanus' && platanusModel) {
+      this.modelPlatanus.push({
+        x: opts.x,
+        z: opts.z,
+        baseY,
+        height: h,
+        rotY: rng.range(0, Math.PI * 2),
+        seed,
+        lights: opts.lights ?? 70,
+        leafScale,
+      });
+      this.hedges.push({ x: opts.x, y: baseY + 0.26, z: opts.z, sx: 1.5 * leafScale, sy: 0.45, sz: 1.5 * leafScale });
+      return;
+    }
     const trunkH = h * (style === 'platanus' ? 0.5 : 0.4);
     const trunkR = 0.16 + h * 0.022;
     this.trunks.push({ x: opts.x, y: baseY + trunkH / 2, z: opts.z, sx: trunkR, sy: trunkH, sz: trunkR });
@@ -200,13 +222,32 @@ export class GardenProps {
   }
 
   addTopiary(x: number, z: number, baseY = 0, height = 1.8): void {
+    if (this.ctx.models?.pottedPlant) {
+      this.addPottedPlant(x, z, baseY, height / 1.42, (x * 1.7 + z * 0.9) % (Math.PI * 2));
+      return;
+    }
     this.topiaryPots.push({ x, y: baseY + 0.28, z, sx: 0.55, sy: 0.56, sz: 0.55 });
     this.topiaries.push({ x, y: baseY + 0.5 + height / 2, z, sx: 0.62, sy: height, sz: 0.62 });
+  }
+
+  /** テラコッタの植木鉢＋植栽（Blender 製 GLB） */
+  addPottedPlant(x: number, z: number, baseY = 0, scale = 1, rotY = 0): void {
+    this.modelPots.push({ x, y: baseY, z, rotY, scale });
+    this.ctx.addSparkle(x, baseY + 1.12 * scale, z);
   }
 
   addLamp(opts: LampOpts): void {
     const baseY = opts.baseY ?? 0;
     const h = opts.height ?? 4.1;
+    if (this.ctx.models?.lamp) {
+      // モデルのガラス球中心が高さ 4.52m の位置にあるため、globe が baseY + h + 0.12 に来るようスケールする
+      const scale = (h + 0.12) / 4.52;
+      const rotY = ((opts.x * 1.31 + opts.z * 0.77) % 1) * Math.PI * 2;
+      this.modelLamps.push({ x: opts.x, y: baseY, z: opts.z, rotY, scale });
+      if (opts.arm) this.ctx.addSparkle(opts.x + 0.38, baseY + h - 0.45, opts.z);
+      this.ctx.addSparkle(opts.x, baseY + h + 0.12, opts.z);
+      return;
+    }
     this.lampPoles.push({ x: opts.x, y: baseY + h / 2, z: opts.z, sx: 0.075, sy: h, sz: 0.075 });
     this.lampGlobes.push({ x: opts.x, y: baseY + h + 0.12, z: opts.z, sx: 0.3, sy: 0.34, sz: 0.3 });
     if (opts.arm) {
@@ -217,6 +258,10 @@ export class GardenProps {
   }
 
   addBench(x: number, z: number, rotY = 0, baseY = 0): void {
+    if (this.ctx.models?.bench) {
+      this.modelBenches.push({ x, y: baseY, z, rotY, scale: 1 });
+      return;
+    }
     this.benchSeats.push({ x, y: baseY + 0.46, z, sx: 1.9, sy: 0.1, sz: 0.52, rotY });
     for (const off of [-0.72, 0.72]) {
       const dx = Math.cos(rotY) * off;
@@ -300,6 +345,62 @@ export class GardenProps {
   /** インスタンスを構築してシーンに追加 */
   flush(scene: THREE.Object3D): void {
     const mats = this.ctx.mats;
+    const models = this.ctx.models;
+    // ---- Blender 製 GLB アセット（プラタナス・ベンチ・街灯・植木鉢） ----
+    if (models) {
+      // ゴールドのプラタナス並木（葉の頂点から電飾を採取し、幹にらせんの電球を巻く）
+      if (this.modelPlatanus.length > 0 && models.platanus) {
+        const transforms: ModelTransform[] = [];
+        for (let ti = 0; ti < this.modelPlatanus.length; ti++) {
+          const t = this.modelPlatanus[ti];
+          const scale = (t.height / 7.64) * t.leafScale;
+          const tr: ModelTransform = { x: t.x, y: t.baseY, z: t.z, rotY: t.rotY, scale };
+          transforms.push(tr);
+          // 葉の表面に沿った暖色の電飾（本数は lights から自動で増やす）
+          const leafCount = Math.max(130, Math.round(t.lights * 4.5));
+          const pts = sampleAssetVertices(
+            models.platanus,
+            ['leaves_gold', 'leaves_amber', 'leaves_deep'],
+            tr,
+            leafCount,
+            t.seed * 17 + 3,
+            { radialCenter: { x: t.x, z: t.z }, radialOffset: 0.07 * scale, yOffset: 0.0 },
+          );
+          const gp = this.ctx.goldPoints;
+          const sp = this.ctx.sparklePoints;
+          for (let i = 0; i < pts.length; i += 3) {
+            gp.push(pts[i], pts[i + 1], pts[i + 2]);
+            if ((i / 3) % 7 === 0) sp.push(pts[i], pts[i + 1] + 0.03, pts[i + 2]);
+          }
+          // 幹をらせん状に巻く電飾（根元から枝分かれ付近まで）
+          const trunkH = t.height * 0.56;
+          const spiral = makeSpiralLights(
+            t.x,
+            t.z,
+            t.baseY,
+            trunkH,
+            (u) => 0.24 * scale * (1 - 0.82 * u) + 0.10 * scale + 0.08 * u * scale,
+            Math.round(120 * scale),
+            t.seed * 23 + 9,
+            6,
+          );
+          for (let i = 0; i < spiral.length; i += 3) {
+            gp.push(spiral[i], spiral[i + 1], spiral[i + 2]);
+            if ((i / 3) % 5 === 0) sp.push(spiral[i], spiral[i + 1] + 0.02, spiral[i + 2]);
+          }
+        }
+        addModelInstances(scene, models.platanus, transforms, 'platanus-model');
+      }
+      if (this.modelBenches.length > 0) {
+        addModelInstances(scene, models.bench, this.modelBenches, 'bench-model');
+      }
+      if (this.modelLamps.length > 0) {
+        addModelInstances(scene, models.lamp, this.modelLamps, 'lamp-model');
+      }
+      if (this.modelPots.length > 0) {
+        addModelInstances(scene, models.pottedPlant, this.modelPots, 'potted-plant-model');
+      }
+    }
     const instColor = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 });
     const leafEverMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, emissive: '#1b3324', emissiveIntensity: 0.6 });
     const leafGoldMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, emissive: '#3a2a12', emissiveIntensity: 0.65 });
@@ -334,7 +435,10 @@ export class GardenProps {
     addInstances(scene, boxGeo, mats.woodDark, this.hutCounters, 'market-hut-counters');
     const roofGeo = new THREE.ConeGeometry(1, 1, 4);
     roofGeo.rotateY(Math.PI / 4);
-    addInstances(scene, roofGeo, mats.roofRed, this.hutRoofs, 'market-hut-roofs');
+    const tentMat = sharedMat('marketTentWhite', () =>
+      new THREE.MeshStandardMaterial({ color: '#f2ead8', roughness: 0.82, emissive: '#857656', emissiveIntensity: 0.55 }),
+    ) as THREE.Material;
+    addInstances(scene, roofGeo, tentMat, this.hutRoofs, 'market-hut-roofs');
     addInstances(scene, boxGeo, mats.woodDark, this.hutTimbers, 'market-hut-timbers');
     addInstances(scene, boxGeo, mats.creamStone, this.hutAwnings, 'market-hut-awnings');
     addInstances(scene, boxGeo, mats.tealMetal, this.hutValances, 'market-hut-valances');

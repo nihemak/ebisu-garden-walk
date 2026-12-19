@@ -13,6 +13,7 @@
     "smoke": "node scripts/smoke.mjs",
     "traverse": "node scripts/traverse.mjs",
     "budget": "node scripts/budget.mjs",
+    "build:models": "blender --background --python scripts/blender/build_assets.py",
     "verify": "npm run typecheck && npm run test && npm run build && npm run smoke && npm run traverse && npm run budget"
   },
   "dependencies": {
