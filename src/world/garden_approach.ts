@@ -576,6 +576,25 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   props.addLamp({ x: 333.0, z: 512.5, baseY: G, height: 4.5 });
   props.addLamp({ x: 365.0, z: 478.0, baseY: G, height: 4.5 });
   props.addLamp({ x: 394.0, z: 495.0, baseY: G, height: 4.5 });
+  // テラコッタの植木鉢（丸い緑の植栽と小花の灯り。映像のプランター群に合わせた創作）
+  {
+    const potSpots: [number, number][] = [
+      [306.5, 469.8], [316.0, 469.0], [334.5, 468.4], [345.5, 469.2], [355.0, 480.5], [372.5, 482.0],
+    ];
+    const pots: InstanceItem[] = [];
+    const shrubs: InstanceItem[] = [];
+    for (const [x, z] of potSpots) {
+      pots.push({ x, y: G + 0.28, z, sx: 0.38, sy: 0.56, sz: 0.38 });
+      shrubs.push({ x, y: G + 0.82, z, sx: 0.44, sy: 0.42, sz: 0.44 });
+      ctx.addSparkle(x, G + 0.9, z);
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 + 0.4;
+        ctx.addGold(x + Math.cos(a) * 0.3, G + 0.96 + (k % 2) * 0.05, z + Math.sin(a) * 0.3);
+      }
+    }
+    addInstances(scene, new THREE.CylinderGeometry(1, 0.78, 1, 12), mats.brick, pots, 'clock-plaza-flower-pots');
+    addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, shrubs, 'clock-plaza-potted-shrubs');
+  }
   // 入口付近の看板（ツリーと時計塔の案内）
   addGardenSign(ctx, 'market', 3.6, 0.95, 305.0, G + 2.5, 494.0, -1.95);
   // 広場の雪の演出（白い雪だまり・木箱・ランタン）

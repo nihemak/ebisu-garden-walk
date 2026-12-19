@@ -65,7 +65,20 @@ export const SKYWALK_POINTS: Vec2[] = [
 ];
 export const SKYWALK_HALF_W = 4.0;
 export const SKYWALK_Y = DECK_Y;
-export const BELT = { inner: 0.2, outer: 1.4, speed: 1.0 };
+/**
+ * 動く歩道の 2 レーンは中央の歩行帯（幅 約 2.8m）を挟んで左右に並ぶ（動画の実配置に合わせた）。
+ * レーンは右法線 +1.42〜+2.58m（進行方向）と -1.42〜-2.58m（駅方向）。
+ * 折れ曲がり部分のランディング（s≈174.8〜194.4）と、終点のガーデン側エントランスホール（s≥334.7）では止まる。
+ */
+export const BELT = {
+  inner: 1.42,
+  outer: 2.58,
+  speed: 1.0,
+  sStart: 1.6,
+  sLanding0: 173.4,
+  sLanding1: 195.6,
+  sHallStart: 333.4,
+};
 
 /** スカイウォーク終点 → 横断歩道 → 北入口（北西ゲート）。ほぼ平面（小さな段差のみ） */
 export const NORTH_GATE: Vec2 = { x: 277.5, z: 465.0 };
@@ -732,9 +745,10 @@ export function floorHeightAt(x: number, z: number): number {
 export function conveyorAt(x: number, z: number): ConveyorState {
   const none: ConveyorState = { kind: null, vx: 0, vz: 0, onBelt: false, beltLane: null };
 
-  // スカイウォークの動く歩道（入口から終点の手前まで）
+  // スカイウォークの動く歩道（入口〜折れ曲がり手前、折れ曲がり先〜終点のエントランスホール手前）
   const sw = sampleSkywalk(x, z);
-  if (sw.s > 1.5 && sw.s < sw.total - 1.5 && Math.abs(sw.lateral) <= SKYWALK_HALF_W + 0.2) {
+  const onBeltSpan = (sw.s > BELT.sStart && sw.s < BELT.sLanding0) || (sw.s > BELT.sLanding1 && sw.s < BELT.sHallStart);
+  if (onBeltSpan && Math.abs(sw.lateral) <= SKYWALK_HALF_W + 0.2) {
     if (sw.lateral >= BELT.inner && sw.lateral <= BELT.outer) {
       return { kind: 'beltForward', vx: sw.tx * BELT.speed, vz: sw.tz * BELT.speed, onBelt: true, beltLane: 'forward' };
     }

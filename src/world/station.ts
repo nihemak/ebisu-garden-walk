@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addBox, addCorridorColliders, addInstances, addPlane, addRibbon, addSign, addWallRibbon, offsetPoints } from './helpers';
+import { addBox, addCorridorColliders, addInstances, addPlane, addRibbon, addSign, addWallRibbon, offsetPoints, type InstanceItem } from './helpers';
 import {
   ATRE,
   ESC_A,
@@ -11,6 +11,7 @@ import {
 import type { WorldContext } from './context';
 import { createRng } from './rng';
 import { createPlaneMat } from './garden_common';
+import { addChordBox, sharedMat } from './garden_util';
 
 const upVec = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
 
@@ -279,7 +280,7 @@ export function buildStation(ctx: WorldContext): void {
   collision.addWall(topRight.x, topRight.z, ESC_A.x2 - 2.0, ESC_A.z2 + 4.2, 'esc-top-seal-right');
 
   // ============================================================
-  // Zone B: アトレ恵比寿 3階の一直線の通路
+  // Zone B: アトレ恵比寿 3階の一直線の通路（R2: 映像の白いヴォールト天井・市松床・クリーム石の柱と店先に合わせて刷新）
   // ============================================================
   const atrePts: Vec2[] = [
     { x: ATRE.x1, z: ATRE.z1 },
@@ -287,78 +288,151 @@ export function buildStation(ctx: WorldContext): void {
   ];
   const atreLen = Math.hypot(ATRE.x2 - ATRE.x1, ATRE.z2 - ATRE.z1);
   const atreDir = new THREE.Vector2(ATRE.x2 - ATRE.x1, ATRE.z2 - ATRE.z1).normalize();
-  const atreRight = new THREE.Vector2(-atreDir.y, atreDir.x);
-  const atreLeft = new THREE.Vector2(atreDir.y, -atreDir.x);
+  const atreRight = new THREE.Vector2(-atreDir.y, atreDir.x); // 進行方向に対する右（南西側）
   const atreCeilH = 4.4;
+  const atreHalf = ATRE.halfW + 0.12;
+  const atreVaultBase = ATRE.y + 3.22;
+  const atreVaultRise = 1.18;
+  const rotYBeam = -Math.atan2(atreDir.y, atreDir.x); // ローカル X を通路方向へ
+  const atrePoint = (s: number, lateral = 0): { x: number; z: number } => ({
+    x: ATRE.x1 + atreDir.x * s + atreRight.x * lateral,
+    z: ATRE.z1 + atreDir.y * s + atreRight.y * lateral,
+  });
+  const vaultYAt = (lat: number): number => atreVaultBase + atreVaultRise * Math.sqrt(Math.max(0, 1 - (lat / atreHalf) * (lat / atreHalf)));
 
-  // 床（明るいタイル）
+  // ---- 床: クリーム＆チャコールの市松タイル（45° 回転の大判チェック）＋店先沿いの木調の縁取り ----
+  const checkerMat = new THREE.MeshStandardMaterial({
+    map: ctx.tex.checkerFloor,
+    color: '#fff8ec',
+    roughness: 0.4,
+    metalness: 0.06,
+    emissive: '#5a4f3d',
+    emissiveIntensity: 0.2,
+  });
   addRibbon(scene, {
-    material: mats.tileFloor,
+    material: checkerMat,
     points: atrePts,
     halfW: ATRE.halfW,
     y: () => ATRE.y,
     vScale: 3.6,
-    uvAcross: 2,
-    name: 'atre-floor',
+    uvAcross: 1.8,
+    name: 'atre-checker-floor',
   });
-  // 天井（明るいクリーム色・両面。夜でも館内が明るく見えるよう発光を強める）
-  const atreCeilMat = new THREE.MeshStandardMaterial({ color: '#f6ecd8', roughness: 0.82, side: THREE.DoubleSide, emissive: '#8d7a58', emissiveIntensity: 0.95 });
-  addRibbon(scene, {
-    material: atreCeilMat,
-    points: atrePts,
-    halfW: ATRE.halfW + 0.1,
-    y: () => ATRE.y + atreCeilH,
-    vScale: 4,
-    uvAcross: 2,
-    name: 'atre-ceiling',
-  });
-  // 床の明るさを底上げする淡いタイルの重ね（発光寄りの明るい店舗床）
-  const atreFloorBrightMat = new THREE.MeshStandardMaterial({
-    color: '#fff3dd',
-    roughness: 0.42,
-    metalness: 0.04,
-    emissive: '#6b5c45',
-    emissiveIntensity: 0.55,
-    transparent: true,
-    opacity: 0.34,
-    depthWrite: false,
-  });
-  addRibbon(scene, {
-    material: atreFloorBrightMat,
-    points: atrePts,
-    halfW: ATRE.halfW - 0.05,
-    y: () => ATRE.y + 0.004,
-    vScale: 3.6,
-    uvAcross: 2,
-    name: 'atre-floor-bright',
-  });
-  // 両側の壁（店先の背面）
-  for (const off of [ATRE.halfW + 0.3, -(ATRE.halfW + 0.3)]) {
-    addWallRibbon(scene, {
-      material: mats.brickWall,
-      points: atrePts,
-      offset: off,
-      height: atreCeilH,
-      y: () => ATRE.y,
-      name: 'atre-wall',
+  for (const side of [1, -1]) {
+    addRibbon(scene, {
+      material: mats.wood,
+      points: offsetPoints(atrePts, side * (ATRE.halfW - 0.38)),
+      halfW: 0.36,
+      y: () => ATRE.y + 0.006,
+      vScale: 2.2,
+      uvAcross: 0.5,
+      name: 'atre-floor-border',
     });
+  }
+
+  // ---- 壁: クリーム色の石調プラスター＋腰壁の木調パネル＋真鍮の見切り ----
+  const atreWallMat = new THREE.MeshStandardMaterial({
+    color: '#efe4d1',
+    roughness: 0.8,
+    side: THREE.DoubleSide,
+    emissive: '#968466',
+    emissiveIntensity: 0.45,
+  });
+  for (const side of [1, -1]) {
+    addWallRibbon(scene, { material: atreWallMat, points: atrePts, offset: side * (ATRE.halfW + 0.3), height: atreCeilH, y: () => ATRE.y, name: 'atre-wall' });
+    addWallRibbon(scene, { material: mats.wood, points: atrePts, offset: side * (ATRE.halfW + 0.2), height: 0.85, y: () => ATRE.y, name: 'atre-wainscot' });
+    addWallRibbon(scene, { material: mats.metalBrass, points: atrePts, offset: side * (ATRE.halfW + 0.18), height: 0.05, y: () => ATRE.y + 0.86, name: 'atre-wainscot-rail' });
   }
   // コリドーの当たり判定（左右の壁）。始点はエスカレーター上端、終点はスカイウォーク入口で接続
   addCorridorColliders(collision, atrePts, ATRE.halfW + 0.2, { startTrim: 0.6, endTrim: 0.5, tag: 'atre-wall' });
 
-  // 店先（左・右交互）: 創作の店名と灯り
+  // ---- 天井: 白いクリーム色のヴォールト（半円筒形のクレセント）＋白いアーチリブ＋中央の発光ストリップ ----
+  const vaultMat = sharedMat('brightCeiling', () =>
+    new THREE.MeshStandardMaterial({ color: '#f4efe4', roughness: 0.75, side: THREE.DoubleSide, emissive: '#9a8c70', emissiveIntensity: 0.5 }),
+  );
+  {
+    const rows = Math.ceil(atreLen / 2.4);
+    const archN = 12;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    for (let i = 0; i <= rows; i++) {
+      const s = Math.min(atreLen, (i / rows) * atreLen);
+      for (let j = 0; j <= archN; j++) {
+        const lat = -atreHalf + (2 * atreHalf * j) / archN;
+        const p = atrePoint(s, lat);
+        positions.push(p.x, vaultYAt(lat), p.z);
+        uvs.push((s / atreLen) * 3, j / archN);
+      }
+    }
+    const row = archN + 1;
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < archN; j++) {
+        const a = i * row + j;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const vault = new THREE.Mesh(geo, vaultMat);
+    vault.name = 'atre-vault-ceiling';
+    scene.add(vault);
+    // アーチリブ（8m ごと）と中央の棟の梁
+    for (let s = 4.0; s < atreLen - 1.5; s += 8.0) {
+      for (let j = 0; j < archN; j++) {
+        const lat0 = -atreHalf + (2 * atreHalf * j) / archN;
+        const lat1 = -atreHalf + (2 * atreHalf * (j + 1)) / archN;
+        const p0 = atrePoint(s, lat0);
+        const p1 = atrePoint(s, lat1);
+        addChordBox(scene, { x: p0.x, y: vaultYAt(lat0) - 0.08, z: p0.z }, { x: p1.x, y: vaultYAt(lat1) - 0.08, z: p1.z }, 0.16, 0.2, mats.creamStone, 'atre-vault-rib');
+      }
+    }
+    {
+      const a = atrePoint(1.5, 0);
+      const b = atrePoint(atreLen - 1.5, 0);
+      addChordBox(scene, { x: a.x, y: vaultYAt(0) - 0.1, z: a.z }, { x: b.x, y: vaultYAt(0) - 0.1, z: b.z }, 0.18, 0.22, mats.creamStone, 'atre-vault-crown-beam');
+    }
+    // 中央のスカイライト風の発光ストリップ
+    addRibbon(scene, { material: mats.glowWhite, points: atrePts, halfW: 0.34, y: () => atreVaultBase + atreVaultRise - 0.11, vScale: 4, uvAcross: 0.4, name: 'atre-skylight-strip' });
+    // 店先の上の石調のソフィット（ドロップ天井の縁）と真鍮の見切り
+    for (const side of [1, -1]) {
+      const p = atrePoint(atreLen / 2, side * (ATRE.halfW + 0.02));
+      addBox(scene, { material: mats.creamStone, cx: p.x, cz: p.z, sx: atreLen, sy: 0.26, sz: 0.56, y0: ATRE.y + 3.12, y1: ATRE.y + 3.38, rotY: rotYBeam, name: 'atre-soffit' });
+      addBox(scene, { material: mats.metalBrass, cx: p.x, cz: p.z, sx: atreLen, sy: 0.05, sz: 0.1, y0: ATRE.y + 3.07, y1: ATRE.y + 3.12, rotY: rotYBeam, name: 'atre-soffit-trim' });
+    }
+    // 天井の丸型ダウンライト（左右 2 列）
+    const downItems: InstanceItem[] = [];
+    for (let s = 3.0; s < atreLen - 2.0; s += 3.3) {
+      for (const lat of [-2.75, -1.55, 1.55, 2.75]) {
+        const p = atrePoint(s, lat);
+        downItems.push({ x: p.x, y: vaultYAt(lat) - 0.09, z: p.z, sx: 0.15, sy: 0.05, sz: 0.15 });
+      }
+    }
+    addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 12), mats.glowSoft, downItems, 'atre-downlights');
+  }
+
+  // ---- 店先（左右交互）: 創作の店名・木調の額縁・緑の日除け・店先の灯り ----
   const shopKeys = ['aoi', 'lumi', 'pan', 'flower', 'mimosa', 'kasa', 'record', 'hinata', 'studio', 'wineShop', 'toy', 'flower2'];
-  let shopIdx = 0;
   const shopPositions: { s: number; side: 1 | -1; key: string }[] = [];
-  for (let s = 12; s < atreLen - 8; s += 24.5) {
+  let shopIdx = 0;
+  for (let s = 12; s < atreLen - 8; s += 15.8) {
     shopPositions.push({ s, side: 1, key: shopKeys[shopIdx % shopKeys.length] });
     shopIdx++;
-    if (s + 12.25 < atreLen - 8) {
-      shopPositions.push({ s: s + 12.25, side: -1, key: shopKeys[shopIdx % shopKeys.length] });
+    if (s + 7.9 < atreLen - 8) {
+      shopPositions.push({ s: s + 7.9, side: -1, key: shopKeys[shopIdx % shopKeys.length] });
       shopIdx++;
     }
   }
-  for (const sp of shopPositions) {
+  const frameItems: InstanceItem[] = [];
+  const awningItems: InstanceItem[] = [];
+  const awningGreenItems: InstanceItem[] = [];
+  shopPositions.forEach((sp, i) => {
     const nx = sp.side > 0 ? -atreRight.x : atreRight.x;
     const nz = sp.side > 0 ? -atreRight.y : atreRight.y;
     const off = sp.side * (ATRE.halfW - 0.12);
@@ -366,127 +440,145 @@ export function buildStation(ctx: WorldContext): void {
     const pz = ATRE.z1 + atreDir.y * sp.s + atreRight.y * off;
     const rotY = Math.atan2(nx, nz);
     const mat = mats[`shop_${sp.key}`];
-    const mesh = addPlane(scene, mat, 7.2, 3.6, px, ATRE.y + 1.9, pz, rotY, 0, `shop-${sp.key}`);
+    const mesh = addPlane(scene, mat, 8.2, 2.98, px, ATRE.y + 1.74, pz, rotY, 0, `shop-${sp.key}`);
     mesh.renderOrder = 1;
-    // 店先の照明（暖色の小さなグロー）
-    ctx.addSparkle(px - nx * 1.4, ATRE.y + 3.3, pz - nz * 1.4);
-  }
-  // 通路の柱（木目・真鍮調のアクセント）を左右にインスタンス配置
-  const pillarItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number }[] = [];
-  for (let s = 8; s < atreLen; s += 24.5) {
+    ctx.addSparkle(px - nx * 1.3, ATRE.y + 3.0, pz - nz * 1.3);
+    // 店先の左右を縁取る木調のフレーム
+    for (const along of [-4.26, 4.26]) {
+      const fp = atrePoint(sp.s + along, sp.side * (ATRE.halfW - 0.08));
+      frameItems.push({ x: fp.x, y: ATRE.y + 1.62, z: fp.z, sx: 0.14, sy: 3.2, sz: 0.16, rotY: rotYBeam });
+    }
+    // 店先の上の日除け（緑のテント or クリームの布）
+    const ap = atrePoint(sp.s, sp.side * (ATRE.halfW - 0.46));
+    const dew = { x: ap.x, y: ATRE.y + 3.2, z: ap.z, sx: 8.4, sy: 0.12, sz: 0.62, rotY: rotYBeam };
+    if (i % 4 === 2) awningGreenItems.push(dew);
+    else awningItems.push(dew);
+  });
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, frameItems, 'atre-shop-frames');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, awningItems, 'atre-shop-awnings');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.tealMetal, awningGreenItems, 'atre-shop-awnings-green');
+
+  // ---- クリーム石の角柱（8m ごと）と木調のスラット ----
+  const pillarItems: InstanceItem[] = [];
+  const pillarBaseItems: InstanceItem[] = [];
+  for (let s = 4.0; s < atreLen; s += 8.0) {
     for (const side of [1, -1]) {
-      const off = side * (ATRE.halfW - 0.55);
-      pillarItems.push({
-        x: ATRE.x1 + atreDir.x * s + atreRight.x * off,
-        y: ATRE.y + atreCeilH / 2,
-        z: ATRE.z1 + atreDir.y * s + atreRight.y * off,
-        sx: 0.45,
-        sy: atreCeilH,
-        sz: 0.45,
-      });
+      const p = atrePoint(s, side * (ATRE.halfW - 0.24));
+      pillarItems.push({ x: p.x, y: ATRE.y + 1.62, z: p.z, sx: 0.6, sy: 3.24, sz: 0.74, rotY: rotYBeam });
+      pillarBaseItems.push({ x: p.x, y: ATRE.y + 0.5, z: p.z, sx: 0.68, sy: 1.0, sz: 0.78, rotY: rotYBeam });
     }
   }
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, pillarItems, 'atre-pillars');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, pillarItems, 'atre-pillars');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, pillarBaseItems, 'atre-pillar-bases');
 
-  // 天井の梁と照明（インスタンス）
-  const beamItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
-  const lampItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number }[] = [];
-  const lampRodItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number }[] = [];
-  const lightStripItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
-  const rotYBeam = -Math.atan2(atreDir.y, atreDir.x);
-  for (let s = 2; s < atreLen; s += 8.2) {
-    const cx = ATRE.x1 + atreDir.x * s;
-    const cz = ATRE.z1 + atreDir.y * s;
-    beamItems.push({ x: cx, y: ATRE.y + atreCeilH - 0.18, z: cz, sx: 0.26, sy: 0.3, sz: ATRE.halfW * 2, rotY: rotYBeam });
-    // 丸型ペンダント（中央に 2 個）
-    for (const off of [-1.7, 1.7]) {
-      const lx = cx + atreRight.x * off;
-      const lz = cz + atreRight.y * off;
-      lampItems.push({ x: lx, y: ATRE.y + atreCeilH - 0.95, z: lz, sx: 0.55, sy: 0.28, sz: 0.55 });
-      lampRodItems.push({ x: lx, y: ATRE.y + atreCeilH - 0.55, z: lz, sx: 0.04, sy: 0.7, sz: 0.04 });
-    }
-    lightStripItems.push({ x: cx + atreDir.x * 4.1, y: ATRE.y + atreCeilH - 0.06, z: cz + atreDir.y * 4.1, sx: 0.16, sy: 0.05, sz: 3.2, rotY: rotYBeam });
-  }
-  // 左右の壁の高い位置に連続したコーブ照明（館内全体を明るく見せる発光帯）
-  for (const side of [1, -1]) {
-    const off = side * (ATRE.halfW - 0.08);
-    const cxm = ATRE.x1 + atreDir.x * (atreLen * 0.5) + atreRight.x * off;
-    const czm = ATRE.z1 + atreDir.y * (atreLen * 0.5) + atreRight.y * off;
-    lightStripItems.push({ x: cxm, y: ATRE.y + 3.12, z: czm, sx: atreLen - 2, sy: 0.14, sz: 0.07, rotY: rotYBeam });
-    // 床に沿った裾の明かり（足元のウォールウォッシャー）
-    const cx2 = ATRE.x1 + atreDir.x * (atreLen * 0.5) + atreRight.x * side * (ATRE.halfW - 0.14);
-    const cz2 = ATRE.z1 + atreDir.y * (atreLen * 0.5) + atreRight.y * side * (ATRE.halfW - 0.14);
-    lightStripItems.push({ x: cx2, y: ATRE.y + 0.12, z: cz2, sx: atreLen - 2.5, sy: 0.09, sz: 0.05, rotY: rotYBeam });
-  }
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, beamItems, 'atre-beams');
-  addInstances(scene, new THREE.SphereGeometry(1, 12, 8), mats.glowSoft, lampItems, 'atre-pendants');
-  addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 6), mats.metalBrass, lampRodItems, 'atre-pendant-rods');
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWhite, lightStripItems, 'atre-light-strips');
-
-  // 天井の点光源（暖色。夜でも館内全体が明るく見えるよう強化）
-  const l1 = new THREE.PointLight('#ffd9a8', 300, 110, 1.4);
-  l1.position.set(64, ATRE.y + 3.9, 70);
+  // ---- 天井の点光源（暖色。夜でも館内全体が明るく見えるよう強化） ----
+  const l1 = new THREE.PointLight('#ffe3bd', 270, 108, 1.4);
+  const lp1 = atrePoint(46, 0);
+  l1.position.set(lp1.x, ATRE.y + 3.85, lp1.z);
   scene.add(l1);
-  ctx.addPointLight(l1, 300, 210);
-  const l2 = new THREE.PointLight('#ffe0b5', 240, 82, 1.45);
-  l2.position.set(95, ATRE.y + 3.8, 119);
+  ctx.addPointLight(l1, 270, 190);
+  const l2 = new THREE.PointLight('#ffe6c4', 215, 86, 1.45);
+  const lp2 = atrePoint(100, 0);
+  l2.position.set(lp2.x, ATRE.y + 3.8, lp2.z);
   scene.add(l2);
-  ctx.addPointLight(l2, 240, 170);
-  const l2b = new THREE.PointLight('#ffe2b8', 150, 46, 1.55);
-  l2b.position.set(43.5, ATRE.y + 3.6, 38.5);
+  ctx.addPointLight(l2, 215, 150);
+  const l2b = new THREE.PointLight('#ffe8cc', 165, 52, 1.5);
+  const lp3 = atrePoint(8, 0);
+  l2b.position.set(lp3.x, ATRE.y + 3.6, lp3.z);
   scene.add(l2b);
-  ctx.addPointLight(l2b, 150, 105);
+  ctx.addPointLight(l2b, 165, 115);
 
-  // 通路のベンチ・植栽（左右の壁際。中心は空ける）
-  const benchItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
-  const planterItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number }[] = [];
-  for (const s of [30, 74, 116]) {
-    const off = ATRE.halfW - 1.15;
-    const px = ATRE.x1 + atreDir.x * s + atreRight.x * off;
-    const pz = ATRE.z1 + atreDir.y * s + atreRight.y * off;
-    benchItems.push({ x: px, y: ATRE.y + 0.45, z: pz, sx: 0.55, sy: 0.09, sz: 2.2, rotY: rotYBeam });
-    planterItems.push({ x: px - atreRight.x * 0.9, y: ATRE.y + 0.55, z: pz - atreRight.y * 0.9, sx: 0.7, sy: 0.9, sz: 0.7 });
-    collision.addBoxCenter(px, pz, 0.8, 2.4, 'atre-bench');
+  // ---- 通路のベンチ（白いスラット＋緑のフレーム）と白い植木鉢 ----
+  const benchItems: InstanceItem[] = [];
+  const benchLegItems: InstanceItem[] = [];
+  const planterPots: InstanceItem[] = [];
+  const planterItems: InstanceItem[] = [];
+  for (const s of [30, 62, 96, 126]) {
+    const side = s % 2 === 0 ? 1 : -1;
+    const p = atrePoint(s, side * (ATRE.halfW - 1.2));
+    benchItems.push({ x: p.x, y: ATRE.y + 0.46, z: p.z, sx: 0.55, sy: 0.1, sz: 2.2, rotY: rotYBeam });
+    for (const off of [-0.82, 0.82]) {
+      const q = atrePoint(s + off, side * (ATRE.halfW - 1.2));
+      benchLegItems.push({ x: q.x, y: ATRE.y + 0.22, z: q.z, sx: 0.6, sy: 0.44, sz: 0.08, rotY: rotYBeam });
+    }
+    collision.addBoxCenter(p.x, p.z, 0.8, 2.4, 'atre-bench');
+    // 白い陶器風の植木鉢とグリーン
+    const q = atrePoint(s + 2.6, side * (ATRE.halfW - 1.25));
+    planterPots.push({ x: q.x, y: ATRE.y + 0.32, z: q.z, sx: 0.36, sy: 0.64, sz: 0.36 });
+    planterItems.push({ x: q.x, y: ATRE.y + 0.98, z: q.z, sx: 0.5, sy: 0.62, sz: 0.5 });
+    collision.addBoxCenter(q.x, q.z, 0.75, 0.75, 'atre-planter');
   }
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.wood, benchItems, 'atre-benches');
-  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.foliage, planterItems, 'atre-planters');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, benchItems, 'atre-benches');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.tealMetal, benchLegItems, 'atre-bench-legs');
+  addInstances(scene, new THREE.CylinderGeometry(1, 0.82, 1, 12), mats.creamStone, planterPots, 'atre-planter-pots');
+  addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, planterItems, 'atre-planters');
 
-  // 案内サイン（GARDEN GATE 3F）を通路の要所に（入口上部・中ほど・JR 手前）
+  // ---- 吊り下げバナー（青と赤の創作ポスターを縦旗として通路に吊るす） ----
+  {
+    const banners: [number, number, THREE.Material][] = [
+      [30, 1, mats.posterBlue],
+      [50, -1, mats.posterRed],
+      [76, 1, mats.posterRed],
+      [104, -1, mats.posterBlue],
+      [124, 1, mats.posterBlue],
+    ];
+    for (const [s, side, mat] of banners) {
+      const p = atrePoint(s, side * (ATRE.halfW - 1.05));
+      addPlane(scene, mat, 0.7, 1.92, p.x, ATRE.y + 2.66, p.z, Math.atan2(-atreDir.x, -atreDir.y), 0, 'atre-hanging-banner');
+      // 吊り下げ用のバーと細いロッド
+      const pp = atrePoint(s, side * (ATRE.halfW - 0.72));
+      addBox(scene, { material: mats.metalDark, cx: pp.x, cz: pp.z, sx: 0.08, sy: 0.06, sz: 1.25, y0: ATRE.y + 3.62, y1: ATRE.y + 3.68, rotY: rotYBeam, name: 'atre-banner-bar' });
+      for (const lat of [-0.3, 0.3]) {
+        const rp = atrePoint(s, side * (ATRE.halfW - 1.05) + lat);
+        addBox(scene, { material: mats.metalDark, cx: rp.x, cz: rp.z, sx: 0.03, sy: 0.55, sz: 0.03, y0: ATRE.y + 3.65, y1: ATRE.y + 4.2, name: 'atre-banner-rod' });
+      }
+    }
+  }
+  // ---- ひまわりのような花かごのアクセント（映像のアトレの花飾りに着想を得た創作） ----
+  {
+    const p = atrePoint(66, 2.55);
+    addBox(scene, { material: mats.woodDark, cx: p.x, cz: p.z, sx: 0.5, sy: 0.34, sz: 0.5, y0: ATRE.y + 2.85, y1: ATRE.y + 3.19, rotY: rotYBeam, name: 'atre-flower-basket' });
+    const leafItems: InstanceItem[] = [];
+    const flowerItems: InstanceItem[] = [];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      leafItems.push({ x: p.x + Math.cos(a) * 0.38, y: ATRE.y + 3.08 + (i % 2) * 0.14, z: p.z + Math.sin(a) * 0.38, sx: 0.24, sy: 0.22, sz: 0.24 });
+      flowerItems.push({ x: p.x + Math.cos(a + 0.35) * 0.42, y: ATRE.y + 3.26 + (i % 3) * 0.11, z: p.z + Math.sin(a + 0.35) * 0.42, sx: 0.085, sy: 0.085, sz: 0.05, rotY: -a });
+    }
+    addInstances(scene, new THREE.IcosahedronGeometry(1, 0), mats.foliageLit, leafItems, 'atre-flower-leaves');
+    addInstances(scene, new THREE.SphereGeometry(1, 8, 6), mats.glowGold, flowerItems, 'atre-flower-blossoms');
+    for (const lat of [-0.2, 0.2]) {
+      addBox(scene, { material: mats.metalDark, cx: p.x + atreDir.x * lat * 0, cz: p.z + atreDir.y * lat * 0, sx: 0.03, sy: 1.25, sz: 0.03, y0: ATRE.y + 3.2, y1: ATRE.y + 4.4, name: 'atre-flower-basket-rod' });
+    }
+  }
+
+  // ---- 案内サイン（ブルゴーニュの吊り下げサイン）と店先のメニュー看板 ----
   const addOverheadSign = (sPos: number, key: string, width = 5.2, height = 1.25): void => {
     const cx = ATRE.x1 + atreDir.x * sPos;
     const cz = ATRE.z1 + atreDir.y * sPos;
-    addSign(scene, mats[`sign_${key}`], width, height, cx, ATRE.y + 3.65, cz, Math.atan2(-atreDir.x, -atreDir.y), `sign-${key}-${Math.round(sPos)}`);
-    // 吊り下げ用の細いロッド
+    addSign(scene, mats[`sign_${key}`], width, height, cx, ATRE.y + 3.3, cz, Math.atan2(-atreDir.x, -atreDir.y), `sign-${key}-${Math.round(sPos)}`);
     for (const side of [-1, 1]) {
       addBox(scene, {
         material: mats.metalDark,
-        cx: cx + atreRight.x * side * width * 0.38,
-        cz: cz + atreRight.y * side * width * 0.38,
-        sx: 0.05,
-        sz: 0.05,
-        y0: ATRE.y + 3.65 + height * 0.5,
-        y1: ATRE.y + atreCeilH,
+        cx: cx + atreRight.x * side * width * 0.36,
+        cz: cz + atreRight.y * side * width * 0.36,
+        sx: 0.04,
+        sz: 0.04,
+        y0: ATRE.y + 3.3 + height * 0.5,
+        y1: ATRE.y + 4.18,
       });
     }
-    ctx.addSparkle(cx, ATRE.y + 3.9, cz);
+    ctx.addSparkle(cx, ATRE.y + 3.72, cz);
   };
-  addOverheadSign(14, 'gardenGate', 5.6, 1.4);
-  addOverheadSign(72, 'gardenGate', 4.6, 1.15);
-  addOverheadSign(122, 'eastGate', 4.6, 1.15);
-  // 店先の足元を彩る小プランターとメニュー看板（インスタンス）
-  const menuItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
+  addOverheadSign(14, 'gardenGate', 5.8, 1.35);
+  addOverheadSign(68, 'gardenGate', 4.6, 1.12);
+  addOverheadSign(120, 'eastGate', 4.6, 1.12);
+  // 店先の足元を彩るメニュー看板
+  const menuItems: InstanceItem[] = [];
   for (const sPos of [20, 44, 68, 92, 110]) {
     for (const side of [-1, 1]) {
-      const off = side * (ATRE.halfW - 0.75);
-      menuItems.push({
-        x: ATRE.x1 + atreDir.x * sPos + atreRight.x * off,
-        y: ATRE.y + 0.55,
-        z: ATRE.z1 + atreDir.y * sPos + atreRight.y * off,
-        sx: 0.08,
-        sy: 1.1,
-        sz: 0.55,
-        rotY: rotYBeam,
-      });
+      const p = atrePoint(sPos, side * (ATRE.halfW - 0.72));
+      menuItems.push({ x: p.x, y: ATRE.y + 0.55, z: p.z, sx: 0.08, sy: 1.1, sz: 0.55, rotY: rotYBeam });
     }
   }
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, menuItems, 'atre-menu-stands');
@@ -498,8 +590,26 @@ export function buildStation(ctx: WorldContext): void {
   void gateS;
   // 改札の位置（右手の壁際）
   const gateCenter = { x: 104.0, z: 132.0 };
-  // 袖壁と改札ブース（壁から通路側へ少し張り出す）
-  addBox(scene, { material: mats.concreteDark, cx: 102.4, cz: 135.2, sx: 5.2, sz: 2.6, y0: ATRE.y, y1: ATRE.y + 0.95, rotY: rotYBeam, name: 'jr-gate-booth' });
+  // 袖壁と改札ブース（壁から通路側へ少し張り出す。明るい石調＋木の天板）
+  addBox(scene, { material: mats.creamStone, cx: 102.4, cz: 135.2, sx: 5.2, sz: 2.6, y0: ATRE.y, y1: ATRE.y + 0.95, rotY: rotYBeam, name: 'jr-gate-booth' });
+  addBox(scene, { material: mats.woodDark, cx: 102.4, cz: 135.2, sx: 5.45, sz: 2.8, y0: ATRE.y + 0.95, y1: ATRE.y + 1.05, rotY: rotYBeam, name: 'jr-gate-booth-top' });
+  // 路線図ライトボックス（右壁・JR のりば案内風の創作マップ）
+  {
+    const rp = atrePoint(101, ATRE.halfW - 0.14);
+    const rotFace = Math.atan2(-atreRight.x, -atreRight.y);
+    addBox(scene, { material: mats.metalDark, cx: rp.x, cz: rp.z, sx: 4.64, sy: 2.34, sz: 0.1, y0: ATRE.y + 1.18, y1: ATRE.y + 3.52, rotY: rotYBeam, name: 'jr-route-map-frame' });
+    addPlane(scene, mats.railMap, 4.4, 2.1, rp.x - atreRight.x * 0.08, ATRE.y + 2.35, rp.z - atreRight.y * 0.08, rotFace, 0, 'jr-route-map');
+    ctx.addSparkle(rp.x - atreRight.x * 0.4, ATRE.y + 3.0, rp.z - atreRight.y * 0.4);
+  }
+  // 券売機（青と白の明るい自販機風。右壁に 3 台）
+  for (const s of [90.2, 91.8, 93.4]) {
+    const mp = atrePoint(s, ATRE.halfW - 0.68);
+    const rotFace = Math.atan2(-atreRight.x, -atreRight.y);
+    addBox(scene, { material: mats.creamStone, cx: mp.x, cz: mp.z, sx: 0.56, sy: 1.86, sz: 1.12, y0: ATRE.y, y1: ATRE.y + 1.86, rotY: rotYBeam, name: 'jr-ticket-machine' });
+    addBox(scene, { material: mats.tealMetal, cx: mp.x, cz: mp.z, sx: 0.6, sy: 0.16, sz: 1.16, y0: ATRE.y + 1.86, y1: ATRE.y + 2.02, rotY: rotYBeam, name: 'jr-ticket-machine-top' });
+    addPlane(scene, mats.glowWarm, 0.7, 0.34, mp.x - atreRight.x * 0.3, ATRE.y + 1.42, mp.z - atreRight.y * 0.3, rotFace, 0, 'jr-ticket-display');
+    addPlane(scene, mats.glowBlue, 0.7, 0.56, mp.x - atreRight.x * 0.3, ATRE.y + 0.92, mp.z - atreRight.y * 0.3, rotFace, 0, 'jr-ticket-screen');
+  }
   // 改札機の列（インスタンス）
   const gateItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rotY?: number }[] = [];
   const gateLeds: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number }[] = [];
@@ -512,6 +622,15 @@ export function buildStation(ctx: WorldContext): void {
   }
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalLight, gateItems, 'jr-gates');
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowBlue, gateLeds, 'jr-gate-leds');
+  // 改札機の前面に緑の進行アロー（映像の JR 改札の IC 指示灯に合わせた創作）
+  const gateArrowItems: { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number }[] = [];
+  for (let i = 0; i < 5; i++) {
+    const along = (i - 2) * 1.35;
+    const gx = gateCenter.x + atreDir.x * along + atreRight.x * 1.0;
+    const gz2 = gateCenter.z + atreDir.y * along + atreRight.y * 1.0;
+    gateArrowItems.push({ x: gx - atreRight.x * 0.2, y: ATRE.y + 0.98, z: gz2 - atreRight.y * 0.2, sx: 0.06, sy: 0.1, sz: 0.46 });
+  }
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowGreen, gateArrowItems, 'jr-gate-arrows');
   // 改札の上のサイン（壁面に沿って）
   const gateSignX = 102.2 + atreDir.x * 6.7;
   const gateSignZ = 133.4 + atreDir.y * 6.7;

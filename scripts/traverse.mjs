@@ -60,7 +60,7 @@ function findChromiumExecutable() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// スカイウォークは歩行帯（右法線方向 +2.6m）を通る。OSM 線形の折れ曲がり 2 ヶ所は中心付近にウェイポイントを置く
+// スカイウォークはベルト外側の歩行帯（右法線方向 +3.1m）を通る。OSM 線形の折れ曲がり 2 ヶ所は中心付近にウェイポイントを置く
 const SW = [[115.8, 152.7], [186.0, 312.8], [204.0, 305.1], [264.7, 444.5], [269.4, 448.6]];
 function offsetPoint(a, b, t, lateral) {
   const dx = b[0] - a[0];
@@ -73,13 +73,13 @@ function offsetPoint(a, b, t, lateral) {
 const swWp = [];
 {
   const len1 = Math.hypot(SW[1][0] - SW[0][0], SW[1][1] - SW[0][1]);
-  for (const s of [25, 65, 110, 155]) swWp.push([...offsetPoint(SW[0], SW[1], s / len1, 2.6), 1.9, `D:スカイウォーク${swWp.length + 1}`]);
+  for (const s of [25, 65, 110, 155]) swWp.push([...offsetPoint(SW[0], SW[1], s / len1, 3.1), 1.9, `D:スカイウォーク${swWp.length + 1}`]);
   swWp.push([186.0, 313.5, 2.0, 'D:スカイウォーク折れ曲がり(1)']);
-  swWp.push([...offsetPoint(SW[1], SW[2], 0.5, 2.6), 2.0, `D:スカイウォーク${swWp.length + 1}`]);
+  swWp.push([...offsetPoint(SW[1], SW[2], 0.5, 0), 2.0, `D:スカイウォーク${swWp.length + 1}`]);
   swWp.push([204.0, 305.8, 2.0, 'D:スカイウォーク折れ曲がり(2)']);
   const len3 = Math.hypot(SW[3][0] - SW[2][0], SW[3][1] - SW[2][1]);
-  for (const s of [22, 55, 90, 125, 146]) swWp.push([...offsetPoint(SW[2], SW[3], s / len3, 2.6), 1.9, `D:スカイウォーク${swWp.length + 1}`]);
-  swWp.push([...offsetPoint(SW[3], SW[4], 0.55, 2.2), 1.8, 'D:スカイウォーク終点手前']);
+  for (const s of [22, 55, 90, 125, 146]) swWp.push([...offsetPoint(SW[2], SW[3], s / len3, 3.1), 1.9, `D:スカイウォーク${swWp.length + 1}`]);
+  swWp.push([...offsetPoint(SW[3], SW[4], 0.55, 3.0), 1.8, 'D:スカイウォーク終点手前']);
 }
 
 // [x, z, tolerance, label]

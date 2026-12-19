@@ -94,6 +94,23 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     props.addTopiary(470.0, 562.0, G, 1.9);
     props.addTopiary(506.5, 563.0, G, 1.8);
     props.addTopiary(500.5, 580.5, G, 1.9);
+    // テラコッタの植木鉢（シャトー広場の彩り）
+    {
+      const potSpots: [number, number][] = [[469.0, 556.5], [510.0, 566.5], [496.0, 570.5], [457.5, 563.0]];
+      const pots: InstanceItem[] = [];
+      const shrubs: InstanceItem[] = [];
+      for (const [x, z] of potSpots) {
+        pots.push({ x, y: G + 0.28, z, sx: 0.38, sy: 0.56, sz: 0.38 });
+        shrubs.push({ x, y: G + 0.82, z, sx: 0.44, sy: 0.42, sz: 0.44 });
+        ctx.addSparkle(x, G + 0.9, z);
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 + 0.4;
+          ctx.addGold(x + Math.cos(a) * 0.3, G + 0.96 + (k % 2) * 0.05, z + Math.sin(a) * 0.3);
+        }
+      }
+      addInstances(scene, new THREE.CylinderGeometry(1, 0.78, 1, 12), mats.brick, pots, 'chateau-plaza-flower-pots');
+      addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, shrubs, 'chateau-plaza-potted-shrubs');
+    }
     // ストリングライト（シャトー正面からマルシェへ）
     const strand = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, sag: number, n = 22): void => {
       for (let i = 0; i <= n; i++) {

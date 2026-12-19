@@ -327,9 +327,9 @@ async function main() {
       const nx = -0.916;
       const nz = 0.4012;
       return {
-        forward: { x: cx + nx * 0.8, z: cz + nz * 0.8 },
-        walk: { x: cx + nx * 2.6, z: cz + nz * 2.6 },
-        backward: { x: cx - nx * 0.8, z: cz - nz * 0.8 },
+        forward: { x: cx + nx * 1.8, z: cz + nz * 1.8 },
+        walk: { x: cx + nx * 0.0, z: cz + nz * 0.0 },
+        backward: { x: cx - nx * 1.8, z: cz - nz * 1.8 },
       };
     });
     const yaw = (Math.atan2(0.4012, -0.916) * 180) / Math.PI;
@@ -359,6 +359,17 @@ async function main() {
     const dBack = Math.hypot(s1.x - s0.x, s1.z - s0.z);
     check('復路レーンは駅方向へ自動で進む', s0.onBelt && s0.beltLane === 'backward' && dBack > 0.2, `移動 ${dBack.toFixed(2)}m lane=${s0.beltLane}`);
 
+    // 折れ曲がりランディング（ベルト停止区間）では自動移動しない
+    {
+      const landX = 195.0, landZ = 309.0;
+      await page.evaluate(([x, z]) => window.__ew.teleport(x, z, 88, 0), [landX, landZ]);
+      await sleep(300);
+      s0 = await page.evaluate(() => window.__ew.getSnapshot());
+      await sleep(500);
+      s1 = await page.evaluate(() => window.__ew.getSnapshot());
+      const dLand = Math.hypot(s1.x - s0.x, s1.z - s0.z);
+      check('折れ曲がりランディングでは動く歩道が止まる', s0.onBelt === false && dLand < 0.08 && s0.area?.zone === 'D', `移動 ${dLand.toFixed(3)}m zone=${s0.area?.zone}`);
+    }
     // エスカレーターの自動搬送
     await page.evaluate(() => window.__ew.teleport(18, 14.1, 129, 0));
     await sleep(300);
@@ -399,7 +410,11 @@ async function main() {
     const heroToShoot = Math.min(heroCount, 11);
     for (let i = 0; i < heroToShoot; i++) {
       await page.evaluate((idx) => window.__ew.jumpHero(idx), i);
-      await sleep(280);
+      // SwiftShader では 1 フレームの描画に時間がかかることがあるため、
+      // 固定待ちではなく描画フレームの完了を待ってからピクセル統計を取る
+      await waitFrames(page, 3);
+      await sleep(120);
+      await waitFrames(page, 1);
       const stats = await page.evaluate(() => window.__ew.getFrameStats());
       heroStats.push({ i: i + 1, ...stats });
       const okPixels = stats && stats.mean > 8 && stats.std > 4 && stats.nan === 0 && stats.nonDarkRatio > 0.02;

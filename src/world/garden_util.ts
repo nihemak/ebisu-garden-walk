@@ -315,3 +315,98 @@ export function addPavingPlane(
   scene.add(mesh);
   return mesh;
 }
+
+/**
+ * ポリラインに沿って、オフセット offA（高さ yA）とオフセット offB（高さ yB）を結ぶ帯（傾斜した天井・屋根面）を作る。
+ * pts の頂点ごとにマイター補正された左右オフセットを使うので、折れ曲がりにも追従する。
+ */
+export function addBandStrip(
+  scene: THREE.Object3D,
+  pts: Vec2[],
+  offA: number,
+  yA: number,
+  offB: number,
+  yB: number,
+  material: THREE.Material,
+  name: string,
+  uvScaleV = 4,
+): THREE.Mesh {
+  const A = offsetPolyline(pts, offA);
+  const B = offsetPolyline(pts, offB);
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let cum = 0;
+  for (let i = 0; i < pts.length; i++) {
+    if (i > 0) cum += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    positions.push(A[i].x, yA, A[i].z, B[i].x, yB, B[i].z);
+    uvs.push(0, cum / uvScaleV, 1, cum / uvScaleV);
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = i * 2;
+    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.name = name;
+  scene.add(mesh);
+  return mesh;
+}
+
+/** 左（進行方向に対して左）へ offset だけずらしたポリライン（マイター補正つき） */
+export function offsetPolyline(pts: Vec2[], offset: number): Vec2[] {
+  const n = pts.length;
+  const segs: Vec2[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dx = pts[i + 1].x - pts[i].x;
+    const dz = pts[i + 1].z - pts[i].z;
+    const l = Math.hypot(dx, dz) || 1e-6;
+    segs.push({ x: dz / l, z: -dx / l }); // 左法線
+  }
+  const out: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    if (i === 0) out.push({ x: pts[0].x + segs[0].x * offset, z: pts[0].z + segs[0].z * offset });
+    else if (i === n - 1) out.push({ x: pts[n - 1].x + segs[n - 2].x * offset, z: pts[n - 1].z + segs[n - 2].z * offset });
+    else {
+      const a = segs[i - 1];
+      const b = segs[i];
+      let nx = a.x + b.x;
+      let nz = a.z + b.z;
+      const l = Math.hypot(nx, nz) || 1e-6;
+      nx /= l;
+      nz /= l;
+      const dot = nx * b.x + nz * b.z;
+      const scale = dot > 0.2 ? 1 / dot : 1;
+      out.push({ x: pts[i].x + nx * offset * scale, z: pts[i].z + nz * offset * scale });
+    }
+  }
+  return out;
+}
+
+/** 2 点間を結ぶ角材をクォータニオンで配置する（天井のリブ・垂木・梁用） */
+export function addChordBox(
+  scene: THREE.Object3D,
+  p0: { x: number; y: number; z: number },
+  p1: { x: number; y: number; z: number },
+  thick: number,
+  tall: number,
+  material: THREE.Material,
+  name = 'chord',
+): THREE.Mesh | null {
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  const dz = p1.z - p0.z;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-4) return null;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, tall, thick), material);
+  mesh.position.set((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
+  mesh.scale.set(len, 1, 1);
+  mesh.name = name;
+  scene.add(mesh);
+  return mesh;
+}

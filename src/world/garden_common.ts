@@ -292,8 +292,9 @@ export class GardenProps {
     addInstances(scene, new THREE.SphereGeometry(1, 12, 8), mats.glowSoft, this.lampGlobes, 'garden-lamp-globes');
     addInstances(scene, boxGeo, mats.metalDark, this.lampArms, 'garden-lamp-arms');
     // ベンチ
-    addInstances(scene, boxGeo, mats.wood, this.benchSeats, 'garden-bench-seats');
-    addInstances(scene, boxGeo, mats.metalDark, this.benchLegs, 'garden-bench-legs');
+    // 映像の白いスラット＋緑のフレームのベンチに合わせる
+    addInstances(scene, boxGeo, mats.creamStone, this.benchSeats, 'garden-bench-seats');
+    addInstances(scene, boxGeo, mats.tealMetal, this.benchLegs, 'garden-bench-legs');
     // 人々
     addInstances(scene, new THREE.CylinderGeometry(0.5, 0.62, 1, 8), instColor, this.bodies, 'garden-people-bodies');
     addInstances(scene, new THREE.SphereGeometry(0.5, 10, 8), instColor, this.heads, 'garden-people-heads');

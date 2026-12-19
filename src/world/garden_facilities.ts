@@ -52,14 +52,87 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       addBlock(scene, { cx: x, cz: z, sx: w, sz: d, y0: G + 12.6, y1: G + 13.6, rotY: -Math.PI / 4, material: mats.glassRoof, name: 'center-plaza-roof-skylight' });
       addBox(scene, { material: mats.glowSoft, cx: x, cz: z, sx: w * 0.7, sy: 0.08, sz: d * 0.6, y0: G + 13.6, y1: G + 13.68, rotY: -Math.PI / 4, name: 'center-plaza-skylight-glow' });
     }
-    // 時計広場に面する北西の店先と看板
+    // 時計広場に面するローズピンクのアーチ玄関（映像の CENTER PLAZA 入口に着想を得た創作）
     {
-      const a = { x: 372.0, z: 476.0 };
-      const b = { x: 388.0, z: 494.0 };
-      const n = { x: -0.66, z: -0.75 };
-      addLitWindows(scene, { a, b, nx: n.x, nz: n.z, y: G + 2.7, height: 3.8, count: 2, material: mats.shop_hinata, margin: 0.9, offset: 0.3, aspect: 1.2, name: 'center-plaza-nw-shop' });
-      addGardenSign(ctx, 'centerPlaza', 4.4, 1.1, 376.0 + n.x * 0.6, G + 6.1, 474.0 + n.z * 0.6, Math.atan2(n.x, n.z));
-      ctx.addSparkle(379.5 + n.x, G + 6.1, 478.5 + n.z);
+      const O = { x: 381.9, z: 483.15 }; // SW ファサードの中点（壁面上）
+      const T = { x: 0.72, z: 0.71 }; // ファサードの接線（南東向き）
+      const n = { x: -0.69, z: 0.72 }; // 南西（広場）向きの外向き法線
+      const rotN = Math.atan2(n.x, n.z);
+      const at = (d: number, out: number, y: number): { x: number; y: number; z: number } => ({ x: O.x + T.x * d + n.x * out, y, z: O.z + T.z * d + n.z * out });
+      // ローズピンクの石の柱（左右）
+      for (const d of [-2.75, 2.75]) {
+        const c = at(d, 0.38, G + 2.25);
+        addBox(scene, { material: mats.pinkStone, cx: c.x, cz: c.z, sx: 0.95, sz: 0.95, y0: G, y1: G + 4.5, rotY: rotN, name: 'center-plaza-portal-column' });
+        addBox(scene, { material: mats.creamStone, cx: c.x, cz: c.z, sx: 1.2, sz: 1.2, y0: G, y1: G + 0.45, rotY: rotN, name: 'center-plaza-portal-column-base' });
+        addBox(scene, { material: mats.creamStone, cx: c.x, cz: c.z, sx: 1.16, sz: 1.16, y0: G + 4.28, y1: G + 4.55, rotY: rotN, name: 'center-plaza-portal-column-cap' });
+        // 白い球の街灯（映像の丸いグローブランプ）
+        for (const dd of [-0.62, 0.0, 0.62]) {
+          const lampP = at(d + dd, 0.92, G + 4.62);
+          const globe = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), mats.glowSoft);
+          globe.position.set(lampP.x, lampP.y, lampP.z);
+          globe.name = 'center-plaza-portal-globe';
+          scene.add(globe);
+          ctx.addSparkle(lampP.x, lampP.y, lampP.z);
+        }
+      }
+      // アーチ（ローズピンクの半円リングと、その上のバランス石材）
+      {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(2.75, 0.32, 8, 28, Math.PI), mats.pinkStone);
+        const ap = at(0, 0.38, G + 4.5);
+        arch.position.set(ap.x, ap.y, ap.z);
+        arch.rotation.y = rotN;
+        arch.name = 'center-plaza-portal-arch';
+        scene.add(arch);
+        // 迫り石風のアクセント
+        addBox(scene, { material: mats.creamStone, cx: at(0, 0.44, G + 7.62).x, cz: at(0, 0.44, G + 7.62).z, sx: 0.78, sy: 0.62, sz: 0.34, y0: G + 7.31, y1: G + 7.93, rotY: rotN, name: 'center-plaza-keystone' });
+      }
+      // フリーズ（看板を載せる石の帯）
+      addBox(scene, { material: mats.pinkStone, cx: at(0, 0.46, G + 5.1).x, cz: at(0, 0.46, G + 5.1).z, sx: 7.0, sy: 0.95, sz: 0.95, y0: G + 4.62, y1: G + 5.57, rotY: rotN, name: 'center-plaza-portal-frieze' });
+      addBox(scene, { material: mats.creamStone, cx: at(0, 0.48, G + 5.66).x, cz: at(0, 0.48, G + 5.66).z, sx: 7.6, sy: 0.26, sz: 1.12, y0: G + 5.53, y1: G + 5.79, rotY: rotN, name: 'center-plaza-portal-cornice' });
+      {
+        const sp = at(0, 0.985, G + 5.12);
+        addGardenSign(ctx, 'centerPlaza', 4.9, 0.86, sp.x, sp.y, sp.z, rotN);
+      }
+      // ガラス戸の入口と木枠の扉
+      {
+        const gp = at(0, 0.16, G + 1.78);
+        addPlane(scene, mats.glowWarm, 4.45, 3.42, gp.x, gp.y, gp.z, rotN, 0, 'center-plaza-portal-doors');
+        for (const d of [-2.3, 0, 2.3]) {
+          const f = at(d, 0.22, G + 1.85);
+          addBox(scene, { material: mats.woodDark, cx: f.x, cz: f.z, sx: 0.14, sz: 0.14, y0: G, y1: G + 3.6, rotY: rotN, name: 'center-plaza-door-frame' });
+        }
+        const tr = at(0, 0.22, G + 3.55);
+        addBox(scene, { material: mats.woodDark, cx: tr.x, cz: tr.z, sx: 5.5, sy: 0.16, sz: 0.16, y0: G + 3.45, y1: G + 3.61, rotY: rotN, name: 'center-plaza-door-transom' });
+      }
+      // 緑の日除け（オーニング）と、その下の暖色の窓（左右に 3 つずつ）
+      for (const d of [-12.3, -9.2, -6.1, 6.1, 9.2, 12.3]) {
+        const aw = at(d, 0.88, G + 3.98);
+        addBox(scene, { material: mats.tealMetal, cx: aw.x, cz: aw.z, sx: 2.45, sy: 0.13, sz: 1.2, y0: G + 3.86, y1: G + 3.99, rotY: rotN, name: 'center-plaza-green-awning' });
+        const vp = at(d, 1.46, G + 3.82);
+        addBox(scene, { material: mats.tealMetal, cx: vp.x, cz: vp.z, sx: 2.45, sy: 0.32, sz: 0.06, y0: G + 3.55, y1: G + 3.87, rotY: rotN, name: 'center-plaza-awning-valance' });
+        const wp = at(d, 0.1, G + 2.05);
+        addPlane(scene, mats.glowWarm, 2.05, 2.5, wp.x, wp.y, wp.z, rotN, 0, 'center-plaza-lit-window');
+        addBox(scene, { material: mats.creamStone, cx: at(d, 0.16, G + 0.55).x, cz: at(d, 0.16, G + 0.55).z, sx: 2.2, sy: 0.8, sz: 0.34, y0: G + 0.25, y1: G + 1.05, rotY: rotN, name: 'center-plaza-window-planter' });
+        addBox(scene, { material: mats.foliageLit, cx: at(d, 0.25, G + 1.15).x, cz: at(d, 0.25, G + 1.15).z, sx: 2.0, sy: 0.42, sz: 0.42, y0: G + 0.94, y1: G + 1.36, rotY: rotN, name: 'center-plaza-window-hedge' });
+      }
+      // 屋上のドーム（ローズピンクのドラムと淡いクリームの丸屋根）
+      {
+        const dx = 386.0;
+        const dz = 462.5;
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.25, 1.25, 24), mats.pinkStone);
+        drum.position.set(dx, G + 13.2, dz);
+        drum.name = 'center-plaza-dome-drum';
+        scene.add(drum);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(3.0, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mats.creamStone);
+        dome.position.set(dx, G + 13.8, dz);
+        dome.scale.y = 0.85;
+        dome.name = 'center-plaza-dome';
+        scene.add(dome);
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mats.glowGold);
+        finial.position.set(dx, G + 16.5, dz);
+        scene.add(finial);
+        ctx.addSparkle(dx, G + 16.5, dz);
+      }
     }
     // シャトー広場に面する南東ウィングの店先
     {
@@ -183,6 +256,54 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       addLitWindows(scene, { a: { x: 449.5, z: 472.0 }, b: { x: 474.0, z: 491.0 }, nx: -0.74, nz: 0.67, y: G + 8.4, height: 2.6, count: 4, material: mats.glowSoft, margin: 1.4, offset: 0.14, aspect: 1.05, name: 'brewery-upper-window' });
       // サイン
       addGardenSign(ctx, 'brewery', 5.2, 1.3, 459.5 - 0.74 * 0.65, G + 6.5, 480.5 + 0.67 * 0.65, Math.atan2(-0.74, 0.67));
+      // 大きな半円アーチ窓と丸い飾り（映像の赤レンガのブリュワリー風ファサードに着想を得た創作）
+      {
+        const nx = -0.74;
+        const nz = 0.67;
+        const mx = 461.75;
+        const mz = 481.5;
+        const rotN = Math.atan2(nx, nz);
+        const ax = mx + nx * 0.24;
+        const az = mz + nz * 0.24;
+        // 半円アーチのガラス窓（外枠＋内側の暖色の明かり）
+        const archGlass = new THREE.Mesh(new THREE.CircleGeometry(2.5, 28, 0, Math.PI), mats.glassRoof);
+        archGlass.position.set(ax, G + 11.4, az);
+        archGlass.rotation.y = rotN;
+        archGlass.name = 'brewery-arch-window';
+        scene.add(archGlass);
+        const archGlow = new THREE.Mesh(new THREE.CircleGeometry(2.1, 24, 0, Math.PI), mats.glowWarm);
+        archGlow.position.set(ax + nx * 0.02, G + 11.4, az + nz * 0.02);
+        archGlow.rotation.y = rotN;
+        archGlow.name = 'brewery-arch-window-glow';
+        scene.add(archGlow);
+        // アーチの迫り石風フレーム（白い石の半円リング）
+        const archRing = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.2, 6, 28, Math.PI), mats.creamStone);
+        archRing.position.set(ax + nx * 0.06, G + 11.4, az + nz * 0.06);
+        archRing.rotation.y = rotN;
+        archRing.name = 'brewery-arch-frame';
+        scene.add(archRing);
+        // 縦の窓枠（ガラスを 3 分割）と敷居
+        for (const off of [-0.85, 0, 0.85]) {
+          addBox(scene, { material: mats.creamStone, cx: ax + 0.79 * off + nx * 0.08, cz: az + 0.61 * off + nz * 0.08, sx: 0.12, sy: 2.5, sz: 0.14, y0: G + 8.9, y1: G + 11.4, rotY: Math.atan2(0.613, 0.79), name: 'brewery-arch-mullion' });
+        }
+        // 丸い飾り（ロゼット）と真鍮の中心
+        const ros = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.17, 8, 24), mats.creamStone);
+        ros.position.set(mx + nx * 0.36, G + 15.9, mz + nz * 0.36);
+        ros.rotation.y = rotN;
+        ros.name = 'brewery-round-ornament';
+        scene.add(ros);
+        const rosCore = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mats.glowGold);
+        rosCore.position.set(mx + nx * 0.4, G + 15.9, mz + nz * 0.4);
+        rosCore.scale.z = 0.35;
+        rosCore.rotation.y = rotN;
+        rosCore.name = 'brewery-round-ornament-core';
+        scene.add(rosCore);
+        ctx.addSparkle(rosCore.position.x, rosCore.position.y, rosCore.position.z);
+        // 足元の石の台座と敷居（映像の石の台座に着想を得た創作）
+        const rotT = -Math.atan2(0.613, 0.79);
+        addBox(scene, { material: mats.creamStone, cx: mx + nx * 0.32, cz: mz + nz * 0.32, sx: 12.4, sy: 0.62, sz: 0.68, y0: G, y1: G + 0.62, rotY: rotT, name: 'brewery-plinth' });
+        addBox(scene, { material: mats.stoneLight, cx: mx + nx * 0.5, cz: mz + nz * 0.5, sx: 13.2, sy: 0.3, sz: 1.2, y0: G, y1: G + 0.3, rotY: rotT, name: 'brewery-plinth-step' });
+      }
       // 銅の仕込み釜（3 基）を入口前の小広場に置く
       const copper = sharedMat('copper', () => new THREE.MeshStandardMaterial({ color: '#b97336', roughness: 0.32, metalness: 0.78, emissive: '#5a2c10', emissiveIntensity: 0.55 }));
       const copperBand = sharedMat('copperBand', () => new THREE.MeshStandardMaterial({ color: '#e0b060', roughness: 0.3, metalness: 0.7, emissive: '#6b4818', emissiveIntensity: 0.5 }));

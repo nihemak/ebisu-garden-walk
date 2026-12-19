@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import {
   makeBeltTexture,
   makeBrickTexture,
+  makeBrownDiamondFloorTexture,
+  makeCheckerFloorTexture,
+  makeFanCobbleTexture,
+  makePosterTexture,
+  makeRailMapTexture,
   makeCanvasTexture,
   makeCityBlockTexture,
   makeClockFaceTexture,
@@ -18,6 +23,12 @@ export interface WorldTextures {
   dot: THREE.CanvasTexture;
   brickPaving: THREE.CanvasTexture;
   brickWall: THREE.CanvasTexture;
+  brownDiamondFloor: THREE.CanvasTexture;
+  checkerFloor: THREE.CanvasTexture;
+  posterSun: THREE.CanvasTexture;
+  posterBlue: THREE.CanvasTexture;
+  posterRed: THREE.CanvasTexture;
+  railMap: THREE.CanvasTexture;
   stonePaving: THREE.CanvasTexture;
   tileFloor: THREE.CanvasTexture;
   diamondFloor: THREE.CanvasTexture;
@@ -55,7 +66,14 @@ export function createWorldTextures(): WorldTextures {
     },
     { wrap: false },
   );
-  const brickPaving = makeBrickTexture(['#9a5a42', '#8a4d3a', '#a5654b', '#7d4433'], '#4c3d35', 17, 'paving');
+  // 赤レンガ調の扇状（ファン）コブル舗装（R2: 動画のガーデンプレイス舗装に合わせて刷新）
+  const brickPaving = makeFanCobbleTexture();
+  const brownDiamondFloor = makeBrownDiamondFloorTexture();
+  const checkerFloor = makeCheckerFloorTexture();
+  const posterSun = makePosterTexture('sun');
+  const posterBlue = makePosterTexture('blue');
+  const posterRed = makePosterTexture('red');
+  const railMap = makeRailMapTexture();
   const brickWall = makeBrickTexture(['#7d4634', '#8f523c', '#6f3d2e', '#955a42'], '#40342e', 31, 'wall');
   const stonePaving = makeCanvasTexture(256, 256, (ctx, w, h) => {
     const rng = { v: 0.5 };
@@ -207,7 +225,9 @@ export function createWorldTextures(): WorldTextures {
 
   const signDefs: Record<string, { text: string; sub?: string; bg?: string; fg?: string; accent?: string; w?: number; h?: number; font?: string }> = {
     exit1: { text: '1番出口', sub: '日比谷線 恵比寿駅', bg: '#1c2430', fg: '#fff0d4', accent: '#e8c482' },
-    gardenGate: { text: 'GARDEN GATE 3F', sub: 'JR東口改札 →  スカイウォーク', bg: '#1d2a2a', fg: '#f8eed8', accent: '#d8bd85' },
+    gardenGate: { text: 'GARDEN GATE 3F', sub: 'JR東口改札 → スカイウォーク', bg: '#6e1f3d', fg: '#fff0dc', accent: '#f2d39a' },
+    skyBanner: { text: 'WINTER GARDEN WALK', sub: '恵比寿ガーデンプレイス', bg: '#d8a13c', fg: '#2a190d', accent: '#7a2c1b' },
+    skywalkExit: { text: 'SKY WALK', sub: '恵比寿スカイウォーク', bg: '#1d4a42', fg: '#f3d391', accent: '#e0b860' },
     eastGate: { text: 'EAST GATE', sub: 'JR恵比寿駅 東口改札', bg: '#1b2633', fg: '#eaf2fb', accent: '#9cc2e4' },
     skywalk: { text: 'SKY WALK', sub: '恵比寿ガーデンプレイス方面', bg: '#1c3448', fg: '#f0f7ff', accent: '#9cc8ec' },
     gardenPlace: { text: 'GARDEN PLACE', sub: '恵比寿ガーデンプレイス', bg: '#2a1c18', fg: '#ffedcc', accent: '#e8be7e' },
@@ -257,6 +277,12 @@ export function createWorldTextures(): WorldTextures {
     dot,
     brickPaving,
     brickWall,
+    brownDiamondFloor,
+    checkerFloor,
+    posterSun,
+    posterBlue,
+    posterRed,
+    railMap,
     stonePaving,
     tileFloor,
     diamondFloor,
@@ -323,6 +349,12 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     glassTint: get('glassTint', () => new THREE.MeshStandardMaterial({ color: '#9cc4dd', roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })),
     glassDark: get('glassDark', () => new THREE.MeshStandardMaterial({ color: '#182331', roughness: 0.2, metalness: 0.4, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })),
     glassRoof: get('glassRoof', () => new THREE.MeshStandardMaterial({ color: '#a9c9e8', roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide, emissive: '#2a4666', emissiveIntensity: 0.5 })),
+    tealMetal: get('tealMetal', () => stdDS('#1c525d', 0.5, 0.38, { emissive: '#0f2e36', emissiveIntensity: 0.55 })),
+    // 動画を参考にした創作ポスター・路線図の自己発光パネル（低画質では非表示）
+    posterSun: get('posterSun', () => new THREE.MeshBasicMaterial({ map: tex.posterSun, color: '#ffffff' })),
+    posterBlue: get('posterBlue', () => new THREE.MeshBasicMaterial({ map: tex.posterBlue, color: '#ffffff' })),
+    posterRed: get('posterRed', () => new THREE.MeshBasicMaterial({ map: tex.posterRed, color: '#ffffff' })),
+    railMap: get('railMap', () => new THREE.MeshBasicMaterial({ map: tex.railMap, color: '#ffffff' })),
     // 発光・灯り（MeshBasic で夜を照らす）
     glowWarm: get('glowWarm', () => basic('#ffd08a')),
     glowGold: get('glowGold', () => basic('#ffc56b')),
@@ -369,6 +401,13 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
   }
   for (const k of ['aoi', 'flower', 'kasa', 'record', 'studio', 'toy']) {
     if (M[`shop_${k}`]) M[`shop_${k}`].userData.lowHide = true;
+  }
+  // R2 で追加した創作ポスター・路線図・バナーは低画質では間引く
+  for (const k of ['skyBanner', 'skywalkExit']) {
+    if (M[`sign_${k}`]) M[`sign_${k}`].userData.lowHide = true;
+  }
+  for (const k of ['posterSun', 'posterBlue', 'posterRed', 'railMap']) {
+    if (M[k]) M[k].userData.lowHide = true;
   }
   return M;
 }

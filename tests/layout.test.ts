@@ -153,25 +153,25 @@ describe('layout: 高さと順路', () => {
 });
 
 describe('layout: 動く歩道とエスカレーター', () => {
-  it('動く歩道の進行方向レーン（右法線 +0.8m）は前進、歩行帯では動かない', () => {
+  it('動く歩道の進行方向レーン（右法線 +1.8m）は前進、中央の歩行帯では動かない', () => {
     const p = pointAtS(SKYWALK_POINTS, 80);
     const nx = -p.tz;
     const nz = p.tx;
-    const forward = conveyorAt(p.x + nx * 0.8, p.z + nz * 0.8);
+    const forward = conveyorAt(p.x + nx * 1.8, p.z + nz * 1.8);
     expect(forward.onBelt).toBe(true);
     expect(forward.kind).toBe('beltForward');
     expect(forward.vx).toBeGreaterThan(0);
     expect(forward.vz).toBeGreaterThan(0);
-    const walk = conveyorAt(p.x + nx * 2.6, p.z + nz * 2.6);
+    const walk = conveyorAt(p.x + nx * 0.0, p.z + nz * 0.0);
     expect(walk.kind).toBeNull();
     expect(walk.onBelt).toBe(false);
   });
 
-  it('動く歩道の復路レーン（右法線 -0.8m）は駅方向へ進む', () => {
+  it('動く歩道の復路レーン（右法線 -1.8m）は駅方向へ進む', () => {
     const p = pointAtS(SKYWALK_POINTS, 80);
     const nx = -p.tz;
     const nz = p.tx;
-    const back = conveyorAt(p.x - nx * 0.8, p.z - nz * 0.8);
+    const back = conveyorAt(p.x - nx * 1.8, p.z - nz * 1.8);
     expect(back.onBelt).toBe(true);
     expect(back.kind).toBe('beltBackward');
     expect(back.vx).toBeLessThan(0);
@@ -182,7 +182,7 @@ describe('layout: 動く歩道とエスカレーター', () => {
     const p = pointAtS(SKYWALK_POINTS, 250);
     const nx = -p.tz;
     const nz = p.tx;
-    const forward = conveyorAt(p.x + nx * 0.8, p.z + nz * 0.8);
+    const forward = conveyorAt(p.x + nx * 1.8, p.z + nz * 1.8);
     expect(forward.kind).toBe('beltForward');
     expect(forward.vx).toBeGreaterThan(0.25);
     expect(forward.vz).toBeGreaterThan(0.5);
