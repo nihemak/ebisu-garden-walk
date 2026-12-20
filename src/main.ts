@@ -206,6 +206,18 @@ async function boot(): Promise<void> {
     });
   };
   markBloomObjects();
+  // R6: ブルーム抽出パスでは非発光の不透明メッシュを黒く描いて深度を書き込み、
+  // 壁の向こうにある発光体のブルームが壁を透けて見えるのを防ぐ（透明なガラスは遮蔽に使わない）
+  const bloomOccluderMat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+  const bloomOccluders: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] = [];
+  scene.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    if (obj.name === 'sky-dome' || obj.name === 'moon' || obj.name === 'moonHalo') return;
+    if (obj.layers.isEnabled(BLOOM_LAYER)) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    if (mats.some((m) => (m as THREE.Material & { transparent?: boolean }).transparent === true)) return;
+    bloomOccluders.push({ mesh: obj, material: obj.material });
+  });
   let bloomEnabled = settings.quality !== 'low';
 
   function applyRendererSize(): void {
@@ -233,9 +245,9 @@ async function boot(): Promise<void> {
     applyRendererSize();
     // 高・中画質では選択的ブルームを有効にする（低画質は軽量な直接描画）
     bloomEnabled = settings.quality !== 'low';
-    bloomPass.strength = settings.quality === 'high' ? 0.38 : 0.26;
-    bloomPass.radius = settings.quality === 'high' ? 0.32 : 0.28;
-    mixPass.uniforms.bloomIntensity.value = settings.quality === 'high' ? 0.55 : 0.45;
+    bloomPass.strength = settings.quality === 'high' ? 0.44 : 0.3;
+    bloomPass.radius = settings.quality === 'high' ? 0.4 : 0.34;
+    mixPass.uniforms.bloomIntensity.value = settings.quality === 'high' ? 0.64 : 0.52;
     // 低画質では遠景のビル群などを省いて描画負荷を下げる
     const hideInLow = settings.quality === 'low';
     scene.traverse((obj) => {
@@ -946,7 +958,15 @@ async function boot(): Promise<void> {
         scene.background = bloomBlack;
         scene.fog = null;
         camera.layers.set(BLOOM_LAYER);
+        for (const oc of bloomOccluders) {
+          oc.mesh.material = bloomOccluderMat;
+          oc.mesh.layers.enable(BLOOM_LAYER);
+        }
         bloomComposer.render();
+        for (const oc of bloomOccluders) {
+          oc.mesh.material = oc.material;
+          oc.mesh.layers.disable(BLOOM_LAYER);
+        }
         // 2) 通常のシーンを描き、ブルームを加算合成してトーンマップする
         camera.layers.set(0);
         scene.background = savedBg;

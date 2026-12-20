@@ -14,8 +14,8 @@ import {
 } from './layout';
 import type { GardenProps } from './garden_common';
 import { addGardenSign, createPlaneMat } from './garden_common';
-import { addLightPool, addLitWindows, sharedMat } from './garden_util';
-import { addModelInstances, type ModelTransform } from './models';
+import { addChordBox, addLightPool, addLitWindows, sharedMat, sharedSnowMat } from './garden_util';
+import { addModelInstances, sampleAssetVertices, type ModelTransform } from './models';
 import { createRng } from './rng';
 
 const G = GARDEN_Y;
@@ -23,6 +23,7 @@ const B1 = B1_Y;
 const SPRING = G + 4.7; // 大屋根のスプリングライン（B1 から約 9.5m 上）
 const VAULT_RISE = 9.2;
 const HALF_W = 16.25;
+const slopeYawPlaza = -Math.PI / 4; // ローカル X を軸（南東）、ローカル Z を南西へ
 const COURT_W = CENTER_COURT[0];
 const COURT_N = CENTER_COURT[1];
 const COURT_E = CENTER_COURT[2];
@@ -121,16 +122,26 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     floor.position.y = B1 + 0.02;
     floor.name = 'center-court-floor';
     scene.add(floor);
-    // シャンデリア中心の円形の台座と真鍮のリング
-    const dais = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.5, 0.18, 40), mats.creamStone);
-    dais.position.set(CENTER.cx, B1 + 0.11, CENTER.cz);
-    scene.add(dais);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(4.55, 4.95, 48), mats.glowGold);
+    // R6: シャンデリア中心の 2 段の円形台座と真鍮のリング
+    const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 5.0, 0.12, 48), mats.creamStone);
+    dais1.position.set(CENTER.cx, B1 + 0.08, CENTER.cz);
+    dais1.name = 'chandelier-dais-lower';
+    scene.add(dais1);
+    const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(4.35, 4.42, 0.12, 48), mats.creamStone);
+    dais2.position.set(CENTER.cx, B1 + 0.2, CENTER.cz);
+    dais2.name = 'chandelier-dais-upper';
+    scene.add(dais2);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(4.36, 4.5, 48), mats.glowGold);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(CENTER.cx, B1 + 0.19, CENTER.cz);
+    ring.position.set(CENTER.cx, B1 + 0.265, CENTER.cz);
     scene.add(ring);
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(5.05, 5.25, 64), mats.glowGold);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.set(CENTER.cx, B1 + 0.035, CENTER.cz);
+    outerRing.name = 'chandelier-dais-floor-ring';
+    scene.add(outerRing);
     const daisTop = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.0, 0.04, 40), new THREE.MeshStandardMaterial({ color: '#2f3b3a', roughness: 0.3, metalness: 0.35, emissive: '#1d2a29', emissiveIntensity: 0.55 }));
-    daisTop.position.set(CENTER.cx, B1 + 0.22, CENTER.cz);
+    daisTop.position.set(CENTER.cx, B1 + 0.28, CENTER.cz);
     scene.add(daisTop);
     // 床の放射状の模様（真鍮の細いライン）
     for (let i = 0; i < 8; i++) {
@@ -568,7 +579,32 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     emissive: '#3a6d77',
     emissiveIntensity: 0.36,
   });
-  const addEndWall = (center: Vec2, openHalf: number, openingBottom: number, openingTop: number, stoneBottom: boolean): void => {
+  const addEndRib = (center: Vec2): void => {
+    const wdir = { x: qn.x, z: qn.z };
+    const segGeo = new THREE.BoxGeometry(1, 0.34, 0.5);
+    const fromX = new THREE.Vector3(1, 0, 0);
+    for (let j = 0; j < archSegs; j++) {
+      const t0 = -HALF_W + (j / archSegs) * HALF_W * 2;
+      const t1 = -HALF_W + ((j + 1) / archSegs) * HALF_W * 2;
+      const y0 = archY(t0) + 0.08;
+      const y1 = archY(t1) + 0.08;
+      const x0 = center.x + wdir.x * t0;
+      const z0 = center.z + wdir.z * t0;
+      const x1 = center.x + wdir.x * t1;
+      const z1 = center.z + wdir.z * t1;
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const dz = z1 - z0;
+      const segLen = Math.hypot(dx, dy, dz);
+      const mesh = new THREE.Mesh(segGeo, ribMat);
+      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      mesh.quaternion.setFromUnitVectors(fromX, new THREE.Vector3(dx / segLen, dy / segLen, dz / segLen));
+      mesh.scale.set(segLen + 0.15, 1, 1);
+      mesh.name = 'center-vault-end-rib';
+      scene.add(mesh);
+    }
+  };
+  const addEndWall = (center: Vec2, openHalf: number, openingBottom: number, openingTop: number): void => {
     const wdir = { x: qn.x, z: qn.z };
     const addPiece = (t0: number, t1: number, bottomAt: (t: number) => number): void => {
       const steps = 18;
@@ -606,46 +642,69 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       addBox(scene, { material: ribMat, cx: x, cz: z, sx: 0.36, sz: 0.42, y0: openingBottom, y1: openingTop, name: 'center-vault-portal-post' });
     }
     addBox(scene, { material: ribMat, cx: center.x, cz: center.z, sx: openHalf * 2 + 0.5, sy: 0.26, sz: 0.42, y0: openingTop - 0.13, y1: openingTop + 0.13, rotY: Math.atan2(wdir.z, wdir.x), name: 'center-vault-portal-lintel' });
-    // 妻壁の外周アーチリブ（線分に沿った箱をクォータニオンで配置）
-    const segGeo = new THREE.BoxGeometry(1, 0.34, 0.5);
-    const fromX = new THREE.Vector3(1, 0, 0);
-    for (let j = 0; j < archSegs; j++) {
-      const t0 = -HALF_W + (j / archSegs) * HALF_W * 2;
-      const t1 = -HALF_W + ((j + 1) / archSegs) * HALF_W * 2;
-      const y0 = archY(t0) + 0.08;
-      const y1 = archY(t1) + 0.08;
-      const x0 = center.x + wdir.x * t0;
-      const z0 = center.z + wdir.z * t0;
-      const x1 = center.x + wdir.x * t1;
-      const z1 = center.z + wdir.z * t1;
-      const dx = x1 - x0;
-      const dy = y1 - y0;
-      const dz = z1 - z0;
-      const segLen = Math.hypot(dx, dy, dz);
-      const mesh = new THREE.Mesh(segGeo, ribMat);
-      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-      mesh.quaternion.setFromUnitVectors(fromX, new THREE.Vector3(dx / segLen, dy / segLen, dz / segLen));
-      mesh.scale.set(segLen + 0.15, 1, 1);
-      mesh.name = 'center-vault-end-rib';
-      scene.add(mesh);
-    }
-    // 地上からせり上がる下部の石壁（坂道・スロープの開口を除く）
-    if (stoneBottom) {
-      const left = { x: center.x - wdir.x * openHalf, z: center.z - wdir.z * openHalf };
-      const right = { x: center.x + wdir.x * openHalf, z: center.z + wdir.z * openHalf };
-      const wallH = Math.max(0.2, openingBottom - B1 + 0.4);
-      addWallRibbon(scene, { material: courtWallMat, points: [COURT_W, left], offset: 0, height: wallH, y: () => B1, name: 'court-end-retaining-wall' });
-      addWallRibbon(scene, { material: courtWallMat, points: [right, COURT_N], offset: 0, height: wallH, y: () => B1, name: 'court-end-retaining-wall' });
-      // R5: 擁壁上端〜まぐさの間の塞ぎ壁（従来は開口していて外の地面裏の空隙が見えていた）
-      addWallRibbon(scene, { material: courtWallMat, points: [COURT_W, left], offset: 0, height: Math.max(0.2, openingTop - (B1 + wallH)), y: () => B1 + wallH, name: 'court-end-side-wall-upper' });
-      addWallRibbon(scene, { material: courtWallMat, points: [right, COURT_N], offset: 0, height: Math.max(0.2, openingTop - (B1 + wallH)), y: () => B1 + wallH, name: 'court-end-side-wall-upper' });
-    }
+    addEndRib(center);
   };
 
-  // 北西端（時計広場側）: 幅 6.8m の坂道開口、下端は地上高、まぐさは地上 +5.2m
-  addEndWall(M_NW, 3.4, G - 0.3, G + 5.2, true);
+  // R6: 北西端（坂道側）はガラス妻壁を撤去し、大きな開口アーチにする（空と坂道を見通す）
+  {
+    const openHalfNW = 7.95;
+    const leftNW = { x: M_NW.x - qn.x * openHalfNW, z: M_NW.z - qn.z * openHalfNW };
+    const rightNW = { x: M_NW.x + qn.x * openHalfNW, z: M_NW.z + qn.z * openHalfNW };
+    addEndRib(M_NW);
+    // 左右の壁（B1 床から支持点 SPRING まで）。石積み＋店先 1 軒ずつ＋上階窓
+    const nwSpans: [Vec2, Vec2, string, string][] = [
+      [COURT_W, leftNW, 'a', 'wineShop'],
+      [rightNW, COURT_N, 'b', 'toy'],
+    ];
+    for (const [a, b, tag, shopKey] of nwSpans) {
+      addWallRibbon(scene, { material: courtWallMat, points: [a, b], offset: 0, height: SPRING - B1, y: () => B1, name: `court-nw-wall-${tag}` });
+      addWallRibbon(scene, { material: mats.creamStone, points: [a, b], offset: 0.06, height: 0.2, y: () => SPRING - 0.3, name: `court-nw-cornice-${tag}` });
+      addWallRibbon(scene, { material: mats.creamStone, points: [a, b], offset: 0.06, height: 0.18, y: () => B1 + 4.58, name: `court-nw-cornice-mid-${tag}` });
+      addLitWindows(scene, { a, b, nx: axis.x, nz: axis.z, y: B1 + 3.78, height: 0.14, count: 5, material: mats.glowSoft, margin: 0.6, offset: 0.3, aspect: 99, name: `court-nw-cove-${tag}` });
+      addLitWindows(scene, { a, b, nx: axis.x, nz: axis.z, y: B1 + 6.4, height: 2.0, count: 2, materials: [mats.windowWarm, mats.windowWarm2], material: mats.windowWarm, margin: 1.4, offset: 0.16, aspect: 1.05, name: `court-nw-upper-windows-${tag}` });
+      // 店先（1 階）＋木の枠・まぐさ
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      const tanX = (b.x - a.x) / Math.hypot(b.x - a.x, b.z - a.z);
+      const tanZ = (b.z - a.z) / Math.hypot(b.x - a.x, b.z - a.z);
+      const rotWall = Math.atan2(axis.x, axis.z);
+      const sp = { x: mid.x + axis.x * 0.12, z: mid.z + axis.z * 0.12 };
+      addPlane(scene, mats[`shop_${shopKey}`], 3.5, 3.0, sp.x, B1 + 0.28 + 1.5, sp.z, rotWall, 0, `court-nw-shopfront-${tag}`);
+      const wallRotBox = Math.atan2(-tanZ, tanX); // ローカル X を壁の接線方向へ（Z+ は法線方向）
+      for (const off of [-1.9, 1.9]) {
+        const fp = { x: mid.x + tanX * off + axis.x * 0.08, z: mid.z + tanZ * off + axis.z * 0.08 };
+        addBox(scene, { material: mats.woodDark, cx: fp.x, cz: fp.z, sx: 0.18, sz: 0.16, y0: B1 + 0.05, y1: B1 + 3.45, rotY: wallRotBox, name: 'court-nw-shop-post' });
+      }
+      const lp = { x: mid.x + axis.x * 0.08, z: mid.z + axis.z * 0.08 };
+      addBox(scene, { material: mats.woodDark, cx: lp.x, cz: lp.z, sx: 4.0, sz: 0.16, y0: B1 + 3.42, y1: B1 + 3.64, rotY: wallRotBox, name: 'court-nw-shop-lintel' });
+      // 柱（ピラスター）を左右の端に
+      for (const [px0, pz0] of [[a.x, a.z], [b.x, b.z]] as [number, number][]) {
+        const ph = { x: px0 + (b.x - a.x) * 0.0 + axis.x * 0.1, z: pz0 + axis.z * 0.1 };
+        addBox(scene, { material: mats.creamStone, cx: ph.x, cz: ph.z, sx: 0.5, sy: 0.5, sz: 0.56, y0: B1, y1: SPRING - 0.32, rotY: wallRotBox, name: 'court-nw-pilaster' });
+        addBox(scene, { material: mats.creamStone, cx: ph.x, cz: ph.z, sx: 0.66, sy: 0.66, sz: 0.7, y0: B1, y1: B1 + 0.3, rotY: wallRotBox, name: 'court-nw-pilaster-base' });
+        addBox(scene, { material: mats.creamStone, cx: ph.x, cz: ph.z, sx: 0.64, sy: 0.64, sz: 0.68, y0: SPRING - 0.62, y1: SPRING - 0.34, rotY: wallRotBox, name: 'court-nw-pilaster-cap' });
+      }
+    }
+    // CENTER PLAZA サインは開いたアーチの中央に吊るす（鉄骨の吊り材付き）
+    {
+      const signY = G + 6.6;
+      const signW = 4.6;
+      const signH = 1.15;
+      const sx = M_NW.x + axis.x * 0.5;
+      const sz = M_NW.z + axis.z * 0.5;
+      const signRot = Math.atan2(-axis.x, -axis.z);
+      addGardenSign(ctx, 'centerPlaza', signW, signH, sx, signY, sz, signRot);
+      for (const t of [-1.8, 1.8]) {
+        const topX = M_NW.x + qn.x * t;
+        const topZ = M_NW.z + qn.z * t;
+        const archTop = archY(t) + 0.05;
+        const topSign = { x: sx + qn.x * t, y: signY + signH / 2 + 0.05, z: sz + qn.z * t };
+        addChordBox(scene, { x: topX, y: archTop, z: topZ }, topSign, 0.07, 0.09, ribMat, 'center-plaza-sign-hanger');
+      }
+      addBox(scene, { material: mats.glassDark, cx: sx, cz: sz, sx: signW + 0.2, sz: 0.08, y0: signY - signH / 2 - 0.08, y1: signY + signH / 2 + 0.08, rotY: signRot, name: 'center-plaza-sign-backing' });
+    }
+  }
   // 南東端（シャトー広場側）: 幅 6.4m のスロープ開口、下端は B1、まぐさは B1 + 5.6m
-  addEndWall(M_SE, 3.2, B1, B1 + 5.6, false);
+  addEndWall(M_SE, 3.2, B1, B1 + 5.6);
 
   // ============================================================
   // バカラ風シャンデリアとアルミ・ガラスのショーケース（6m 角・高さ 10m）
@@ -751,16 +810,168 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       addGardenSign(ctx, 'casePlaque', 1.9, 0.5, px + Math.sin(rotY) * 0.04, B1 + 1.55, pz + Math.cos(rotY) * 0.04, rotY);
       collision.addBoxCenter(px, pz, 0.5, 0.5, 'case-plaque');
     }
-    // B1 総合案内板（北西端の壁、坂道を降りた正面）
+    // B1 総合案内板（R6: 北西端の開いたアーチを避け、北東側の壁の上階窓の上へ移設）
     {
       const nx = axis.x;
       const nz = axis.z;
-      const t = 4.9;
+      const t = 12.4;
       const px = M_NW.x + qn.x * t + nx * 0.12;
       const pz = M_NW.z + qn.z * t + nz * 0.12;
       const rotY = Math.atan2(nx, nz);
-      addBox(scene, { material: mats.metalBrass, cx: px - nx * 0.06, cz: pz - nz * 0.06, sx: 2.42, sy: 0.62, sz: 0.08, y0: B1 + 3.02, y1: B1 + 3.64, rotY, name: 'b1-directory-frame' });
-      addGardenSign(ctx, 'b1Directory', 2.26, 0.5, px + nx * 0.03, B1 + 3.33, pz + nz * 0.03, rotY);
+      addBox(scene, { material: mats.metalBrass, cx: px - nx * 0.06, cz: pz - nz * 0.06, sx: 2.42, sy: 0.62, sz: 0.08, y0: B1 + 7.24, y1: B1 + 7.86, rotY, name: 'b1-directory-frame' });
+      addGardenSign(ctx, 'b1Directory', 2.26, 0.5, px + nx * 0.03, B1 + 7.55, pz + nz * 0.03, rotY);
+    }
+  }
+
+  // R6: 大屋根の下の金色の樹木の列・飾りツリー・休憩ステップ・ベンチ・発光ボラード
+  {
+    const nSW = { x: -axis.z, z: axis.x };
+    const at = (sAx: number, lat: number): { x: number; z: number } => ({
+      x: CENTER.cx + axis.x * sAx + nSW.x * lat,
+      z: CENTER.cz + axis.z * sAx + nSW.z * lat,
+    });
+    // 金色の樹木（南西側 6 本・北東側 5 本）。簡略版モデル＋少なめの電飾で軽く保つ
+    {
+      const pitMat = sharedMat('courtTreePlanter', () => new THREE.MeshStandardMaterial({ color: '#3a3731', roughness: 0.86, metalness: 0.08, emissive: '#16120d', emissiveIntensity: 0.22 })) as THREE.Material;
+      const b1Trees: [number, number][] = [
+        [-12.5, 13.4], [-6.0, 13.4], [0.5, 13.4], [7.0, 13.4], [13.5, 13.4], [19.5, 13.4],
+        [-12.5, -13.4], [-6.0, -13.4], [0.5, -13.4], [7.0, -13.4], [13.5, -13.4],
+      ];
+      for (let i = 0; i < b1Trees.length; i++) {
+        const [sAx, lat] = b1Trees[i];
+        const w = at(sAx, lat);
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.46, 16), pitMat);
+        pot.position.set(w.x, B1 + 0.24, w.z);
+        pot.name = 'court-tree-planter';
+        scene.add(pot);
+        const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 16), mats.foliageLit);
+        soil.position.set(w.x, B1 + 0.47, w.z);
+        scene.add(soil);
+        const treeH = 4.4 + (i % 3) * 0.38;
+        props.addTree({ x: w.x, z: w.z, baseY: B1 + 0.42, height: treeH, style: 'platanus', lights: 44, seed: 7100 + i * 13, leafScale: 0.9, detail: 'low', baseCover: false, contactShadow: 1.9 });
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI * 2 + i * 0.7;
+          const lx = w.x + Math.cos(a) * 0.78;
+          const lz = w.z + Math.sin(a) * 0.78;
+          const spot = new THREE.Mesh(new THREE.CircleGeometry(0.11, 10), mats.glowWarm);
+          spot.position.set(lx, B1 + 0.045, lz);
+          spot.rotation.set(-Math.PI / 2, 0, 0, 'YXZ');
+          spot.name = 'court-tree-uplight';
+          scene.add(spot);
+          ctx.addSparkle(lx, B1 + 0.08, lz);
+        }
+        collision.addBoxCenter(w.x, w.z, 1.25, 1.25, 'court-tree');
+      }
+    }
+    // 飾りツリー（高さ約 4.6m・赤い台座と白い柵・オーナメント・星）: 坂道を降りて右側の入口付近
+    {
+      const w = at(-18.5, 12.8);
+      const conifer = ctx.models?.conifer;
+      const treeH = 4.6;
+      const scale = treeH / 11.4;
+      const redMat = sharedMat('courtDecorTreeRed', () => new THREE.MeshStandardMaterial({ color: '#8c1d22', roughness: 0.85, emissive: '#3a0a0e', emissiveIntensity: 0.5, side: THREE.DoubleSide })) as THREE.Material;
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.34, 24, 1, true), redMat);
+      skirt.position.set(w.x, B1 + 0.2, w.z);
+      skirt.name = 'court-decor-tree-skirt';
+      scene.add(skirt);
+      const snowItems2: InstanceItem[] = [];
+      const rng2 = createRng(7511);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        snowItems2.push({ x: w.x + Math.cos(a) * 1.32, y: B1 + 0.1, z: w.z + Math.sin(a) * 1.32, sx: rng2.range(0.3, 0.55), sy: rng2.range(0.1, 0.18), sz: rng2.range(0.3, 0.55), rotY: rng2.range(0, 3) });
+      }
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems2, 'court-decor-tree-snow');
+      if (conifer) {
+        const tr: ModelTransform = { x: w.x, y: B1 + 0.3, z: w.z, rotY: 0.5, scale };
+        addModelInstances(scene, conifer, [tr], 'court-decor-tree-model');
+        const pts = sampleAssetVertices(conifer, ['fir_card_dark', 'fir_card_light'], tr, 380, 7520, { radialCenter: { x: w.x, z: w.z }, radialOffset: 0.08, yOffset: 0.03, minY: B1 + 1.1, maxY: B1 + 4.6, uvEllipse: true });
+        for (let i = 0; i < pts.length; i += 3) {
+          ctx.addGold(pts[i], pts[i + 1], pts[i + 2]);
+          if ((i / 3) % 5 === 0) ctx.addSparkle(pts[i], pts[i + 1] + 0.02, pts[i + 2]);
+        }
+        const ornPalette = ['#d33a2c', '#e7b75c', '#f1d59a', '#b0251e', '#fff2d8'];
+        const ornMat = sharedMat('courtDecorOrnament', () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.24, metalness: 0.4, emissive: '#3a160c', emissiveIntensity: 0.7 })) as THREE.Material;
+        const sample = sampleAssetVertices(conifer, ['fir_card_dark', 'fir_card_light'], tr, 90, 7521, { radialCenter: { x: w.x, z: w.z }, radialOffset: 0.12, yOffset: 0.0, minY: B1 + 1.2, maxY: B1 + 4.4, uvEllipse: true });
+        const orn: InstanceItem[] = [];
+        for (let k = 0; k < 48; k++) {
+          const x = sample[k * 6];
+          const y = sample[k * 6 + 1];
+          const z = sample[k * 6 + 2];
+          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+          const sz = 0.07 + (k % 3) * 0.02;
+          orn.push({ x, y, z, sx: sz, sy: sz, sz, color: ornPalette[k % ornPalette.length] });
+        }
+        addInstances(scene, new THREE.SphereGeometry(0.5, 8, 6), ornMat, orn, 'court-decor-tree-ornaments');
+        const topY = B1 + 0.3 + treeH + 0.25;
+        const starMat = new THREE.MeshBasicMaterial({ color: '#fff1c2' });
+        starMat.color.multiplyScalar(1.2);
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), starMat);
+        star.scale.set(1, 1.5, 1);
+        star.position.set(w.x, topY, w.z);
+        star.name = 'court-decor-tree-star';
+        scene.add(star);
+        ctx.addSparkle(w.x, topY + 0.1, w.z);
+      }
+      const picketMat = sharedMat('courtDecorTreeFence', () => new THREE.MeshStandardMaterial({ color: '#f2ecdf', roughness: 0.6, metalness: 0.05, emissive: '#6a6252', emissiveIntensity: 0.35 })) as THREE.Material;
+      const fenceR = 1.72;
+      const postN = 12;
+      for (let k = 0; k < postN; k++) {
+        const a = (k / postN) * Math.PI * 2;
+        const px = w.x + Math.cos(a) * fenceR;
+        const pz = w.z + Math.sin(a) * fenceR;
+        addBox(scene, { material: picketMat, cx: px, cz: pz, sx: 0.07, sy: 0.62, sz: 0.07, y0: B1, y1: B1 + 0.62, rotY: -a, name: 'court-decor-tree-picket' });
+        const b = ((k + 1) / postN) * Math.PI * 2;
+        const qx = w.x + Math.cos(b) * fenceR;
+        const qz = w.z + Math.sin(b) * fenceR;
+        addChordBox(scene, { x: px, y: B1 + 0.5, z: pz }, { x: qx, y: B1 + 0.5, z: qz }, 0.05, 0.08, picketMat, 'court-decor-tree-rail');
+        addChordBox(scene, { x: px, y: B1 + 0.2, z: pz }, { x: qx, y: B1 + 0.2, z: qz }, 0.04, 0.06, picketMat, 'court-decor-tree-rail');
+      }
+      collision.addBoxCenter(w.x, w.z, 3.6, 3.6, 'court-decor-tree');
+    }
+    // 休憩できる 3 段の石ステップ（北東側の南東寄り）
+    {
+      const stepLats: [number, number][] = [[-14.18, 0.16], [-14.92, 0.3], [-15.66, 0.44]];
+      const stepMat = sharedMat('courtStepStone', () => {
+        const t = tex.stoneBlock.clone();
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.needsUpdate = true;
+        return new THREE.MeshStandardMaterial({ map: t, color: '#e2d3b6', roughness: 0.72, metalness: 0.04, emissive: '#493b28', emissiveIntensity: 0.28 });
+      }) as THREE.Material;
+      for (const [lat, h] of stepLats) {
+        const c = at(18.0, lat);
+        addBox(scene, { material: stepMat, cx: c.x, cz: c.z, sx: 5.9, sz: 0.76, y0: B1, y1: B1 + h, rotY: slopeYawPlaza, name: 'court-rest-step' });
+        // 縁の真鍮ライン
+        const edge = at(18.0, lat + 0.36);
+        addBox(scene, { material: mats.metalBrass, cx: edge.x, cz: edge.z, sx: 5.9, sz: 0.05, y0: B1 + h - 0.02, y1: B1 + h + 0.025, rotY: slopeYawPlaza, name: 'court-rest-step-trim' });
+      }
+      const sc = at(18.0, -14.92);
+      collision.addBoxCenter(sc.x, sc.z, 5.6, 5.6, 'court-rest-steps');
+    }
+    // ケース台座の北東側にベンチ 3 台（ケース中心を向く）
+    {
+      const benchCoords: [number, number][] = [[-5.5, -6.6], [0, -7.0], [5.5, -6.6]];
+      for (const [sAx, lat] of benchCoords) {
+        const w = at(sAx, lat);
+        const rotY = Math.atan2(CENTER.cx - w.x, CENTER.cz - w.z);
+        props.addBench(w.x, w.z, rotY, B1);
+        collision.addBoxCenter(w.x, w.z, 1.4, 1.4, 'court-bench');
+      }
+    }
+    // 発光ボラード 6 灯（台座のまわり・動線を避けて配置）
+    {
+      const postItems: InstanceItem[] = [];
+      const globeItems: InstanceItem[] = [];
+      const ringPts: [number, number][] = [[-7.4, 0], [-4.2, -6.2], [0, -7.6], [4.2, -6.2], [7.4, 0]];
+      for (const [sAx, lat] of ringPts) {
+        const w = at(sAx, lat);
+        postItems.push({ x: w.x, y: B1 + 0.42, z: w.z, sx: 0.07, sy: 0.84, sz: 0.07 });
+        globeItems.push({ x: w.x, y: B1 + 0.92, z: w.z, sx: 0.15, sy: 0.17, sz: 0.15 });
+        ctx.addSparkle(w.x, B1 + 0.96, w.z);
+        collision.addBoxCenter(w.x, w.z, 0.3, 0.3, 'court-bollard');
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalBrass, postItems, 'court-bollards');
+      addInstances(scene, new THREE.SphereGeometry(1, 10, 8), mats.glowWarm, globeItems, 'court-bollard-globes');
     }
   }
 
@@ -895,10 +1106,9 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   // 坂道とスロープの開口を囲うコライダー（B1 の壁・開口の仕切り）
   // ============================================================
   {
-    // NW 辺: W → P_b（開口西端）と P_a（開口東端）→ N
-    const wn = norm(COURT_N.x - COURT_W.x, COURT_N.z - COURT_W.z);
-    const Pb = { x: M_NW.x - wn.x * 3.4, z: M_NW.z - wn.z * 3.4 };
-    const Pa = { x: M_NW.x + wn.x * 3.4, z: M_NW.z + wn.z * 3.4 };
+    // NW 辺: W → P_b（坂道開口の南西端）と P_a（坂道開口の北東端）→ N（R6: 開口を ±7.95m に拡張）
+    const Pb = { x: M_NW.x - qn.x * 7.95, z: M_NW.z - qn.z * 7.95 };
+    const Pa = { x: M_NW.x + qn.x * 7.95, z: M_NW.z + qn.z * 7.95 };
     collision.addWall(COURT_W.x, COURT_W.z, Pb.x, Pb.z, 'court-nw-wall-a');
     collision.addWall(Pa.x, Pa.z, COURT_N.x, COURT_N.z, 'court-nw-wall-b');
     // SE 辺: E → Q2（開口北東端）と Q1（開口南西端）→ S

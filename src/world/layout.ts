@@ -120,7 +120,7 @@ export const GARDEN_PRECINCT: Vec2[] = [
 
 /** 時計広場（エントランスパビリオン前〜坂道入口） */
 export const CLOCK_PLAZA = { xMin: 300, xMax: 398, zMin: 466, zMax: 532 };
-export const TREE = { x: 348, z: 492 };
+export const TREE = { x: 353.5, z: 476.8 }; // R6: 坂道の軸（z = x + 123.3）の北西延長上
 
 /** エントランスパビリオン（OSM way 93182041、高さ約 14.7m の時計塔付きパビリオン） */
 export const PAVILION_POLY: Vec2[] = [
@@ -254,9 +254,10 @@ export const CENTER = { cx: 405.5, cz: 528.8, halfLen: 23.3, halfWid: 16.2 };
  * 坂道軸 u=(0.707,0.707)・法線 v=(-0.707,0.707) の (s, v) 座標で定義した領域を世界座標へ変換したもの。
  */
 export const CENTER_OPENING_HOLE: Vec2[] = [
-  // R5: 坂道の両脇の地面の穴を塞ぐため、坂道に沿う辺を壁の位置（lat ±3.3m）まで狭めた
-  { x: 364.0, z: 483.3 },
-  { x: 390.4, z: 509.7 },
+  // R6: 坂道を幅 10m の開けたプロムナードに作り直すため、開口を坂道の軸から左右 ±7.95m に広げた
+  // （坂道の中心線は z = x + 123.3。上端 (362.0,485.3) → 下端 (392.0,515.3)）
+  { x: 367.62, z: 479.68 },
+  { x: 394.02, z: 506.08 },
   { x: 400.3, z: 499.7 },
   { x: 433.2, z: 532.6 },
   // R5: センター広場 B1 → シャトー広場のスロープ（幅 6.4m）の堀も開口に含め、地上の舗装が蓋をしないようにする
@@ -266,18 +267,19 @@ export const CENTER_OPENING_HOLE: Vec2[] = [
   { x: 419.09, z: 546.66 },
   { x: 409.5, z: 556.4 },
   { x: 376.6, z: 523.5 },
-  { x: 385.7, z: 514.4 },
-  { x: 359.3, z: 488.0 },
+  { x: 382.78, z: 517.32 },
+  { x: 356.38, z: 490.92 },
 ];
 
 /** 坂道のプロムナード（時計広場 → センター広場 B1）。約 38m で 4.8m 下る */
 export const SLOPE_POINTS: Vec2[] = [
-  { x: 362.0, z: 486.0 },
-  { x: 368.0, z: 492.0 },
-  { x: 380.0, z: 504.0 },
-  { x: 392.0, z: 516.0 },
+  // R6: 軸の直線 z = x + 123.3（CENTER (405.5,528.8) と新ツリー (353.5,476.8) を通る）に合わせて 0.7m 北へ移した
+  { x: 362.0, z: 485.3 },
+  { x: 368.0, z: 491.3 },
+  { x: 380.0, z: 503.3 },
+  { x: 392.0, z: 515.3 },
 ];
-export const SLOPE_HALF_W = 3.0;
+export const SLOPE_HALF_W = 5.0;
 
 /** センター広場 B1 → シャトー広場へ上がるスロープ（南東辺の中央から） */
 export const RAMP = { x1: 421.4, z1: 544.4, x2: 450.0, z2: 573.0, y1: B1_Y, y2: GARDEN_Y, halfW: 2.6 };
@@ -472,8 +474,8 @@ export const TERRACE1_POLY: Vec2[] = [
 ];
 export const TERRACE1 = { cx: 500.0, cz: 684.0, height: 107.97 };
 
-/** スタート地点（北入口ゲートの手前。時計広場・パビリオンへ向かって歩き出す） */
-export const START = { x: 277.5, y: GARDEN_Y, z: 465.5, yaw: 112, pitch: 2 };
+/** スタート地点（R6: 時計広場の新しいツリーの北西、坂道の軸の延長線上から始まる） */
+export const START = { x: 345.0, y: GARDEN_Y, z: 468.3, yaw: 135, pitch: 12 };
 
 export interface HeroView {
   id: number;
@@ -497,9 +499,9 @@ const EYE_B1 = B1_Y + EYE_HEIGHT; // 12.0
 
 export const HERO_VIEWS: HeroView[] = [
   { id: 1, name: '北入口・エントランスパビリオンと時計塔', x: 277.5, y: EYE_GROUND, z: 465.0, yaw: 112, pitch: 5, fov: 72 },
-  { id: 2, name: '時計広場・クリスマスツリーと時計塔', x: 356.0, y: EYE_GROUND, z: 472.0, yaw: 228, pitch: 3, fov: 70 },
-  { id: 3, name: '時計広場のマルシェと並木', x: 332.0, y: EYE_GROUND, z: 468.0, yaw: 150, pitch: 4, fov: 70 },
-  { id: 4, name: '坂道のプロムナードとガラスの大屋根', x: 364.5, y: EYE_GROUND, z: 488.5, yaw: 137, pitch: -4, fov: 68 },
+  { id: 2, name: '時計広場・クリスマスツリーと坂道の軸', x: 345.0, y: EYE_GROUND, z: 468.3, yaw: 135, pitch: 12, fov: 72 },
+  { id: 3, name: '時計広場のマルシェと並木', x: 361.0, y: EYE_GROUND, z: 470.0, yaw: 250, pitch: 3, fov: 74 },
+  { id: 4, name: '坂道のプロムナードとガラスの大屋根', x: 361.6, y: EYE_GROUND, z: 484.9, yaw: 135, pitch: -4, fov: 70 },
   { id: 5, name: 'センター広場・バカラのシャンデリアと大屋根', x: 393.0, y: EYE_B1, z: 515.5, yaw: 140, pitch: 21, fov: 72 },
   { id: 6, name: 'センター広場 B1・店先のアーケード', x: 418.0, y: EYE_B1, z: 540.0, yaw: 290, pitch: 6, fov: 72 },
   { id: 7, name: 'サッポロ広場とブリュワリー', x: 512.0, y: EYE_GROUND, z: 424.0, yaw: 205, pitch: 8, fov: 70 },

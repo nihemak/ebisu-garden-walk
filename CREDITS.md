@@ -9,6 +9,10 @@
 - **恵比寿ガーデンプレイス公式サイト**（サッポロ不動産開発株式会社）
   - アクセス、施設案内、バリアフリールート、エリアマップ、2026年「イルミネーション＆クリスマスマルシェ」「Baccarat ETERNAL LIGHTS」の各ページ
   - テキスト情報・公式アクセスマップ・アクセス案内写真を**閲覧のみ**し、順路・階層・相対配置・イベント期間・寸法の事実確認に使用。画像・文章の転載はしていません
+- **恵比寿ガーデンプレイス 2019 クリスマス イルミネーション公式ページ**（https://gardenplace.jp/special/2019christmas/illuminations/）
+  - 2019 年版の各広場（センター広場・坂道のプロムナード・時計広場・シャトー広場）の説明と配置マップを**閲覧のみ**し、R6 の軸・坂道・B1 の配置観察の補助に使用。テキスト・画像の転載はしていません
+- **R6 の公開記事・画像（参照のみ）**
+  - `https://haveagood.holiday/articles/528`（2019 年頃の記事）と記事内の公開画像 `6845.jpg`、`https://yakei-fan.com/magazine/illumination/tokyo/ebisugarden-illumination2023.html`（2023 年の記事）を**閲覧のみ**し、坂道の下からツリーを見上げる構図・幅・柵・舗装・ツリー／シャンデリアの寸法感の確認に使用。画像 `6845.jpg` は `/tmp` に一時保存して観察しただけで、リポジトリ・作品には含めていません。2019 年画像の赤絨毯は年次差を確認したうえで、R6 では**創作の演出**として独自に採用しました
 - **Wikipedia 日本語版**「恵比寿駅」「恵比寿ガーデンプレイス」（R3 ではガーデンプレイス中心の構成のため主に後者を参照）
   - 出典: https://ja.wikipedia.org/wiki/恵比寿駅 、 https://ja.wikipedia.org/wiki/恵比寿ガーデンプレイス
   - ライセンス: CC BY-SA 4.0（要約・参照のみ。本文の転載はしていません）
@@ -49,11 +53,11 @@ Wikimedia Commons の以下のファイルを構図・光・素材感の参考�
 
 ## 素材・音
 
-- **3D モデル・テクスチャ・看板・店名**: すべて TypeScript（three.js）または Blender 4.0.2 の手続き生成によるオリジナルです（Blender の生成スクリプトは `scripts/blender/build_assets.py`、出力 `src/assets/models/*.glb` を同梱。R5 で葉カード用の UV と `platanus_gold_low.glb` を追加し 7 ファイル構成）。R5 の葉カード・ガラス屋根の汚れ・霜・窓の室内ディテール・石積み・新舗装のテクスチャはすべて CanvasTexture による手続き生成で、既成モデル・スキャンデータ・参考画像・外部テクスチャは取り込んでいません。店名・看板の名称（AOI BOOKS、KISSA LUMI、PAN & CO.、FLOWER ATELIER、SWEETS MIMOSA、TEA ROOM KASA、RECORD & COFFEE、BAKERY HINATA、STUDIO SORA、CAVE DE VIN、LITTLE TOY BOX、MIMOSA FLORIST、CLOCK PLAZA、CENTER PLAZA、GLASS SQUARE、BLUE NOTE PLACE、LE CHATEAU、GARDEN CINEMA、GARDEN HALL、PHOTO GALLERY、BRICK END、GARDEN HOTEL、TOWER LOBBY、PLATANUS STREET、CHATEAU PLAZA、GARDEN PLACE、GARDEN MAP、MERRY WINTER、CRYSTAL CHANDELIER、CENTER PLAZA B1 など）はすべて創作です。実在の店舗ロゴ・広告・商品名・ブランド名は使用していません
+- **3D モデル・テクスチャ・看板・店名**: すべて TypeScript（three.js）または Blender 4.0.2 の手続き生成によるオリジナルです（Blender の生成スクリプトは `scripts/blender/build_assets.py`、出力 `src/assets/models/*.glb` を同梱。R5 で葉カード用の UV と `platanus_gold_low.glb` を追加し 7 ファイル構成）。R5 の葉カード・ガラス屋根の汚れ・霜・窓の室内ディテール・石積み・新舗装のテクスチャはすべて CanvasTexture による手続き生成で、既成モデル・スキャンデータ・参考画像・外部テクスチャは取り込んでいません。R6 の坂道・ファサード・テクスチャ（`promenadePaving`・`promenadeCafe`・赤絨毯・暗緑 X パネル柵・石調＋赤レンガのファサード・大屋根北西の開放アーチ・B1 の金色の樹木・飾りツリー・休憩ステップ・ボラード）もすべてコードと CanvasTexture の手続き生成で、既成モデル・参考画像・外部テクスチャは使っていません。店名・看板の名称（AOI BOOKS、KISSA LUMI、PAN & CO.、FLOWER ATELIER、SWEETS MIMOSA、TEA ROOM KASA、RECORD & COFFEE、BAKERY HINATA、STUDIO SORA、CAVE DE VIN、LITTLE TOY BOX、MIMOSA FLORIST、CLOCK PLAZA、CENTER PLAZA、GLASS SQUARE、BLUE NOTE PLACE、LE CHATEAU、GARDEN CINEMA、GARDEN HALL、PHOTO GALLERY、BRICK END、GARDEN HOTEL、TOWER LOBBY、PLATANUS STREET、CHATEAU PLAZA、GARDEN PLACE、GARDEN MAP、MERRY WINTER、CRYSTAL CHANDELIER、CENTER PLAZA B1、PROMENADE、PROMENADE CAFE など）はすべて創作です。実在の店舗ロゴ・広告・商品名・ブランド名は使用していません
 - **音**: すべて Web Audio API によるオリジナル合成です。R3 では環境音4レイヤー（屋外の夜気・広場の人の気配・噴水・屋内の空気）、足音、時計塔の鐘、クリスマスをイメージした完全オリジナル BGM（スレイベル・チェレスタ・オルゴール風・弦パッド等の合成音、8 小節ループ、ゾーンで 5 つの編成に変化）を実装しています。**アナウンス音声・テロップ・Web Speech API、駅・電車・改札・動く歩道の音は廃止**しました。実在の駅アナウンス・発車メロディ・既存のクリスマス曲・店内BGM・動画音声は録音も模倣もしていません
 - **フォント**: システムフォント（Hiragino / Yu Gothic / Noto Sans JP / system-ui 等）のみ。外部フォントは読み込みません
 - **画像・動画・音声ファイル**: リポジトリに含まれるアセットファイルはありません（実行時にすべてコード生成）
-- **動画フレーム解析（R2・R4・R5・参考のみ）**: 参考動画 PEQXwUvCBIY（R2）、並びに R4・R5 で確認した AIUZO46xCD8・bx5lxwpDK8w・H1eK-iEpr0A・N3Cx3AlWIMM のフレームは `yt-watch.sh` により `/tmp` にのみ一時抽出し、リポジトリへの同梱・再配布・実行時読み込みは行っていません。観察メモは `docs/VIDEO_DIFF_R1.md`・`docs/R4_REFERENCE.md`・`docs/R5_GAP_ANALYSIS.md` に記録し、店舗名・看板・ポスター・造形・光の演出はすべて創作に置き換えています。R3 では駅・アトレ・スカイウォークを休止し、ガーデンプレイス内の散策に集中しています
+- **動画フレーム解析（R2・R4・R5・R6・参考のみ）**: 参考動画 PEQXwUvCBIY（R2）、並びに R4・R5・R6 で確認した AIUZO46xCD8・bx5lxwpDK8w・H1eK-iEpr0A・N3Cx3AlWIMM のフレームは `yt-watch.sh` により `/tmp` にのみ一時抽出し、リポジトリへの同梱・再配布・実行時読み込みは行っていません。観察メモは `docs/VIDEO_DIFF_R1.md`・`docs/R4_REFERENCE.md`・`docs/R5_GAP_ANALYSIS.md`・`docs/R6_REFERENCE.md` に記録し、店舗名・看板・ポスター・造形・光の演出はすべて創作に置き換えています。R3 では駅・アトレ・スカイウォークを休止し、ガーデンプレイス内の散策に集中しています
 
 ## ライブラリ・ツール
 

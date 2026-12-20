@@ -12,6 +12,7 @@ import {
   makeSignTexture,
   makeShopFrontTexture,
   makeVaultGlassTexture,
+  makePromenadePavingTexture,
 } from './textures';
 
 export interface WorldTextures {
@@ -22,6 +23,7 @@ export interface WorldTextures {
   stonePaving: THREE.CanvasTexture;
   stoneBlock: THREE.CanvasTexture;
   vaultGlass: THREE.CanvasTexture;
+  promenadePaving: THREE.CanvasTexture;
   windowWarm: THREE.CanvasTexture;
   windowWarm2: THREE.CanvasTexture;
   windowCool: THREE.CanvasTexture;
@@ -106,6 +108,10 @@ export function createWorldTextures(): WorldTextures {
   vaultGlass.wrapS = THREE.RepeatWrapping;
   vaultGlass.wrapT = THREE.ClampToEdgeWrapping;
   vaultGlass.needsUpdate = true;
+  const promenadePaving = makePromenadePavingTexture();
+  promenadePaving.wrapS = THREE.RepeatWrapping;
+  promenadePaving.wrapT = THREE.RepeatWrapping;
+  promenadePaving.needsUpdate = true;
   const windowWarm = makeInteriorWindowTexture('warm');
   const windowWarm2 = makeInteriorWindowTexture('warm2');
   const windowCool = makeInteriorWindowTexture('cool');
@@ -261,6 +267,7 @@ export function createWorldTextures(): WorldTextures {
     casePlaque: { text: 'CRYSTAL CHANDELIER', sub: 'ガラスケースの展示', bg: '#221a12', fg: '#fff0d2', accent: '#e2bd82' },
     b1Directory: { text: 'CENTER PLAZA B1', sub: 'ショップ & レストラン', bg: '#1d1a17', fg: '#f8ecd8', accent: '#d8b476' },
     treeGreeting: { text: 'MERRY WINTER', sub: '時計広場のクリスマスツリー', bg: '#2a1714', fg: '#fff0d8', accent: '#e8b96e' },
+    promenadeCafe: { text: 'PROMENADE CAFE', sub: 'テラス & ショップ', bg: '#7a3a14', fg: '#fff3da', accent: '#ffcf8a' },
   };
   const signs: Record<string, THREE.CanvasTexture> = {};
   for (const [k, d] of Object.entries(signDefs)) {
@@ -294,6 +301,7 @@ export function createWorldTextures(): WorldTextures {
     stonePaving,
     stoneBlock,
     vaultGlass,
+    promenadePaving,
     windowWarm,
     windowWarm2,
     windowCool,

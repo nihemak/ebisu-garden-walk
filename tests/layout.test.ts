@@ -25,12 +25,22 @@ import {
 } from '../src/world/layout';
 
 describe('layout: 高さと順路（R3 ガーデンプレイス直行）', () => {
-  it('出発点は北入口ゲートの手前の地上（GARDEN_Y）で Zone A', () => {
+  it('R6: 出発点は時計広場（Zone B）の地上で、ツリー・坂道・ケースが一直線の軸にある', () => {
     expect(floorHeightAt(START.x, START.z)).toBeCloseTo(GARDEN_Y, 5);
     const info = areaInfoAt(START.x, START.z, GARDEN_Y);
-    expect(info.zone).toBe('A');
-    expect(info.name.length).toBeGreaterThan(2);
+    expect(info.zone).toBe('B');
+    expect(info.name).toContain('時計広場');
     expect(START.y).toBeCloseTo(GARDEN_Y, 4);
+    // 新しいツリー・坂道の中心線・センター広場の中心が一直線 z = x + 123.3 に載る
+    expect(TREE.z - TREE.x).toBeCloseTo(123.3, 2);
+    for (const p of SLOPE_POINTS) expect(p.z - p.x).toBeCloseTo(123.3, 2);
+    expect(CENTER_COURT[0].x).toBeGreaterThan(0);
+    // 軸の延長上にツリーがあり、坂道の上端から北西へ約 12m の位置
+    const s0 = SLOPE_POINTS[0];
+    expect(Math.hypot(TREE.x - s0.x, TREE.z - s0.z)).toBeGreaterThan(11);
+    expect(Math.hypot(TREE.x - s0.x, TREE.z - s0.z)).toBeLessThan(14);
+    // 坂道は幅 10m（SLOPE_HALF_W = 5.0）
+    expect(SLOPE_HALF_W).toBeCloseTo(5.0, 2);
   });
 
   it('北入口 → 時計広場 → エントランスパビリオンは地上レベルでつながる', () => {

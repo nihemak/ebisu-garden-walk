@@ -170,7 +170,7 @@ async function main() {
     await sleep(350);
     await waitFrames(page, 4);
     let snap = await page.evaluate(() => window.__ew.getSnapshot());
-    check('開始後 screen=playing で北入口の Zone A にいる', snap.screen === 'playing' && snap.zone === 'A' && Math.abs(snap.x - 277.5) < 1.0 && Math.abs(snap.z - 465.5) < 1.0, `${snap.zone} (${snap.x.toFixed(2)}, ${snap.z.toFixed(2)})`);
+    check('開始後 screen=playing で時計広場の Zone B にいる（R6 の新スタート）', snap.screen === 'playing' && snap.zone === 'B' && Math.abs(snap.x - 345.0) < 1.5 && Math.abs(snap.z - 468.3) < 1.5, `${snap.zone} (${snap.x.toFixed(2)}, ${snap.z.toFixed(2)})`);
     const hudVisible = await page.locator('#hud').isVisible();
     check('HUD が表示される', hudVisible);
     // アナウンス用の音声キャプションや音声要素は存在しない
@@ -185,9 +185,12 @@ async function main() {
     const beforeMove = snap;
     let maxSfx = 0;
     await page.keyboard.down('KeyW');
-    for (let i = 0; i < 26; i++) {
+    // R6: ブルーム遮蔽パスでヘッドレス描画がやや重くなったため、足音（歩行 1.05m ごと）が
+    // 確実に鳴るまで最大 60 回サンプリングする（固定回数だと 0.87m で終わり足音が出ないことがあった）
+    for (let i = 0; i < 60; i++) {
       const lv = await page.evaluate(() => window.__ew.getAudioLevels());
       maxSfx = Math.max(maxSfx, lv.sfxRms);
+      if (maxSfx > 0.0005) break;
       await sleep(65);
     }
     await page.keyboard.up('KeyW');
@@ -282,13 +285,32 @@ async function main() {
 
     // 場所ごとの環境音レイヤーの切り替わり（Zone E: センター広場 B1）
     await page.evaluate(() => window.__ew.teleport(405.5, 528.8, 140, 0));
-    await sleep(1600);
+    await page
+      .waitForFunction(
+        () => {
+          const lv = window.__ew.getAudioLevels();
+          return lv.zone === 'E' && lv.layerGains.indoor > 0.55 && lv.layerGains.outdoor < 0.25;
+        },
+        null,
+        { timeout: 6000 },
+      )
+      .catch(() => {});
     let lvE = await page.evaluate(() => window.__ew.getAudioLevels());
     check('センター広場 B1 に入ると屋内の環境音レイヤーが切り替わる', lvE.zone === 'E' && lvE.layerGains.indoor > 0.55 && lvE.layerGains.outdoor < 0.25, `indoor=${lvE.layerGains.indoor} outdoor=${lvE.layerGains.outdoor} crowd=${lvE.layerGains.crowd}`);
 
     // サッポロ広場（Zone C）では噴水の環境音が中心になる
     await page.evaluate(() => window.__ew.teleport(520, 430, 160, 0));
-    await sleep(1500);
+    // 固定待ち時間ではなく、レイヤーのクロスフェードが基準を満たすまで待つ（低フレームレート対策）
+    await page
+      .waitForFunction(
+        () => {
+          const lv = window.__ew.getAudioLevels();
+          return lv.zone === 'C' && lv.layerGains.fountain > 0.55 && lv.layerGains.indoor < 0.2;
+        },
+        null,
+        { timeout: 6000 },
+      )
+      .catch(() => {});
     const lvC = await page.evaluate(() => window.__ew.getAudioLevels());
     check('サッポロ広場では噴水の環境音レイヤーが切り替わる', lvC.zone === 'C' && lvC.layerGains.fountain > 0.55 && lvC.layerGains.indoor < 0.2, `fountain=${lvC.layerGains.fountain} indoor=${lvC.layerGains.indoor}`);
     check('エリアで BGM の編成が変わる（センター広場 B1 = gallery / サッポロ広場 = promenade）', lvE.bgmStyle === 'gallery' && lvC.bgmStyle === 'promenade', `center=${lvE.bgmStyle} sapporo=${lvC.bgmStyle}`);
@@ -473,7 +495,7 @@ async function main() {
       await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
       await sleep(500);
       const restarted = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), lv: window.__ew.getAudioLevels() }));
-      check('「最初から歩く」で北入口のスタート地点に戻り音が再開する', Math.abs(restarted.snap.x - 277.5) < 1.0 && Math.abs(restarted.snap.z - 465.5) < 1.0 && restarted.snap.zone === 'A' && restarted.lv.masterRms > 0.0005, `pos=(${restarted.snap.x.toFixed(1)}, ${restarted.snap.z.toFixed(1)}) rms=${restarted.lv.masterRms.toFixed(4)}`);
+      check('「最初から歩く」で時計広場のスタート地点に戻り音が再開する', Math.abs(restarted.snap.x - 345.0) < 1.5 && Math.abs(restarted.snap.z - 468.3) < 1.5 && restarted.snap.zone === 'B' && restarted.lv.masterRms > 0.0005, `pos=(${restarted.snap.x.toFixed(1)}, ${restarted.snap.z.toFixed(1)}) rms=${restarted.lv.masterRms.toFixed(4)}`);
       await page.keyboard.press('Escape');
       await sleep(350);
       if (await page.locator('#pause-screen').isVisible()) {

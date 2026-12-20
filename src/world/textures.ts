@@ -1149,3 +1149,66 @@ export function makeVaultGlassTexture(): THREE.CanvasTexture {
     }
   });
 }
+
+
+/** R6: 坂道のプロムナード用の舗装（赤レンガ調の列＋周期的な明るい石の横帯＋濡れ・霜むら） */
+export function makePromenadePavingTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture(512, 512, (ctx, w, h) => {
+    const rng = createRng(6301);
+    // 赤レンガ調のフィールド
+    ctx.fillStyle = '#5d4c40';
+    ctx.fillRect(0, 0, w, h);
+    const brickPal = ['#8a5642', '#7f4e3c', '#94614a', '#865240', '#9b6a50', '#7a4b3a', '#a3755a', '#8d5c47'];
+    const bh = 26;
+    const bw = 64;
+    for (let row = 0; row * bh < h; row++) {
+      const y = row * bh;
+      const off = row % 2 === 0 ? 0 : bw / 2;
+      for (let x = -bw; x < w + bw; x += bw) {
+        const px = x + off + rng.range(-2, 2);
+        const py = y + rng.range(-1.5, 1.5);
+        ctx.fillStyle = rng.pick(brickPal);
+        ctx.fillRect(px + 1.5, py + 1.5, bw - 3, bh - 3);
+        ctx.fillStyle = 'rgba(255,232,205,0.06)';
+        ctx.fillRect(px + 1.5, py + 1.5, bw - 3, 2);
+        ctx.fillStyle = 'rgba(20,14,10,0.10)';
+        ctx.fillRect(px + 1.5, py + bh - 3, bw - 3, 2);
+      }
+    }
+    // 明るい石の横帯（v 方向の端 = 4.5m ごとに 1 本）
+    const bandH = 54;
+    ctx.fillStyle = '#c9bfae';
+    ctx.fillRect(0, 0, w, bandH);
+    // 石の目地（帯の中を 4 列に分割）
+    ctx.fillStyle = 'rgba(70,62,54,0.45)';
+    for (let x = 0; x < w; x += w / 4) ctx.fillRect(x - 1.5, 0, 3, bandH);
+    ctx.fillRect(0, bandH - 3, w, 3);
+    ctx.fillRect(0, 0, w, 2);
+    // 帯の石の色むらと汚れ
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = rng.chance(0.5) ? 'rgba(120,105,88,0.16)' : 'rgba(255,248,235,0.12)';
+      ctx.fillRect((i * w) / 4 + 2, 2, w / 4 - 4, bandH - 6);
+    }
+    // 全体の濡れ・汚れのむら（暗い染み・暖色の照り返し・霜の粒）
+    for (let i = 0; i < 8; i++) {
+      const cx = rng.range(0, w);
+      const cy = rng.range(0, h);
+      const rr = rng.range(40, 130);
+      const g = ctx.createRadialGradient(cx, cy, rr * 0.1, cx, cy, rr);
+      g.addColorStop(0, 'rgba(28,20,15,0.16)');
+      g.addColorStop(0.6, 'rgba(28,20,15,0.06)');
+      g.addColorStop(1, 'rgba(28,20,15,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rr * rng.range(0.7, 1.3), rr * rng.range(0.5, 1.0), rng.range(0, 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 700; i++) {
+      const r = rng.next();
+      if (r < 0.55) ctx.fillStyle = 'rgba(10,8,6,0.10)';
+      else if (r < 0.86) ctx.fillStyle = 'rgba(255,236,214,0.06)';
+      else ctx.fillStyle = 'rgba(222,234,248,0.24)';
+      ctx.fillRect(rng.range(0, w), rng.range(0, h), rng.chance(0.8) ? 2 : 3, 2);
+    }
+  });
+}

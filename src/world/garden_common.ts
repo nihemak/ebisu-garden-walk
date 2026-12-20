@@ -40,6 +40,10 @@ export interface TreeOpts {
   leafScale?: number;
   /** プラタナスの詳細度（既定 low。焦点エリアの並木は high を使う） */
   detail?: 'high' | 'low';
+  /** 根元の植え込み（箱）を置くか。B1 の丸プランター用に false も選べる */
+  baseCover?: boolean;
+  /** 接地影の一辺の長さ（m）。0 で接地影なし（坂道の傾斜地の木など） */
+  contactShadow?: number;
 }
 
 export interface HutOpts {
@@ -97,7 +101,7 @@ export class GardenProps {
   private hutGoods: InstanceItem[] = [];
   private hutSnowCaps: InstanceItem[] = [];
   private hutWindows: { material: THREE.Material; x: number; y: number; z: number; w: number; h: number; rotY: number }[] = [];
-  private modelPlatanus: { x: number; z: number; baseY: number; height: number; rotY: number; seed: number; lights: number; leafScale: number; detail: 'high' | 'low' }[] = [];
+  private modelPlatanus: { x: number; z: number; baseY: number; height: number; rotY: number; seed: number; lights: number; leafScale: number; detail: 'high' | 'low'; contactShadow?: number }[] = [];
   private modelBenches: ModelTransform[] = [];
   private modelLamps: ModelTransform[] = [];
   private modelPots: ModelTransform[] = [];
@@ -129,8 +133,11 @@ export class GardenProps {
         lights: opts.lights ?? 70,
         leafScale,
         detail: opts.detail ?? 'low',
+        contactShadow: opts.contactShadow,
       });
-      this.hedges.push({ x: opts.x, y: baseY + 0.26, z: opts.z, sx: 1.5 * leafScale, sy: 0.45, sz: 1.5 * leafScale });
+      if (opts.baseCover !== false) {
+        this.hedges.push({ x: opts.x, y: baseY + 0.26, z: opts.z, sx: 1.5 * leafScale, sy: 0.45, sz: 1.5 * leafScale });
+      }
       return;
     }
     const trunkH = h * (style === 'platanus' ? 0.5 : 0.4);
@@ -410,8 +417,11 @@ export class GardenProps {
           const t = this.modelPlatanus[ti];
           const scale = (t.height / 7.64) * t.leafScale;
           const tr: ModelTransform = { x: t.x, y: t.baseY, z: t.z, rotY: t.rotY, scale };
-          // R5: 足元に柔らかい接地影を落とす
-          addContactShadow(scene, this.ctx.tex.glow, t.x, t.baseY + 0.04, t.z, 4.4 * scale, 4.4 * scale, 0.24);
+          // R5: 足元に柔らかい接地影を落とす（坂道の傾斜地の木は 0 で無効）
+          const shadowSize = t.contactShadow ?? 4.4 * scale;
+          if (shadowSize > 0) {
+            addContactShadow(scene, this.ctx.tex.glow, t.x, t.baseY + 0.04, t.z, shadowSize, shadowSize, 0.24);
+          }
           const asset = t.detail === 'high' ? models.platanus : models.platanusLow ?? models.platanus;
           if (t.detail === 'high') highTransforms.push(tr);
           else lowTransforms.push(tr);
