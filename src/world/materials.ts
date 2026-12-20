@@ -268,6 +268,7 @@ export function createWorldTextures(): WorldTextures {
     b1Directory: { text: 'CENTER PLAZA B1', sub: 'ショップ & レストラン', bg: '#1d1a17', fg: '#f8ecd8', accent: '#d8b476' },
     treeGreeting: { text: 'MERRY WINTER', sub: '時計広場のクリスマスツリー', bg: '#2a1714', fg: '#fff0d8', accent: '#e8b96e' },
     promenadeCafe: { text: 'PROMENADE CAFE', sub: 'テラス & ショップ', bg: '#7a3a14', fg: '#fff3da', accent: '#ffcf8a' },
+    hotWine: { text: 'HOT WINE', sub: 'スパイスと柑橘のホットワイン', bg: '#5a2118', fg: '#ffe6c4', accent: '#e8b06b' },
   };
   const signs: Record<string, THREE.CanvasTexture> = {};
   for (const [k, d] of Object.entries(signDefs)) {
@@ -363,7 +364,7 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     foliageLit: get('foliageLit', () => stdDS('#2d5034', 0.9)),
     trunk: get('trunk', () => stdDS('#4a3728', 0.95)),
     creamStone: get('creamStone', () => stdDS('#d9c9a8', 0.82)),
-    pinkStone: get('pinkStone', () => stdDS('#c47b73', 0.84, 0.02, { emissive: '#5c2a28', emissiveIntensity: 0.35 })),
+    pinkStone: get('pinkStone', () => stdDS('#b25c67', 0.84, 0.02, { emissive: '#4b1e29', emissiveIntensity: 0.28 })),
     brick: get('brick', () => stdDS('#854531', 0.93)),
     brickDark: get('brickDark', () => stdDS('#5f3025', 0.95)),
     glassTint: get('glassTint', () => new THREE.MeshStandardMaterial({ color: '#9cc4dd', roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })),

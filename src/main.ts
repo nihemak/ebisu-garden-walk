@@ -143,6 +143,85 @@ async function boot(): Promise<void> {
   controller.reset(START.x, START.z, START.yaw, START.pitch);
   world.setTimeOfDay(settings.timeOfDay);
 
+  // ---------- R8: 夜の粉雪（カメラのまわりを舞う軽いパーティクル。全画質で有効） ----------
+  const SNOW_COUNT = 1400;
+  const SNOW_BOX_X = 40;
+  const SNOW_BOX_Y = 22;
+  const SNOW_BOX_Z = 40;
+  const snowPos = new Float32Array(SNOW_COUNT * 3);
+  const snowSeed = new Float32Array(SNOW_COUNT * 3);
+  let snowSeedState = 0x51f15e;
+  const snowRand = (): number => {
+    snowSeedState = (snowSeedState * 1664525 + 1013904223) >>> 0;
+    return snowSeedState / 4294967296;
+  };
+  for (let i = 0; i < SNOW_COUNT; i++) {
+    snowPos[i * 3] = (snowRand() - 0.5) * SNOW_BOX_X;
+    snowPos[i * 3 + 1] = camera.position.y - 5 + snowRand() * SNOW_BOX_Y;
+    snowPos[i * 3 + 2] = (snowRand() - 0.5) * SNOW_BOX_Z;
+    snowSeed[i * 3] = snowRand() * Math.PI * 2; // 位相
+    snowSeed[i * 3 + 1] = 0.42 + snowRand() * 0.55; // 落下速度
+    snowSeed[i * 3 + 2] = 0.35 + snowRand() * 0.75; // 揺れ幅
+  }
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  const snowCanvas = document.createElement('canvas');
+  snowCanvas.width = 64;
+  snowCanvas.height = 64;
+  const sctx = snowCanvas.getContext('2d');
+  if (sctx) {
+    const grad = sctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.35, 'rgba(240,247,255,0.85)');
+    grad.addColorStop(1, 'rgba(230,242,255,0)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 64, 64);
+  }
+  const snowTex = new THREE.CanvasTexture(snowCanvas);
+  snowTex.colorSpace = THREE.SRGBColorSpace;
+  const snowMat = new THREE.PointsMaterial({
+    map: snowTex,
+    size: 0.062,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.66,
+    depthWrite: false,
+    color: '#edf4ff',
+    fog: true,
+  });
+  const snowfall = new THREE.Points(snowGeo, snowMat);
+  snowfall.name = 'snowfall';
+  snowfall.frustumCulled = false;
+  snowfall.renderOrder = 3;
+  scene.add(snowfall);
+  const updateSnow = (dt: number, elapsedSec: number, camX: number, camY: number, camZ: number): void => {
+    const posAttr = snowGeo.getAttribute('position') as THREE.BufferAttribute;
+    const arr = posAttr.array as Float32Array;
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      const j = i * 3;
+      const phase = snowSeed[j];
+      const fall = snowSeed[j + 1];
+      const drift = snowSeed[j + 2];
+      let x = arr[j] + (Math.sin(elapsedSec * 0.55 + phase) * 0.42 + 0.08) * drift * dt;
+      let y = arr[j + 1] - (fall + Math.sin(elapsedSec * 0.9 + phase) * 0.06) * dt;
+      let z = arr[j + 2] + Math.cos(elapsedSec * 0.47 + phase * 1.3) * 0.34 * drift * dt;
+      // カメラを中心にした箱の中へ折り返す
+      let dx = x - camX;
+      dx = ((((dx + SNOW_BOX_X / 2) % SNOW_BOX_X) + SNOW_BOX_X) % SNOW_BOX_X) - SNOW_BOX_X / 2;
+      let dz = z - camZ;
+      dz = ((((dz + SNOW_BOX_Z / 2) % SNOW_BOX_Z) + SNOW_BOX_Z) % SNOW_BOX_Z) - SNOW_BOX_Z / 2;
+      let dy = y - (camY - 6);
+      dy = ((dy % SNOW_BOX_Y) + SNOW_BOX_Y) % SNOW_BOX_Y;
+      x = camX + dx;
+      z = camZ + dz;
+      y = camY - 6 + dy;
+      arr[j] = x;
+      arr[j + 1] = y;
+      arr[j + 2] = z;
+    }
+    posAttr.needsUpdate = true;
+  };
+
   const audio = new AudioEngine();
   audio.setSettings({
     master: settings.master,
@@ -950,6 +1029,10 @@ async function boot(): Promise<void> {
     }
 
     if (renderEnabled) {
+      // 屋内（B1・ロビー）では粉雪を降らせない（屋外のときだけ表示）
+      const curZone = controller.snapshot().zone;
+      snowfall.visible = curZone !== 'E' && curZone !== 'G';
+      if (snowfall.visible) updateSnow(rawDt, elapsed, camera.position.x, camera.position.y, camera.position.z);
       renderer.info.reset();
       if (bloomEnabled) {
         // 1) 発光レイヤーだけを黒背景で描いてブルームを抽出

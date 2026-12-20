@@ -65,6 +65,8 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   // くすのき通り（OSM way 92249574 の線形）
   // ============================================================
   const roadPts = KUSUNOKI_POINTS;
+  // R8: 北西側の敷地外（横断歩道の周囲）に下地のアスファルトを敷き、青い背景が地面の抜けとして見えないようにする
+  addPlane(scene, mats.asphalt, 140, 115, 278, G - 0.395, 463, 0, -Math.PI / 2, 'north-approach-underlay');
   addRibbon(scene, { material: mats.asphalt, points: roadPts, halfW: KUSUNOKI_HALF_W, y: () => G - 0.38, vScale: 4, name: 'kusunoki-road' });
   // 中央線（破線風の細い帯）
   addRibbon(scene, {
@@ -94,6 +96,11 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       vScale: 4,
       name: 'road-curb',
     });
+  }
+
+  // R8: 車道と歩道の段差の側面（縁石）を縦の帯で塞ぎ、下の青い背景が線状に見えないようにする
+  for (const off of [KUSUNOKI_HALF_W, -KUSUNOKI_HALF_W]) {
+    addWallRibbon(scene, { material: mats.stoneLight, points: roadPts, offset: off, height: 0.34, y: () => G - 0.38, name: 'road-curb-face' });
   }
 
   // 横断歩道のゼブラ（くすのき通り側 → 北入口ゲート）。歩行方向に 0.62m 幅の白線を並べる
@@ -226,6 +233,96 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   // 北入口の歓迎サイン（進行方向左手・パビリオンの西北西）
   addGardenSign(ctx, 'gardenPlace', 4.8, 1.2, 281.5, G + 2.75, 477.5, Math.atan2(0.88, -0.47));
 
+  // R8: 北入口ゲート（石の門柱＋鉄のアーチ＋電飾）と入口まわりの常緑樹・雪
+  {
+    const gateA = { x: 271.5, z: 463.5 }; // GARDEN_PRECINCT の西端（gateWest）
+    const gateB = { x: 284.5, z: 459.8 }; // GARDEN_PRECINCT の東端（gateEast）
+    const gdx = gateB.x - gateA.x;
+    const gdz = gateB.z - gateA.z;
+    const gLen = Math.hypot(gdx, gdz);
+    const gtx = gdx / gLen;
+    const gtz = gdz / gLen;
+    const nNW = { x: gtz, z: -gtx }; // 北西（外側・カメラ側）向きの法線
+    const rotNW = Math.atan2(nNW.x, nNW.z);
+    const gateMid = { x: (gateA.x + gateB.x) / 2, z: (gateA.z + gateB.z) / 2 };
+    const pierMat = sharedMat('northGatePier', () => {
+      const t = tex.stoneBlock.clone();
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(0.45, 0.9);
+      t.needsUpdate = true;
+      return new THREE.MeshStandardMaterial({ map: t, color: '#d9c7a8', roughness: 0.82, metalness: 0.03, emissive: '#3f3220', emissiveIntensity: 0.3 });
+    }) as THREE.Material;
+    for (const gp of [gateA, gateB]) {
+      addBox(scene, { material: pierMat, cx: gp.x, cz: gp.z, sx: 1.14, sy: 1.14, sz: 1.14, y0: G, y1: G + 0.62, rotY: rotNW, name: 'north-gate-pier-base' });
+      addBox(scene, { material: pierMat, cx: gp.x, cz: gp.z, sx: 0.82, sy: 0.82, sz: 0.82, y0: G + 0.62, y1: G + 4.3, rotY: rotNW, name: 'north-gate-pier' });
+      addBox(scene, { material: mats.creamStone, cx: gp.x, cz: gp.z, sx: 1.08, sy: 1.08, sz: 1.08, y0: G + 4.3, y1: G + 4.66, rotY: rotNW, name: 'north-gate-pier-cap' });
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mats.glowSoft);
+      globe.position.set(gp.x, G + 4.94, gp.z);
+      globe.name = 'north-gate-globe';
+      scene.add(globe);
+      ctx.addSparkle(gp.x, G + 4.96, gp.z);
+      collision.addBoxCenter(gp.x, gp.z, 1.1, 1.1, 'north-gate-pier');
+    }
+    // 鉄のアーチ（浅いアーチ）とアーチに沿う暖色の電飾
+    const segs = 12;
+    let prev: { x: number; y: number; z: number } | null = null;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const px = gateA.x + gdx * t;
+      const pz = gateA.z + gdz * t;
+      const py = G + 4.36 + Math.sin(Math.PI * t) * 1.12;
+      if (prev) addChordBox(scene, prev, { x: px, y: py, z: pz }, 0.11, 0.14, mats.metalDark, 'north-gate-arch');
+      prev = { x: px, y: py, z: pz };
+      ctx.addGold(px, py + 0.17, pz);
+      if (i % 2 === 0) ctx.addSparkle(px, py + 0.2, pz);
+    }
+    for (let i = 1; i < 24; i++) {
+      const t = i / 24;
+      ctx.addGold(gateA.x + gdx * t, G + 4.5 + Math.sin(Math.PI * t) * 1.17, gateA.z + gdz * t);
+    }
+    // 垂れ下がる電飾のスワッグ（アーチ下のカテナリー）
+    for (let i = 0; i <= 32; i++) {
+      const t = i / 32;
+      const px = gateA.x + gdx * t;
+      const pz = gateA.z + gdz * t;
+      const py = G + 4.26 - Math.sin(Math.PI * t) * 0.5;
+      ctx.addGold(px, py, pz);
+      if (i % 6 === 0) ctx.addSparkle(px, py + 0.03, pz);
+    }
+    // 中央に吊るす GARDEN PLACE の看板（北西＝外側に向ける）
+    {
+      const sx = gateMid.x + nNW.x * 0.06;
+      const sz = gateMid.z + nNW.z * 0.06;
+      addBox(scene, { material: mats.woodDark, cx: sx - nNW.x * 0.06, cz: sz - nNW.z * 0.06, sx: 4.86, sy: 1.0, sz: 0.1, y0: G + 4.1, y1: G + 5.1, rotY: rotNW, name: 'north-gate-sign-backing' });
+      addGardenSign(ctx, 'gardenPlace', 4.6, 0.92, sx, G + 4.6, sz, rotNW);
+      for (const off of [-1.7, 1.7]) {
+        const hx = gateMid.x + gtx * off;
+        const hz = gateMid.z + gtz * off;
+        addBox(scene, { material: mats.metalBrass, cx: hx, cz: hz, sx: 0.06, sy: 0.5, sz: 0.06, y0: G + 4.1, y1: G + 4.6, name: 'north-gate-sign-rod' });
+      }
+    }
+    // 雪の帽子（門柱の笠とアーチ上）
+    const gateSnow: InstanceItem[] = [];
+    for (const gp of [gateA, gateB]) {
+      gateSnow.push({ x: gp.x, y: G + 4.76, z: gp.z, sx: 0.72, sy: 0.16, sz: 0.72, rotY: rotNW });
+    }
+    for (const t of [0.37, 0.5, 0.63]) {
+      gateSnow.push({ x: gateA.x + gdx * t, y: G + 4.36 + Math.sin(Math.PI * t) * 1.12 + 0.1, z: gateA.z + gdz * t, sx: 0.55, sy: 0.12, sz: 0.28, rotY: Math.atan2(gdx, -gdz) });
+    }
+    addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), gateSnow, 'north-gate-snow');
+    // 入口の内側を彩る小さな常緑樹（イルミネーション付き）と雪だまり
+    for (const [tx, tz, th, seed] of [[284.7, 468.9, 3.5, 8711], [275.4, 471.0, 3.2, 8712]] as [number, number, number, number][]) {
+      props.addTree({ x: tx, z: tz, baseY: G, height: th, style: 'evergreen', lights: 72, seed, leafScale: 0.72 });
+      collision.addBoxCenter(tx, tz, 0.82, 0.82, 'north-gate-tree');
+    }
+    const entranceSnow: InstanceItem[] = [];
+    for (const [sx, sz, w] of [[276.6, 472.3, 0.9], [286.1, 470.5, 0.8], [280.2, 462.1, 1.0], [272.5, 466.4, 0.75], [288.5, 464.2, 0.9]] as [number, number, number][]) {
+      entranceSnow.push({ x: sx, y: G + 0.11, z: sz, sx: w, sy: 0.22, sz: w * 0.78, rotY: sx * 0.7 });
+    }
+    addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), entranceSnow, 'north-gate-snow-piles');
+  }
+
   // ============================================================
   // エントランスパビリオン（OSM way 93182041 の四角形を踏襲。時計塔付き）
   // ============================================================
@@ -249,7 +346,16 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     emissiveIntensity: 0.55,
   });
   // 石の基壇・本体・コーニス
-  addBlock(scene, { cx: pavCenter.x, cz: pavCenter.z, sx: pavW + 0.7, sz: pavD + 0.7, y0: pavBase, y1: pavBase + 1.0, rotY: pavRot, material: mats.creamStone, name: 'pavilion-plinth' });
+  const pavPlinthMat = sharedMat('pavilionPlinthStone', () => {
+    const t = tex.stoneBlock.clone();
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(4.8, 0.42);
+    t.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map: t, color: '#d8c6a8', roughness: 0.82, metalness: 0.03, emissive: '#3e3020', emissiveIntensity: 0.25 });
+  }) as THREE.Material;
+  addBlock(scene, { cx: pavCenter.x, cz: pavCenter.z, sx: pavW + 0.7, sz: pavD + 0.7, y0: pavBase, y1: pavBase + 1.08, rotY: pavRot, material: pavPlinthMat, name: 'pavilion-plinth' });
+  addBlock(scene, { cx: pavCenter.x, cz: pavCenter.z, sx: pavW + 0.88, sz: pavD + 0.88, y0: pavBase + 1.08, y1: pavBase + 1.26, rotY: pavRot, material: mats.creamStone, name: 'pavilion-plinth-cap' });
   addBlock(scene, { cx: pavCenter.x, cz: pavCenter.z, sx: pavW, sz: pavD, y0: pavBase, y1: pavBase + 8.8, rotY: pavRot, material: pavWallMat, name: 'entrance-pavilion' });
   addBlock(scene, { cx: pavCenter.x, cz: pavCenter.z, sx: pavW + 0.6, sz: pavD + 0.6, y0: pavBase + 8.55, y1: pavBase + 9.0, rotY: pavRot, material: mats.creamStone, name: 'pavilion-cornice' });
   addPyramidRoof(scene, mats.roofSlate, pavCenter.x, pavCenter.z, pavW / 2 + 1.0, pavD / 2 + 1.0, pavBase + 9.0, 4.2, pavRot, 'pavilion-roof');
@@ -833,7 +939,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalBrass, ribbonItems, 'tree-gift-ribbons');
     // R6: ベンチ（ツリー中心から約 11.5m・ツリーを向く。軸の帯は避ける）
     const benchSpots: [number, number][] = [
-      [361.5, 468.7],
+      [360.2, 464.8],
       [340.5, 478.0],
       [345.4, 485.0],
       [363.0, 473.5],

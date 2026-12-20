@@ -503,16 +503,16 @@ const EYE_GROUND = GARDEN_Y + EYE_HEIGHT; // 16.8
 const EYE_B1 = B1_Y + EYE_HEIGHT; // 12.0
 
 export const HERO_VIEWS: HeroView[] = [
-  { id: 1, name: '北入口・エントランスパビリオンと時計塔', x: 277.5, y: EYE_GROUND, z: 465.0, yaw: 112, pitch: 5, fov: 72 },
+  { id: 1, name: '北入口・エントランスパビリオンと時計塔', x: 268.8, y: EYE_GROUND, z: 453.5, yaw: 131, pitch: 6, fov: 70 },
   { id: 2, name: '坂道の下から見上げるクリスマスツリーと坂道の軸', x: START.x, y: START.y + EYE_HEIGHT, z: START.z, yaw: 315, pitch: 10, fov: 68 },
-  { id: 3, name: '時計広場のマルシェと並木', x: 361.0, y: EYE_GROUND, z: 470.0, yaw: 250, pitch: 11, fov: 74 },
+  { id: 3, name: '時計広場のクリスマスツリーと時計塔', x: 361.0, y: EYE_GROUND, z: 470.0, yaw: 250, pitch: 11, fov: 74 },
   { id: 4, name: '坂道のプロムナードとガラスの大屋根', x: 360.6, y: 16.6, z: 483.9, yaw: 135, pitch: -4, fov: 70 },
   { id: 5, name: 'センター広場・バカラのシャンデリアと大屋根', x: 393.0, y: EYE_B1, z: 515.5, yaw: 140, pitch: 21, fov: 72 },
   { id: 6, name: 'センター広場 B1・店先のアーケード', x: 418.0, y: EYE_B1, z: 540.0, yaw: 290, pitch: 6, fov: 72 },
-  { id: 7, name: 'サッポロ広場とブリュワリー', x: 512.0, y: EYE_GROUND, z: 424.0, yaw: 205, pitch: 8, fov: 70 },
-  { id: 8, name: 'センタープラザ入口とローズピンクのアーチ', x: 362.0, y: EYE_GROUND, z: 494.0, yaw: 45, pitch: 8, fov: 70 },
+  { id: 7, name: 'サッポロ広場とブリュワリー', x: 533.0, y: EYE_GROUND, z: 417.0, yaw: 223, pitch: 6, fov: 68 },
+  { id: 8, name: 'センタープラザ入口とローズピンクのアーチ', x: 350.0, y: EYE_GROUND, z: 468.5, yaw: 85, pitch: 8, fov: 68 },
   { id: 9, name: 'シャトー広場とフランス風シャトー', x: 495.0, y: EYE_GROUND, z: 574.5, yaw: 221, pitch: 5, fov: 68 },
-  { id: 10, name: 'プラタナス通り越しのタワーと写真美術館', x: 505.0, y: EYE_GROUND, z: 612.0, yaw: 299, pitch: 17, fov: 72 },
+  { id: 10, name: 'プラタナス通りとガーデンホール・タワー', x: 485.0, y: EYE_GROUND, z: 632.0, yaw: 279, pitch: 12, fov: 66 },
   { id: 11, name: 'タワー1階ロビーとガラスの照明', x: 362.0, y: EYE_GROUND, z: 535.0, yaw: 135, pitch: 5, fov: 72 },
 ];
 

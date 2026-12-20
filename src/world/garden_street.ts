@@ -61,7 +61,7 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(487, G + 0.042, 575);
     scene.add(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(3.1, 40), new THREE.MeshStandardMaterial({ color: '#d9c1a0', roughness: 0.5, emissive: '#6b563a', emissiveIntensity: 0.45 }));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(3.1, 40), new THREE.MeshStandardMaterial({ color: '#bca17d', roughness: 0.58, emissive: '#4c3a27', emissiveIntensity: 0.18 }));
     disc.rotation.x = -Math.PI / 2;
     disc.position.set(487, G + 0.041, 575);
     scene.add(disc);
@@ -75,6 +75,9 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       [461.0, 561.5, Math.PI * 0.1, 'wineShop'],
       [505.5, 555.5, -0.25, 'mimosa'],
       [499.0, 585.5, -2.35, 'flower'],
+      // R8: ヒーロー 9 の手前に映り込む屋台（左右の額縁役）
+      [481.5, 577.5, 1.79, 'mimosa'],
+      [491.2, 590.8, 2.91, 'wineShop'],
     ];
     for (const [x, z, rotY, shopKey] of huts) {
       props.addHut(ctx, { x, z, rotY, shopKey, width: 3.0, depth: 2.4, height: 2.35, baseY: G, roofHeight: 1.15 });
@@ -136,10 +139,10 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       }
       addInstances(scene, new THREE.SphereGeometry(1, 8, 5), snowMat, snow, 'chateau-plaza-snow');
     }
-    const pl1 = new THREE.PointLight('#ffd8aa', 340, 36, 1.45);
-    pl1.position.set(495, G + 5.0, 568);
+    const pl1 = new THREE.PointLight('#ffd8aa', 175, 30, 1.55);
+    pl1.position.set(495, G + 5.4, 568);
     scene.add(pl1);
-    ctx.addPointLight(pl1, 340, 240);
+    ctx.addPointLight(pl1, 175, 125);
   }
 
   // ============================================================
@@ -157,7 +160,7 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(3, 2.4);
       t.needsUpdate = true;
-      return new THREE.MeshStandardMaterial({ map: t, color: '#fff0d6', roughness: 0.8, emissive: '#7a5a34', emissiveIntensity: 0.55 });
+      return new THREE.MeshStandardMaterial({ map: t, color: '#cbb08a', roughness: 0.87, emissive: '#3b2815', emissiveIntensity: 0.2 });
     }) as THREE.MeshStandardMaterial;
     // 本体（3 階建て相当）
     addBlock(scene, { cx, cz, sx: bigW, sz: bigD, y0: G, y1: G + 11.6, rotY: chateauRot, material: stone, name: 'chateau-main' });
@@ -275,11 +278,150 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       addBox(scene, { material: mats.stoneLight, cx: hx, cz: hz, sx: 4.7, sy: 0.32, sz: 1.3, y0: G, y1: G + 0.32, rotY: chateauRot, name: 'chateau-parterre-box' });
       collision.addBoxCenter(hx, hz, 4.7, 1.3, 'chateau-parterre');
     }
+    // R8: シャトーの見た目を作り込む（付柱・窓枠・鎧戸・アーチ扉・欄間・屋根雪・電飾・赤絨毯・並木）
+    {
+      const front = { x: pav.x + NE.x * (pavD / 2 + 0.06), z: pav.z + NE.z * (pavD / 2 + 0.06) };
+      const atF = (along: number, out: number, y: number): { x: number; y: number; z: number } => ({ x: front.x + QUAY.x * along + NE.x * out, y, z: front.z + QUAY.z * along + NE.z * out });
+      const rotYFace = Math.atan2(NE.x, NE.z);
+      const chateauTrim = sharedMat('chateauTrim', () => new THREE.MeshStandardMaterial({ color: '#d1b992', roughness: 0.75, metalness: 0.03, emissive: '#3e2e1a', emissiveIntensity: 0.22 })) as THREE.Material;
+      const shutterMat = sharedMat('chateauShutter', () => new THREE.MeshStandardMaterial({ color: '#463023', roughness: 0.8, emissive: '#22150d', emissiveIntensity: 0.32 })) as THREE.Material;
+      // 正面の付柱（石の縦帯）と台座・柱頭
+      for (const along of [-4.15, -1.28, 1.28, 4.15]) {
+        const p = atF(along, 0.08, G + 6.6);
+        addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.42, sz: 0.36, y0: G + 0.15, y1: G + 13.05, rotY: chateauRot, name: 'chateau-front-pilaster' });
+        addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.62, sy: 0.56, sz: 0.5, y0: G, y1: G + 0.55, rotY: chateauRot, name: 'chateau-front-pilaster-base' });
+        addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.6, sy: 0.54, sz: 0.42, y0: G + 12.82, y1: G + 13.24, rotY: chateauRot, name: 'chateau-front-pilaster-cap' });
+      }
+      // 2 階・3 階・1 階の窓の石枠と木の鎧戸
+      const windowSpecs: [number, number, number, number, boolean][] = [
+        [-3.0, 1.35, 7.4, 2.3, true],
+        [0, 1.6, 7.4, 2.6, true],
+        [3.0, 1.35, 7.4, 2.3, true],
+        [-3.0, 1.2, 10.6, 1.9, true],
+        [0, 1.4, 10.6, 2.0, true],
+        [3.0, 1.2, 10.6, 1.9, true],
+        [-3.0, 1.35, 2.5, 2.7, false],
+        [3.0, 1.35, 2.5, 2.7, false],
+      ];
+      for (const [along, w, y, h, shut] of windowSpecs) {
+        const sill = atF(along, 0.17, G + y - h / 2 - 0.09);
+        addBox(scene, { material: chateauTrim, cx: sill.x, cz: sill.z, sx: w + 0.4, sy: 0.18, sz: 0.34, y0: G + y - h / 2 - 0.18, y1: G + y - h / 2, rotY: chateauRot, name: 'chateau-window-sill' });
+        const lint = atF(along, 0.16, G + y + h / 2 + 0.1);
+        addBox(scene, { material: chateauTrim, cx: lint.x, cz: lint.z, sx: w + 0.46, sy: 0.2, sz: 0.32, y0: G + y + h / 2, y1: G + y + h / 2 + 0.2, rotY: chateauRot, name: 'chateau-window-lintel' });
+        for (const side of [-1, 1]) {
+          const jamb = atF(along + side * (w / 2 + 0.09), 0.15, G + y);
+          addBox(scene, { material: chateauTrim, cx: jamb.x, cz: jamb.z, sx: 0.17, sz: 0.28, y0: G + y - h / 2, y1: G + y + h / 2, rotY: chateauRot, name: 'chateau-window-jamb' });
+          if (shut) {
+            const sl = atF(along + side * (w / 2 + 0.58), 0.08, G + y);
+            addBox(scene, { material: shutterMat, cx: sl.x, cz: sl.z, sx: 0.54, sz: 0.1, y0: G + y - h * 0.46, y1: G + y + h * 0.46, rotY: chateauRot, name: 'chateau-shutter' });
+            for (let k = 0; k < 4; k++) {
+              const sy = G + y - h * 0.3 + k * h * 0.2;
+              const bar = atF(along + side * (w / 2 + 0.58), 0.13, sy);
+              addBox(scene, { material: mats.woodDark, cx: bar.x, cz: bar.z, sx: 0.42, sz: 0.03, y0: sy - 0.025, y1: sy + 0.025, rotY: chateauRot, name: 'chateau-shutter-slat' });
+            }
+          }
+        }
+      }
+      // 入口のアーチ枠・半円の欄間・石の柱・3 段のステップ・リース
+      {
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.17, 8, 24, Math.PI), chateauTrim);
+        const ap = atF(0, 0.2, G + 4.55);
+        arc.position.set(ap.x, ap.y, ap.z);
+        arc.rotation.y = rotYFace;
+        arc.name = 'chateau-door-arch';
+        scene.add(arc);
+        const key = atF(0, 0.2, G + 6.28);
+        addBox(scene, { material: chateauTrim, cx: key.x, cz: key.z, sx: 0.56, sy: 0.48, sz: 0.34, y0: G + 6.04, y1: G + 6.52, rotY: chateauRot, name: 'chateau-door-keystone' });
+        for (const along of [-1.74, 1.74]) {
+          const p = atF(along, 0.2, G + 2.3);
+          addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.42, sz: 0.42, y0: G, y1: G + 4.6, rotY: chateauRot, name: 'chateau-door-column' });
+          addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.62, sy: 0.56, sz: 0.6, y0: G, y1: G + 0.5, rotY: chateauRot, name: 'chateau-door-column-base' });
+          addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.6, sy: 0.54, sz: 0.4, y0: G + 4.36, y1: G + 4.76, rotY: chateauRot, name: 'chateau-door-column-cap' });
+        }
+        const fan = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24, 0, Math.PI), mats.glowWarm);
+        const fp = atF(0, 0.16, G + 4.55);
+        fan.position.set(fp.x, fp.y, fp.z);
+        fan.rotation.y = rotYFace;
+        fan.name = 'chateau-door-fanlight';
+        scene.add(fan);
+        for (const [out, h, w] of [[0.55, 0.32, 5.2], [1.1, 0.2, 5.9], [1.65, 0.1, 6.6]] as [number, number, number][]) {
+          const sp = atF(0, out, G);
+          addBox(scene, { material: chateauTrim, cx: sp.x, cz: sp.z, sx: w, sy: h, sz: 0.62, y0: G, y1: G + h, rotY: chateauRot, name: 'chateau-entrance-step' });
+        }
+        const wp = atF(0, 0.23, G + 2.85);
+        const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.13, 8, 24), mats.foliage);
+        wreath.position.set(wp.x, wp.y, wp.z);
+        wreath.rotation.y = rotYFace;
+        wreath.name = 'chateau-door-wreath';
+        scene.add(wreath);
+        const bow = atF(0, 0.14, G + 2.32);
+        addBox(scene, { material: mats.brick, cx: bow.x, cz: bow.z, sx: 0.32, sy: 0.22, sz: 0.07, y0: G + 2.42, y1: G + 2.64, rotY: chateauRot, name: 'chateau-door-bow' });
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2;
+          const lp = atF(Math.cos(a) * 0.55, 0.17, G + 2.85 + Math.sin(a) * 0.55);
+          ctx.addGold(lp.x, lp.y, lp.z);
+        }
+      }
+      // コーニスと屋根まわりの電飾
+      for (let i = 0; i <= 26; i++) {
+        const t = i / 26;
+        const g = atF((t - 0.5) * (bigW + 0.2), 0.54, G + 11.45);
+        ctx.addGold(g.x, g.y, g.z);
+        if (i % 4 === 0) ctx.addSparkle(g.x, g.y + 0.03, g.z);
+      }
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18;
+        const g = atF((t - 0.5) * (pavW + 0.4), 0.64, G + 13.52);
+        ctx.addGold(g.x, g.y, g.z);
+        if (i % 3 === 0) ctx.addSparkle(g.x, g.y + 0.03, g.z);
+      }
+      // 屋根とコーニスの雪、塔の屋根の雪だまり
+      const snowItems: InstanceItem[] = [];
+      const srng = createRng(8231);
+      for (let i = 0; i < 18; i++) {
+        if (srng.chance(0.2)) continue;
+        const g = atF(((i + 0.5) / 18 - 0.5) * (bigW + 0.2), 0.5, G + 11.98);
+        snowItems.push({ x: g.x, y: g.y, z: g.z, sx: srng.range(0.5, 0.9), sy: srng.range(0.1, 0.16), sz: srng.range(0.3, 0.5), rotY: chateauRot + srng.range(-0.25, 0.25) });
+      }
+      for (let i = 0; i < 10; i++) {
+        if (srng.chance(0.2)) continue;
+        const g = atF(((i + 0.5) / 10 - 0.5) * (pavW + 0.35), 0.62, G + 14.04);
+        snowItems.push({ x: g.x, y: g.y, z: g.z, sx: srng.range(0.45, 0.8), sy: srng.range(0.1, 0.15), sz: srng.range(0.28, 0.45), rotY: chateauRot });
+      }
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'chateau-facade-snow');
+      for (const t of turrets) {
+        const rs = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.22, 7, 22), sharedSnowMat());
+        rs.rotation.x = Math.PI / 2;
+        rs.position.set(t.x, G + 14.84, t.z);
+        rs.name = 'chateau-turret-snow';
+        scene.add(rs);
+      }
+      // 赤絨毯のランナー（正面から時計広場側へ約 18m）と真鍮の縁
+      const runnerMat = new THREE.MeshStandardMaterial({ color: '#4a0f15', roughness: 0.92, metalness: 0.03, emissive: '#220508', emissiveIntensity: 0.13 });
+      const rc = atF(0, 11.0, G + 0.075);
+      addBox(scene, { material: runnerMat, cx: rc.x, cz: rc.z, sx: 2.3, sy: 0.02, sz: 18.0, y0: G + 0.055, y1: G + 0.075, rotY: chateauRot, name: 'chateau-red-runner' });
+      for (const along of [-1.18, 1.18]) {
+        const ep = atF(along, 11.0, G + 0.08);
+        addBox(scene, { material: mats.metalBrass, cx: ep.x, cz: ep.z, sx: 0.05, sy: 0.035, sz: 18.0, y0: G + 0.065, y1: G + 0.1, rotY: chateauRot, name: 'chateau-red-runner-trim' });
+      }
+      // 絨毯の両脇に並ぶ常緑樹（イルミネーション付き）
+      for (const [along, out, th, seed] of [[-4.8, 5.0, 4.2, 8311], [4.8, 5.0, 4.4, 8312], [-5.6, 11.5, 4.9, 8313], [5.6, 11.5, 5.1, 8314]] as [number, number, number, number][]) {
+        const tp = atF(along, out, G);
+        props.addTree({ x: tp.x, z: tp.z, baseY: G, height: th, style: 'evergreen', lights: 105, seed, leafScale: 0.86 });
+        ctx.addSparkle(tp.x, G + th + 0.12, tp.z);
+        collision.addBoxCenter(tp.x, tp.z, 0.95, 0.95, 'chateau-topiary');
+        // 根元の雪だまり
+        const sm = new THREE.Mesh(new THREE.SphereGeometry(0.78, 10, 7), sharedSnowMat());
+        sm.scale.set(1, 0.32, 0.86);
+        sm.position.set(tp.x, G + 0.14, tp.z);
+        scene.add(sm);
+      }
+    }
     // シャトー前の照明（暖色）
-    const cl = new THREE.PointLight('#ffd4a2', 520, 36, 1.4);
-    cl.position.set(pav.x + NE.x * 2.5, G + 5.2, pav.z + NE.z * 2.5);
+    const cl = new THREE.PointLight('#ffd0a0', 235, 31, 1.5);
+    cl.position.set(pav.x + NE.x * 2.5, G + 5.6, pav.z + NE.z * 2.5);
     scene.add(cl);
-    ctx.addPointLight(cl, 520, 365);
+    ctx.addPointLight(cl, 235, 165);
     // 未使用の抑制
     void CHATEAU;
     void CHATEAU_POLY;
@@ -303,8 +445,8 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     const a = { x: 437.0, z: 615.5 };
     const b = { x: 403.0, z: 648.0 };
     const n = { x: 0.72, z: 0.69 };
-    addLitWindows(scene, { a, b, nx: n.x, nz: n.z, y: G + 2.9, height: 4.4, count: 5, material: mats.glowWarm, margin: 1.0, offset: 0.15, aspect: 1.25, name: 'garden-hall-lower-window' });
-    addLitWindows(scene, { a, b, nx: n.x, nz: n.z, y: G + 8.4, height: 3.0, count: 5, material: mats.glowSoft, margin: 1.0, offset: 0.15, aspect: 1.1, name: 'garden-hall-lower-window-upper' });
+    addLitWindows(scene, { a, b, nx: n.x, nz: n.z, y: G + 2.95, height: 3.9, count: 5, material: mats.windowWarm, materials: [mats.windowWarm, mats.windowWarm2, mats.windowWarm, mats.windowCool, mats.windowWarm2], margin: 1.0, offset: 0.15, aspect: 1.3, name: 'garden-hall-lower-window' });
+    addLitWindows(scene, { a, b, nx: n.x, nz: n.z, y: G + 8.45, height: 2.6, count: 5, material: mats.windowWarm2, materials: [mats.windowWarm2, mats.windowCool, mats.windowWarm, mats.windowWarm2, mats.windowDim], margin: 1.0, offset: 0.15, aspect: 1.15, name: 'garden-hall-lower-window-upper' });
     addGardenSign(ctx, 'gardenHall', 5.2, 1.3, 420.0 + n.x * 0.45, G + 7.0, 631.5 + n.z * 0.45, Math.atan2(n.x, n.z));
     // 入口の庇（キャノピー）とボールド電飾
     {
@@ -320,10 +462,124 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
         ctx.addGold(mid.x + (dx / len) * t + n.x * 1.15, G + 5.04, mid.z + (dz / len) * t + n.z * 1.15);
       }
     }
-    const hl = new THREE.PointLight('#ffd7ae', 480, 38, 1.4);
+    // R8: ガーデンホールの地上ファサードに石の付柱・窓枠・庇の吊り灯・赤絨毯・常緑樹を足し、平板な大壁をやめる
+    {
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz);
+      const tx = dx / len;
+      const tz = dz / len;
+      const nl = Math.hypot(n.x, n.z);
+      const nx = n.x / nl;
+      const nz = n.z / nl;
+      const faceRot = -Math.atan2(tz, tx);
+      const nRot = Math.atan2(nx, nz);
+      const hAt = (d: number, out: number, y: number): { x: number; y: number; z: number } => ({ x: a.x + tx * d + nx * out, y, z: a.z + tz * d + nz * out });
+      const hallTrim = sharedMat('gardenHallTrim', () => new THREE.MeshStandardMaterial({ color: '#dcc9aa', roughness: 0.76, metalness: 0.03, emissive: '#473823', emissiveIntensity: 0.28 })) as THREE.Material;
+      const bay = (len - 2.0) / 5;
+      // 6 本の付柱（両端と窓の間）＋台座・柱頭
+      for (let i = 0; i <= 5; i++) {
+        const d = 1.0 + bay * i;
+        const p = hAt(d, 0.2, G + 6.1);
+        addBox(scene, { material: hallTrim, cx: p.x, cz: p.z, sx: 0.56, sz: 0.48, y0: G + 0.1, y1: G + 12.1, rotY: faceRot, name: 'garden-hall-pilaster' });
+        addBox(scene, { material: hallTrim, cx: p.x, cz: p.z, sx: 0.78, sz: 0.66, y0: G, y1: G + 0.55, rotY: faceRot, name: 'garden-hall-pilaster-base' });
+        addBox(scene, { material: hallTrim, cx: p.x, cz: p.z, sx: 0.74, sz: 0.62, y0: G + 11.75, y1: G + 12.25, rotY: faceRot, name: 'garden-hall-pilaster-cap' });
+      }
+      // 腰の石帯・2 階の境の石帯・上のコーニス（窓の段に重ならない高さ）
+      for (const [yy, hh, depth] of [[0.7, 0.7, 0.34], [5.82, 0.34, 0.44], [10.8, 0.4, 0.5], [12.25, 0.45, 0.58]] as [number, number, number][]) {
+        const p = hAt(len / 2, 0.16, G + yy + hh / 2);
+        addBox(scene, { material: yy === 0.7 || yy === 12.25 ? mats.stoneDark : hallTrim, cx: p.x, cz: p.z, sx: len + 0.35, sz: depth, y0: G + yy, y1: G + yy + hh, rotY: faceRot, name: 'garden-hall-belt-course' });
+      }
+      // 各窓のガラス桟（縦 1 本・横 2 本）と石の窓台・まぐさ
+      for (let i = 0; i < 5; i++) {
+        const dc = 1.0 + bay * (i + 0.5);
+        for (const [yy, hh] of [[G + 2.95, 3.9], [G + 8.45, 2.6]] as [number, number][]) {
+          const c = hAt(dc, 0.2, yy);
+          addBox(scene, { material: mats.woodDark, cx: c.x, cz: c.z, sx: 0.12, sz: 0.16, y0: yy - hh / 2, y1: yy + hh / 2, rotY: faceRot, name: 'garden-hall-window-mullion' });
+          for (const frac of [-0.23, 0.2]) {
+            const b = hAt(dc, 0.2, yy + hh * frac);
+            addBox(scene, { material: mats.woodDark, cx: b.x, cz: b.z, sx: bay * 0.7, sz: 0.14, y0: yy + hh * frac - 0.05, y1: yy + hh * frac + 0.05, rotY: faceRot, name: 'garden-hall-window-transom' });
+          }
+          const sill = hAt(dc, 0.22, yy - hh / 2 - 0.08);
+          addBox(scene, { material: hallTrim, cx: sill.x, cz: sill.z, sx: bay * 0.82, sz: 0.3, y0: yy - hh / 2 - 0.16, y1: yy - hh / 2, rotY: faceRot, name: 'garden-hall-window-sill' });
+          const lint = hAt(dc, 0.2, yy + hh / 2 + 0.1);
+          addBox(scene, { material: hallTrim, cx: lint.x, cz: lint.z, sx: bay * 0.86, sz: 0.32, y0: yy + hh / 2, y1: yy + hh / 2 + 0.2, rotY: faceRot, name: 'garden-hall-window-lintel' });
+        }
+      }
+      // 入口の両脇を飾るランタン（真鍮の腕と暖色のグローブ）
+      for (const d of [1.0 + bay * 2.0 - 0.34, 1.0 + bay * 3.0 + 0.34]) {
+        const arm = hAt(d, 0.55, G + 4.55);
+        addBox(scene, { material: mats.metalDark, cx: arm.x, cz: arm.z, sx: 0.08, sz: 0.62, y0: G + 4.5, y1: G + 4.58, rotY: faceRot, name: 'garden-hall-lantern-arm' });
+        const lp = hAt(d, 0.86, G + 4.35);
+        const g = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), mats.glowSoft);
+        g.position.set(lp.x, lp.y, lp.z);
+        g.name = 'garden-hall-lantern';
+        scene.add(g);
+        ctx.addSparkle(lp.x, lp.y, lp.z);
+      }
+      // 既存の庇に真鍮の縁取りと吊り下げグローブ 5 灯、屋根の雪
+      {
+        const cp = hAt(len / 2, 1.2, G + 5.12);
+        addBox(scene, { material: mats.metalBrass, cx: cp.x + nx * 1.14, cz: cp.z + nz * 1.14, sx: len * 0.62 + 0.1, sz: 0.12, y0: G + 4.94, y1: G + 5.06, rotY: faceRot, name: 'garden-hall-canopy-brass' });
+        for (let i = 0; i < 5; i++) {
+          const d = 1.0 + bay * (i + 0.5);
+          const pp = hAt(d, 1.2, G + 4.3);
+          addBox(scene, { material: mats.metalBrass, cx: pp.x + nx * 1.05, cz: pp.z + nz * 1.05, sx: 0.04, sz: 0.04, y0: G + 4.5, y1: G + 4.95, rotY: faceRot, name: 'garden-hall-pendant-rod' });
+          const gg = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), mats.glowSoft);
+          gg.position.set(pp.x + nx * 1.05, G + 4.34, pp.z + nz * 1.05);
+          gg.name = 'garden-hall-pendant-globe';
+          scene.add(gg);
+          ctx.addSparkle(pp.x + nx * 1.05, G + 4.34, pp.z + nz * 1.05);
+        }
+        const sp = hAt(len * 0.31, 1.2, G + 6.6);
+        addBox(scene, { material: mats.metalDark, cx: sp.x, cz: sp.z, sx: len * 0.2, sz: 0.16, y0: G + 5.32, y1: G + 5.5, rotY: faceRot, name: 'garden-hall-sign-bracket' });
+      }
+      // 赤絨毯のランナー（正面入口から広場へ約 12m）と両脇の常緑樹
+      const runnerMat = new THREE.MeshStandardMaterial({ color: '#7a1c23', roughness: 0.88, metalness: 0.03, emissive: '#3a0c10', emissiveIntensity: 0.3 });
+      const rp = hAt(len / 2, 7.0, G + 0.068);
+      addBox(scene, { material: runnerMat, cx: rp.x, cz: rp.z, sx: 2.6, sy: 0.04, y1: G + 0.088, sz: 11.0, y0: G + 0.048, rotY: faceRot, name: 'garden-hall-red-runner' });
+      for (const off of [-1.33, 1.33]) {
+        const ep = hAt(len / 2 + off, 7.0, G + 0.07);
+        addBox(scene, { material: mats.metalBrass, cx: ep.x, cz: ep.z, sx: 0.05, sz: 11.0, y0: G + 0.055, y1: G + 0.09, rotY: faceRot, name: 'garden-hall-red-runner-trim' });
+      }
+      for (const [d, out, th, seed] of [[len / 2 - 3.3, 4.8, 3.8, 8611], [len / 2 + 3.3, 4.8, 3.8, 8612]] as [number, number, number, number][]) {
+        const tp = hAt(d, out, G);
+        props.addTree({ x: tp.x, z: tp.z, baseY: G, height: th, style: 'evergreen', lights: 88, seed, leafScale: 0.78 });
+        ctx.addSparkle(tp.x, G + th + 0.1, tp.z);
+        collision.addBoxCenter(tp.x, tp.z, 0.86, 0.86, 'garden-hall-tree');
+      }
+      // ファサード前の植栽台（石のプランターと低い常緑）を左右に 3 台ずつ
+      for (const d of [5.2, 12.2, 36.0, 43.2]) {
+        const pp = hAt(d, 2.4, G);
+        addBox(scene, { material: mats.stoneDark, cx: pp.x, cz: pp.z, sx: 1.9, sz: 1.9, y0: G, y1: G + 0.7, rotY: faceRot, name: 'garden-hall-planter' });
+        addBox(scene, { material: mats.foliageLit, cx: pp.x, cz: pp.z, sx: 1.6, sz: 1.6, y0: G + 0.7, y1: G + 1.35, rotY: faceRot, name: 'garden-hall-planter-hedge' });
+        const snow = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 5), sharedSnowMat());
+        snow.scale.set(1.05, 0.24, 1.05);
+        snow.position.set(pp.x, G + 1.42, pp.z);
+        scene.add(snow);
+        collision.addBoxCenter(pp.x, pp.z, 1.1, 1.1, 'garden-hall-planter');
+      }
+      // コーニスと電飾・雪
+      for (let i = 0; i <= 28; i++) {
+        const d = (i / 28) * len;
+        const p = hAt(d, 0.55, G + 12.28);
+        ctx.addGold(p.x, p.y, p.z);
+        if (i % 4 === 0) ctx.addSparkle(p.x, p.y + 0.03, p.z);
+      }
+      const snowItems: InstanceItem[] = [];
+      const srng = createRng(8633);
+      for (let i = 0; i < 16; i++) {
+        if (srng.chance(0.2)) continue;
+        const p = hAt(((i + 0.5) / 16) * len, 0.42, G + 12.52);
+        snowItems.push({ x: p.x, y: p.y, z: p.z, sx: srng.range(0.45, 0.8), sy: srng.range(0.09, 0.14), sz: srng.range(0.28, 0.42), rotY: faceRot + srng.range(-0.2, 0.2) });
+      }
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'garden-hall-cornice-snow');
+      void nRot;
+    }
+    const hl = new THREE.PointLight('#ffd7ae', 360, 34, 1.4);
     hl.position.set(422.0 + n.x * 2.4, G + 4.8, 630.0 + n.z * 2.4);
     scene.add(hl);
-    ctx.addPointLight(hl, 480, 335);
+    ctx.addPointLight(hl, 360, 250);
   }
 
   // ============================================================
@@ -338,6 +594,11 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     for (const off of [PLATANUS_HALF_W + 1.35, -(PLATANUS_HALF_W + 1.35)]) {
       addRibbon(scene, { material: createPlaneMat(tex.stonePaving, 1, 1, { roughness: 0.84 }), points: offsetPoints(PLATANUS_POINTS, off), halfW: 1.35, y: () => G - 0.05, vScale: 2.4, uvAcross: 1.2, name: 'platanus-sidewalk' });
       addRibbon(scene, { material: mats.stoneLight, points: offsetPoints(PLATANUS_POINTS, off + (off > 0 ? -1.3 : 1.3)), halfW: 0.12, y: () => G - 0.02, vScale: 4, name: 'platanus-curb' });
+    }
+    // R8: 車道と歩道の段差の側面（縁石の立ち上がり）と下敷きを足し、背景色（青）が線状に透けるのを防ぐ
+    addRibbon(scene, { material: mats.stoneDark, points: PLATANUS_POINTS, halfW: PLATANUS_HALF_W + 2.95, y: () => G - 0.375, vScale: 4, name: 'platanus-road-underlay' });
+    for (const off of [PLATANUS_HALF_W, -PLATANUS_HALF_W]) {
+      addWallRibbon(scene, { material: mats.stoneLight, points: PLATANUS_POINTS, offset: off, height: 0.36, y: () => G - 0.37, name: 'platanus-curb-face' });
     }
     // 横断歩道（シャトー広場前と美術館前）
     const addCrossing = (zTarget: number): void => {

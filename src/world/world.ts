@@ -31,7 +31,7 @@ export interface World {
   };
 }
 
-const MAX_POINT_LIGHTS = 18;
+const MAX_POINT_LIGHTS = 22; // R8: 屋外の映え位置の追加照明とロビー照明を両立するため 18 → 22
 
 export function createWorld(scene: THREE.Scene, models: HeroModels): World {
   const tex = createWorldTextures();
