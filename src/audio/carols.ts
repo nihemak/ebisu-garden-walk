@@ -366,3 +366,12 @@ export function getCarolByIndex(index: number): Carol {
 export function getCarolId(index: number): string {
   return getCarolByIndex(index).id;
 }
+
+export function getCarolById(id: string): Carol | undefined {
+  return CAROLS.find((c) => c.id === id);
+}
+
+/** 1 ループの長さ（秒）: 8 分音符グリッドの長さ × 8 分音符の長さ */
+export function carolDurationSeconds(carol: Carol): number {
+  return (carol.melody.length * 60) / (carol.tempo * 2);
+}

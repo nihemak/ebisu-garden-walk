@@ -526,6 +526,93 @@ async function main() {
       }
     }
 
+    // 音楽モード（BGM プレイリスト）: 開く → 曲を選ぶ → 次/前 → 一時停止/再生 → リピート → 閉じる
+    if (await page.locator('#title-screen').isVisible()) {
+      await page.locator('#btn-music-open').click();
+      await sleep(900);
+      let mv = await page.evaluate(() => ({
+        open: window.__ew.getSnapshot().musicOpen,
+        lv: window.__ew.getAudioLevels(),
+        visible: !document.getElementById('music-screen')?.classList.contains('hidden'),
+        tracks: document.querySelectorAll('#music-list .music-track').length,
+      }));
+      check(
+        'タイトルの「音楽を聴く」で音楽モードが開き、プレイリスト再生になる',
+        mv.open === true && mv.visible === true && mv.lv.bgmPlaybackMode === 'playlist' && mv.lv.bgmPlaylistLength === 10 && mv.tracks === 10,
+        `open=${mv.open} mode=${mv.lv.bgmPlaybackMode} title=${mv.lv.bgmTitle} tracks=${mv.tracks}`,
+      );
+      await page.locator('.music-track[data-track-id="o-holy-night"]').click();
+      await sleep(500);
+      mv = await page.evaluate(() => ({ lv: window.__ew.getAudioLevels(), now: document.getElementById('music-now-title')?.textContent ?? '' }));
+      check(
+        '音楽モードで曲を選ぶと即座に切り替わる',
+        mv.lv.bgmPlaybackMode === 'playlist' && mv.lv.bgmTitle === 'オー・ホーリー・ナイト' && mv.now.includes('オー・ホーリー・ナイト'),
+        `title=${mv.lv.bgmTitle} now=${mv.now}`,
+      );
+      await page.locator('#btn-music-next').click();
+      await sleep(400);
+      const nextTitle = await page.evaluate(() => window.__ew.getAudioLevels().bgmTitle);
+      await page.locator('#btn-music-prev').click();
+      await sleep(400);
+      const prevTitle = await page.evaluate(() => window.__ew.getAudioLevels().bgmTitle);
+      check('音楽モードの次へ・前へで曲を移動できる', nextTitle === 'もろびとこぞりて' && prevTitle === 'オー・ホーリー・ナイト', `next=${nextTitle} prev=${prevTitle}`);
+      await page.locator('#btn-music-toggle').click();
+      await sleep(300);
+      const pausedLv = await page.evaluate(() => ({ paused: window.__ew.getAudioLevels().paused, rms: window.__ew.getAudioLevels().masterRms }));
+      await page.locator('#btn-music-toggle').click();
+      await sleep(700);
+      const resumedLv = await page.evaluate(() => ({ paused: window.__ew.getAudioLevels().paused, rms: window.__ew.getAudioLevels().masterRms }));
+      check('音楽モードで一時停止・再生できる', pausedLv.paused === true && pausedLv.rms === 0 && resumedLv.paused === false && resumedLv.rms > 0.0005, `pausedRms=${pausedLv.rms.toFixed(5)} resumedRms=${resumedLv.rms.toFixed(5)}`);
+      await page.locator('#music-loop').check();
+      await sleep(200);
+      const loopOn = await page.evaluate(() => window.__ew.getAudioLevels().bgmLoopSingle);
+      await page.locator('#music-loop').uncheck();
+      check('「この曲を繰り返す」を切り替えられる', loopOn === true, `loop=${loopOn}`);
+      await page.locator('#btn-music-close').click();
+      await sleep(550);
+      const closed = await page.evaluate(() => ({ open: window.__ew.getSnapshot().musicOpen, screen: window.__ew.getSnapshot().screen, rms: window.__ew.getAudioLevels().masterRms }));
+      check('音楽モードを閉じるとタイトルへ戻り音が止まる', closed.open === false && closed.screen === 'title' && closed.rms === 0 && (await page.locator('#title-screen').isVisible()), `open=${closed.open} screen=${closed.screen} rms=${closed.rms}`);
+    }
+
+    // 音楽モードの「オート散策で聴く」: プレイリスト再生のまま自動散策（Pointer Lock なし）
+    if (await page.locator('#title-screen').isVisible()) {
+      await page.locator('#btn-music-open').click();
+      await sleep(800);
+      await page.locator('.music-track[data-track-id="silent-night"]').click();
+      await sleep(450);
+      await page.locator('#btn-music-auto').click();
+      await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing' && window.__ew.getSnapshot().autoMode === true, null, { timeout: 15000 });
+      await sleep(1400);
+      const combo = await page.evaluate(() => {
+        const s = window.__ew.getSnapshot();
+        const lv = window.__ew.getAudioLevels();
+        const mini = document.getElementById('bgm-mini');
+        return { auto: s.autoMode, locked: s.pointerLocked, mode: lv.bgmPlaybackMode, title: lv.bgmTitle, x: s.x, z: s.z, zone: s.zone, miniVisible: mini ? !mini.classList.contains('hidden') : false };
+      });
+      const comboMoved = Math.hypot(combo.x - 388.5, combo.z - 511.8);
+      check(
+        '音楽モードの「オート散策で聴く」でプレイリスト再生のまま自動散策が始まる（Pointer Lock なし）',
+        combo.auto === true && combo.locked === false && combo.mode === 'playlist' && combo.title === 'きよしこの夜' && (comboMoved > 0.1 || combo.zone !== 'D'),
+        `auto=${combo.auto} locked=${combo.locked} mode=${combo.mode} title=${combo.title} moved=${comboMoved.toFixed(2)}`,
+      );
+      check('オート散策＋プレイリスト中は HUD にミニプレイヤーが表示される', combo.miniVisible === true);
+      const nextBox = await page.locator('#btn-bgm-next').boundingBox();
+      if (nextBox) await page.mouse.click(nextBox.x + nextBox.width / 2, nextBox.y + nextBox.height / 2);
+      await sleep(450);
+      const titleAfter = await page.evaluate(() => window.__ew.getAudioLevels().bgmTitle);
+      check('ミニプレイヤーの「次の曲」で曲を送れる', titleAfter !== combo.title && titleAfter.length > 0, `before=${combo.title} after=${titleAfter}`);
+      await page.keyboard.press('KeyW');
+      await sleep(400);
+      const afterManual = await page.evaluate(() => ({ auto: window.__ew.getSnapshot().autoMode, mode: window.__ew.getAudioLevels().bgmPlaybackMode }));
+      check('オート散策を手動操作で解除してもプレイリスト再生は続く', afterManual.auto === false && afterManual.mode === 'playlist', `auto=${afterManual.auto} mode=${afterManual.mode}`);
+      await page.keyboard.press('Escape');
+      await sleep(400);
+      if (await page.locator('#pause-screen').isVisible()) {
+        await page.locator('#btn-to-title').click();
+        await sleep(500);
+      }
+    }
+
     // オート散策モード（タイトルから開始 → 自動で進む → 手動操作で解除）
     const autoVisible = await page.locator('#title-screen').isVisible();
     if (autoVisible) {
@@ -536,10 +623,14 @@ async function main() {
       await sleep(1500);
       const auto1 = await page.evaluate(() => {
         const s = window.__ew.getSnapshot();
-        return { autoMode: s.autoMode, x: s.x, z: s.z, zone: s.zone };
+        return { autoMode: s.autoMode, pointerLocked: s.pointerLocked, x: s.x, z: s.z, zone: s.zone };
       });
       const autoMoved = Math.hypot(auto1.x - 388.5, auto1.z - 511.8);
-      check('オート散策ではじめるで自動散策が始まり、自動で前進する', auto1.autoMode === true && (autoMoved > 0.15 || auto1.zone !== 'D'), `autoMode=${auto1.autoMode} moved=${autoMoved.toFixed(2)}m zone=${auto1.zone}`);
+      check(
+        'オート散策ではじめるで自動散策が始まり、Pointer Lock なしで自動で前進する',
+        auto1.autoMode === true && auto1.pointerLocked === false && (autoMoved > 0.15 || auto1.zone !== 'D'),
+        `autoMode=${auto1.autoMode} locked=${auto1.pointerLocked} moved=${autoMoved.toFixed(2)}m zone=${auto1.zone}`,
+      );
       const autoBadgeVisible = await page.locator('#auto-badge').isVisible();
       check('オート散策中は HUD に自動散策バッジが表示される', autoBadgeVisible);
       await page.keyboard.press('KeyW');

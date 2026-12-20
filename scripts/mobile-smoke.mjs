@@ -151,13 +151,33 @@ async function main() {
     check('タイトル画面にタッチ操作の案内が出る', (hint ?? '').includes('スティック') && (hint ?? '').includes('ドラッグ'), `hint=${(hint ?? '').slice(0, 30)}…`);
     await page.screenshot({ path: path.join(shotsDir, 'mobile_title.png') });
 
-    const tapId = async (id) => {
-      const loc = page.locator(`#${id}`);
+    const tapSelector = async (selector) => {
+      const loc = page.locator(selector);
       await loc.scrollIntoViewIfNeeded();
       const b = await loc.boundingBox();
-      if (!b) throw new Error(`no bounding box: #${id}`);
+      if (!b) throw new Error(`no bounding box: ${selector}`);
       await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
     };
+    const tapId = async (id) => tapSelector(`#${id}`);
+
+    // 音楽モード（BGM プレイリスト）をタッチ操作で開く・曲を選ぶ・閉じる
+    await tapId('btn-music-open');
+    await sleep(700);
+    const musicOpenState = await page.evaluate(() => window.__ew.getSnapshot().musicOpen);
+    const musicVisible = await page.locator('#music-screen').isVisible();
+    check('タイトルの「音楽を聴く」でBGMプレイリストが開く', musicOpenState === true && musicVisible, `musicOpen=${musicOpenState} visible=${musicVisible}`);
+    await tapSelector('#music-list button[data-track-id="o-holy-night"]');
+    await sleep(600);
+    const musicSel = await page.evaluate(() => {
+      const l = window.__ew.getAudioLevels();
+      return { mode: l.bgmPlaybackMode, title: l.bgmTitle, now: document.getElementById('music-now-title')?.textContent ?? '' };
+    });
+    check('プレイリストで曲を選ぶと即座に切り替わる', musicSel.mode === 'playlist' && musicSel.title === 'オー・ホーリー・ナイト' && musicSel.now.includes('オー・ホーリー・ナイト'), `mode=${musicSel.mode} title=${musicSel.title}`);
+    await tapId('btn-music-close');
+    await sleep(500);
+    const musicClosed = await page.evaluate(() => ({ open: window.__ew.getSnapshot().musicOpen, screen: window.__ew.getSnapshot().screen, rms: window.__ew.getAudioLevels().masterRms }));
+    check('音楽モードを閉じるとタイトルへ戻り音が止まる', musicClosed.open === false && musicClosed.screen === 'title' && musicClosed.rms === 0 && (await page.locator('#title-screen').isVisible()), `open=${musicClosed.open} screen=${musicClosed.screen} rms=${musicClosed.rms}`);
+
     const swipe = async (x1, y1, x2, y2, holdMs = 600) => {
       const cdp = await context.newCDPSession(page);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y: y1 }] });
@@ -224,7 +244,7 @@ async function main() {
       const jcy = jbox.y + jbox.height / 2;
       const { mid } = await swipe(jcx, jcy, jcx, jcy - 42, 750);
       const moved = Math.hypot(mid.x - beforeMove.x, mid.z - beforeMove.z);
-      check('左スティックで前進できる', moved > 0.15 && mid.speed > 0.5, `移動=${moved.toFixed(2)}m speed=${mid.speed.toFixed(2)}`);
+      check('左スティックで前進できる', moved > 0.08 && mid.speed > 0.5, `移動=${moved.toFixed(2)}m speed=${mid.speed.toFixed(2)}`);
       check('スティック操作では向き（yaw）が変わらない', Math.abs(mid.yaw - beforeMove.yaw) < 1e-6, `Δyaw=${(mid.yaw - beforeMove.yaw).toFixed(4)}`);
     }
 

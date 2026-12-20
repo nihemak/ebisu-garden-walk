@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AREA_CAROL_IDS, CAROLS, carolForArea, getCarolByIndex, getCarolId, makeChord } from '../src/audio/carols';
+import { AREA_CAROL_IDS, CAROLS, carolDurationSeconds, carolForArea, getCarolByIndex, getCarolById, getCarolId, makeChord } from '../src/audio/carols';
 
 describe('BGM: パブリックドメインの定番キャロル 10 曲', () => {
   it('10 曲が重複ない ID で登録され、すべての曲に表示名・クレジット・テンポがある', () => {
@@ -88,5 +88,17 @@ describe('BGM: パブリックドメインの定番キャロル 10 曲', () => {
     // 未知のエリア名はゾーンのフォールバックに従う
     expect(carolForArea('存在しないエリア', 'E').id).toBe('carol-of-the-bells');
     expect(carolForArea('存在しないエリア', null).id).toBe(CAROLS[0].id);
+  });
+
+  it('曲 ID 検索とループ長（秒）が正しく計算できる', () => {
+    expect(getCarolById('silent-night')?.title).toBe('きよしこの夜');
+    expect(getCarolById('unknown')).toBeUndefined();
+    for (const c of CAROLS) {
+      const sec = carolDurationSeconds(c);
+      expect(sec).toBeGreaterThan(15);
+      expect(sec).toBeLessThan(50);
+    }
+    // きよしこの夜: 72 スロット × 60 / (68 × 2) ≒ 31.8 秒
+    expect(carolDurationSeconds(CAROLS.find((c) => c.id === 'silent-night')!)).toBeCloseTo(31.76, 1);
   });
 });

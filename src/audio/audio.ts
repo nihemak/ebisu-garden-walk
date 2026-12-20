@@ -1,6 +1,6 @@
 import type { ZoneId } from '../world/layout';
 import type { PlayerSnapshot } from '../player/controller';
-import { CAROLS, carolForArea, type Carol } from './carols';
+import { CAROLS, carolForArea, getCarolById, type Carol } from './carols';
 
 export interface AudioSettings {
   master: number; // 0..1
@@ -22,6 +22,8 @@ export interface AudioLevels {
   ambientRms: number;
   sfxRms: number;
   bgmStyle: BgmStyle;
+  bgmPlaybackMode: 'area' | 'playlist';
+  bgmLoopSingle: boolean;
   bgmTuneId: string;
   bgmTitle: string;
   bgmPlaylistIndex: number;
@@ -85,12 +87,15 @@ export class AudioEngine {
   private pinkBuffer: AudioBuffer | null = null;
   private whiteBuffer: AudioBuffer | null = null;
 
-  // BGM（場所ごとに割り当てた定番キャロルを 2 チャンネルでクロスフェード）
+  // BGM（場所ごとの割り当て／プレイリスト再生を 2 チャンネルでクロスフェード）
   private readonly bgmCrossfadeSeconds = 4.5;
   private desiredCarol: Carol = CAROLS[0];
   private bgmSlots: { out: GainNode; carol: Carol; step: number; nextNoteTime: number; active: boolean }[] = [];
   private activeBgmSlot = 0;
   private bgmStyle: BgmStyle = 'festive';
+  private playbackMode: 'area' | 'playlist' = 'area';
+  private playlistLoopSingle = false;
+  private lastAreaName = '';
 
   // 環境のきっかけ音
   private bellTimer = 7;
@@ -121,6 +126,18 @@ export class AudioEngine {
 
   get isMuted(): boolean {
     return this.muted;
+  }
+
+  get isPlaylistMode(): boolean {
+    return this.playbackMode === 'playlist';
+  }
+
+  get isPausedState(): boolean {
+    return this.paused;
+  }
+
+  get loopSingle(): boolean {
+    return this.playlistLoopSingle;
   }
 
   /** 現在の AudioContext の状態（running / suspended / interrupted / closed / none） */
@@ -213,7 +230,7 @@ export class AudioEngine {
     this.started = true;
     this.resetBgmSlots(this.ctx.currentTime);
     this.bellTimer = 7;
-    this.bgmStyle = this.zone ? BGM_STYLE_BY_ZONE[this.zone] : 'festive';
+    this.bgmStyle = this.playbackMode === 'playlist' ? 'gallery' : this.zone ? BGM_STYLE_BY_ZONE[this.zone] : 'festive';
   }
 
   stopGame(): void {
@@ -258,6 +275,10 @@ export class AudioEngine {
   }
 
   restart(): void {
+    this.playbackMode = 'area';
+    this.playlistLoopSingle = false;
+    this.lastAreaName = '';
+    this.desiredCarol = CAROLS[0];
     if (this.ctx) {
       this.resetBgmSlots(this.ctx.currentTime);
       this.bellTimer = 7;
@@ -585,16 +606,76 @@ export class AudioEngine {
   }
 
   /**
-   * 現在のゾーンとエリア名を渡す。場所に対応する曲へ切り替え、ゾーンに応じて編成を変える。
-   * 曲が変わるときは 2 チャンネルで 4.5 秒かけてクロスフェードする。
+   * 現在のゾーンとエリア名を渡す。場所連動モード（area）では場所に対応する曲へ切り替え、
+   * ゾーンに応じて編成を変える。プレイリストモード（playlist）では曲を変えず、現在地だけ記録する。
    */
   setZone(zone: ZoneId | null, areaName = ''): void {
     this.zone = zone;
+    this.lastAreaName = areaName;
+    if (this.playbackMode === 'playlist') return;
     if (zone) this.bgmStyle = BGM_STYLE_BY_ZONE[zone];
     const next = carolForArea(areaName, zone);
     if (this.desiredCarol.id === next.id) return;
     this.desiredCarol = next;
     if (this.started && this.active && this.bgmSlots.length >= 2) this.crossfadeTo(next);
+  }
+
+  /** 曲を即座に切り替える（再生中なら 4.5 秒のクロスフェード） */
+  private switchToCarol(target: Carol): void {
+    if (this.desiredCarol.id === target.id) return;
+    this.desiredCarol = target;
+    const activeSlot = this.bgmSlots[this.activeBgmSlot];
+    if (this.started && this.active && this.bgmSlots.length >= 2 && activeSlot && activeSlot.carol.id !== target.id) {
+      this.crossfadeTo(target);
+    }
+  }
+
+  /**
+   * 再生モードを切り替える。
+   * - 'area': 場所ごとの固定曲（通常の散策・オート散策）
+   * - 'playlist': 選んだ曲を優先し、曲終わりで次の曲へ自動で進む
+   */
+  setPlaybackMode(mode: 'area' | 'playlist', trackId?: string): void {
+    if (mode === 'playlist') {
+      this.playbackMode = 'playlist';
+      this.bgmStyle = 'gallery';
+      const target = trackId ? getCarolById(trackId) : undefined;
+      if (target) this.switchToCarol(target);
+      return;
+    }
+    // area モードへ戻す
+    this.playbackMode = 'area';
+    this.playlistLoopSingle = false;
+    this.bgmStyle = this.zone ? BGM_STYLE_BY_ZONE[this.zone] : 'festive';
+    const target = carolForArea(this.lastAreaName, this.zone);
+    this.switchToCarol(target);
+  }
+
+  /** プレイリストモードで指定した曲を再生する */
+  playTrack(trackId: string): void {
+    const target = getCarolById(trackId);
+    if (!target) return;
+    this.playbackMode = 'playlist';
+    this.bgmStyle = 'gallery';
+    this.switchToCarol(target);
+  }
+
+  /** プレイリストの次の曲へ */
+  nextTrack(): void {
+    const idx = CAROLS.findIndex((c) => c.id === this.desiredCarol.id);
+    const next = CAROLS[(Math.max(0, idx) + 1) % CAROLS.length];
+    this.playTrack(next.id);
+  }
+
+  /** プレイリストの前の曲へ */
+  prevTrack(): void {
+    const idx = CAROLS.findIndex((c) => c.id === this.desiredCarol.id);
+    const prev = CAROLS[(Math.max(0, idx) - 1 + CAROLS.length) % CAROLS.length];
+    this.playTrack(prev.id);
+  }
+
+  setPlaylistLoop(loop: boolean): void {
+    this.playlistLoopSingle = loop;
   }
 
   /** 足音（床の素材で音色を変える） */
@@ -875,7 +956,16 @@ export class AudioEngine {
 
       slot.step++;
       slot.nextNoteTime += eighth;
-      if (slot.step >= totalSteps) slot.step = 0;
+      if (slot.step >= totalSteps) {
+        slot.step = 0;
+        if (this.playbackMode === 'playlist' && !this.playlistLoopSingle && this.bgmSlots[this.activeBgmSlot] === slot) {
+          const idx = CAROLS.findIndex((c) => c.id === slot.carol.id);
+          const next = CAROLS[(Math.max(0, idx) + 1) % CAROLS.length];
+          this.desiredCarol = next;
+          this.crossfadeTo(next);
+          return;
+        }
+      }
     }
   }
 
@@ -936,6 +1026,8 @@ export class AudioEngine {
       ambientRms: this.rms(this.ambientAnalyser),
       sfxRms: this.rms(this.sfxAnalyser),
       bgmStyle: this.bgmStyle,
+      bgmPlaybackMode: this.playbackMode,
+      bgmLoopSingle: this.playlistLoopSingle,
       bgmTuneId: this.currentCarol.id,
       bgmTitle: this.currentCarol.title,
       bgmPlaylistIndex: Math.max(0, CAROLS.findIndex((c) => c.id === this.currentCarol.id)),

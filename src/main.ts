@@ -12,6 +12,7 @@ import { HERO_VIEWS, START, EYE_HEIGHT, type ZoneId } from './world/layout';
 import { estimateTextureMemoryMB } from './world/textures';
 import { drawGardenMap, drawMinimap } from './ui/map';
 import { AUTO_TOUR_WAYPOINTS, nearestWaypointIndex, normalizeAngle, yawToPoint } from './player/autotour';
+import { CAROLS, carolDurationSeconds } from './audio/carols';
 
 type Quality = 'high' | 'medium' | 'low';
 
@@ -146,7 +147,26 @@ async function boot(): Promise<void> {
   const btnAutoStart = $<HTMLButtonElement>('btn-auto-start');
   const btnPauseAuto = $<HTMLButtonElement>('btn-pause-auto');
   const btnPauseSound = $<HTMLButtonElement>('btn-pause-sound');
+  const btnPauseMusic = $<HTMLButtonElement>('btn-pause-music');
+  const btnMusicOpen = $<HTMLButtonElement>('btn-music-open');
+  const musicScreen = $<HTMLElement>('music-screen');
+  const musicNowTitle = $<HTMLParagraphElement>('music-now-title');
+  const musicNowMeta = $<HTMLParagraphElement>('music-now-meta');
+  const musicListEl = $<HTMLOListElement>('music-list');
+  const btnMusicClose = $<HTMLButtonElement>('btn-music-close');
+  const btnMusicPrev = $<HTMLButtonElement>('btn-music-prev');
+  const btnMusicToggle = $<HTMLButtonElement>('btn-music-toggle');
+  const btnMusicNext = $<HTMLButtonElement>('btn-music-next');
+  const btnMusicAuto = $<HTMLButtonElement>('btn-music-auto');
+  const btnMusicMode = $<HTMLButtonElement>('btn-music-mode');
+  const btnMusicMute = $<HTMLButtonElement>('btn-music-mute');
+  const musicLoop = $<HTMLInputElement>('music-loop');
   const bgmLabel = $<HTMLDivElement>('bgm-label');
+  const bgmMini = $<HTMLDivElement>('bgm-mini');
+  const btnBgmPrev = $<HTMLButtonElement>('btn-bgm-prev');
+  const btnBgmToggle = $<HTMLButtonElement>('btn-bgm-toggle');
+  const btnBgmNext = $<HTMLButtonElement>('btn-bgm-next');
+  const btnBgmList = $<HTMLButtonElement>('btn-bgm-list');
   const autoBadge = $<HTMLDivElement>('auto-badge');
   const btnPauseMap = $<HTMLButtonElement>('btn-pause-map');
   const btnMapClose = $<HTMLButtonElement>('btn-map-close');
@@ -186,6 +206,9 @@ async function boot(): Promise<void> {
   let lastAudioArea = '';
   let autoMode = false;
   let autoIndex = 0;
+  let musicOpen = false;
+  let musicContext: 'title' | 'overlay' | null = null;
+  let lastMusicTrackId = CAROLS[0].id;
   const TOUCH_LOOK_SCALE = 1.9;
 
   // ---------- レンダラー・シーン ----------
@@ -525,7 +548,7 @@ async function boot(): Promise<void> {
   }
 
   function requestPointerLock(): void {
-    if (screen !== 'playing') return;
+    if (screen !== 'playing' || autoMode) return;
     if (document.pointerLockElement === canvas) return;
     try {
       const maybePromise = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
@@ -545,7 +568,7 @@ async function boot(): Promise<void> {
     pointerLocked = locked;
     if (locked) {
       hasLockedOnce = true;
-    } else if (wasLocked && screen === 'playing') {
+    } else if (wasLocked && screen === 'playing' && !autoMode) {
       if (photoMode) {
         setPhotoMode(false);
       } else {
@@ -575,10 +598,8 @@ async function boot(): Promise<void> {
     if (screen !== 'playing') return;
     // タッチの直後にブラウザが合成する mousedown は無視する
     if (performance.now() - lastTouchAt < 800) return;
-    if (autoMode) {
-      if (pointerLocked) return;
-      setAutoMode(false, '手動操作でオート散策を解除しました');
-    }
+    // オート散策中はマウスをキャプチャせず、クリックも無視する（カーソルを奪わない）
+    if (autoMode) return;
     if (!pointerLocked) {
       if (!hasLockedOnce) {
         requestPointerLock();
@@ -735,6 +756,20 @@ async function boot(): Promise<void> {
   );
 
   window.addEventListener('keydown', (e) => {
+    if (musicOpen) {
+      if (e.code === 'Escape') {
+        closeMusicScreen();
+        e.preventDefault();
+        return;
+      }
+      if (e.code === 'KeyM') {
+        toggleMute();
+        updateMusicUi();
+        e.preventDefault();
+        return;
+      }
+      return;
+    }
     if (e.code === 'Escape' || e.code === 'Tab') {
       if (!mapModal.classList.contains('hidden')) {
         if (e.code === 'Escape' || e.code === 'Tab') {
@@ -880,6 +915,7 @@ async function boot(): Promise<void> {
     btnTitleSound.setAttribute('aria-pressed', String(settings.muted));
     btnTitleSound.setAttribute('aria-label', settings.muted ? '音を出す' : '音を消す');
     btnPauseSound.textContent = settings.muted ? '音を出す' : '音を消す';
+    btnMusicMute.textContent = settings.muted ? '🔇 音を OFF' : '♪ 音を ON';
     btnHudPause.textContent = touchMode ? '停止' : '一時停止';
     btnHudPause.setAttribute('aria-label', touchMode ? '一時停止' : '一時停止（Esc）');
     updatePhotoUi();
@@ -915,11 +951,24 @@ async function boot(): Promise<void> {
     if (bgmLabel.classList.contains('hidden')) bgmLabel.classList.remove('hidden');
   }
 
+  function updateMiniPlayerUi(): void {
+    const showMini = screen === 'playing' && !photoMode && audio.isPlaylistMode && !pointerLocked;
+    if (bgmMini.classList.contains('hidden') === showMini) {
+      bgmMini.classList.toggle('hidden', !showMini);
+    }
+    if (!showMini) return;
+    btnBgmToggle.textContent = audio.isPausedState ? '▶' : '⏸';
+    btnBgmToggle.setAttribute('aria-label', audio.isPausedState ? '再生' : '一時停止');
+    lastMusicTrackId = audio.currentCarol.id;
+  }
+
   function updateAudioUi(): void {
     const showPrompt = audio.needsGesture && (screen === 'playing' || screen === 'paused');
     btnAudioUnlock.classList.toggle('hidden', !showPrompt);
     updateBgmLabel();
     updateAutoUi();
+    updateMiniPlayerUi();
+    if (musicOpen) updateMusicUi();
   }
 
   function setAutoMode(on: boolean, message?: string): void {
@@ -927,6 +976,14 @@ async function boot(): Promise<void> {
     autoMode = on;
     if (on) {
       autoIndex = nearestWaypointIndex(controller.x, controller.z);
+      // オート散策中はマウスをキャプチャしない（PC でカーソルを奪わない）
+      if (document.pointerLockElement === canvas) {
+        try {
+          document.exitPointerLock();
+        } catch {
+          /* noop */
+        }
+      }
     } else {
       input.forward = false;
       input.back = false;
@@ -945,7 +1002,122 @@ async function boot(): Promise<void> {
     }
     updateHudButtons();
     updateAutoUi();
+    updateMiniPlayerUi();
     if (message) showToast(message, 3000);
+  }
+
+  // ---------- 音楽モード（BGM プレイリスト） ----------
+  function buildMusicList(): void {
+    for (const carol of CAROLS) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'music-track';
+      btn.dataset.trackId = carol.id;
+      btn.setAttribute('aria-current', 'false');
+      const num = document.createElement('span');
+      num.className = 'track-num';
+      num.textContent = String(CAROLS.indexOf(carol) + 1).padStart(2, '0');
+      const titles = document.createElement('span');
+      titles.className = 'track-titles';
+      const title = document.createElement('span');
+      title.className = 'track-title';
+      title.textContent = carol.title;
+      const en = document.createElement('span');
+      en.className = 'track-en';
+      en.textContent = `${carol.titleEn} — ${carol.credit}`;
+      titles.append(title, en);
+      const meta = document.createElement('span');
+      meta.className = 'track-meta';
+      meta.textContent = `約${Math.round(carolDurationSeconds(carol))}秒`;
+      btn.append(num, titles, meta);
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        audio.playTrack(carol.id);
+        lastMusicTrackId = carol.id;
+        updateMusicUi();
+        updateAudioUi();
+      });
+      li.append(btn);
+      musicListEl.append(li);
+    }
+  }
+
+  function updateMusicUi(): void {
+    if (!musicOpen) return;
+    const carol = audio.currentCarol;
+    musicNowTitle.textContent = `♪ ${carol.title}`;
+    musicNowMeta.textContent = `${carol.titleEn} — ${carol.credit}（約${Math.round(carolDurationSeconds(carol))}秒ループ）`;
+    btnMusicToggle.textContent = audio.isPausedState ? '▶ 再生' : '⏸ 一時停止';
+    musicLoop.checked = audio.loopSingle;
+    btnMusicMode.classList.toggle('hidden', musicContext === 'title');
+    btnMusicMode.textContent = audio.isPlaylistMode ? '場所に合わせる' : 'プレイリスト再生';
+    btnMusicMute.textContent = settings.muted ? '🔇 音を OFF' : '♪ 音を ON';
+    if (audio.isPlaylistMode) lastMusicTrackId = carol.id;
+    musicListEl.querySelectorAll<HTMLButtonElement>('.music-track').forEach((btn) => {
+      btn.setAttribute('aria-current', btn.dataset.trackId === carol.id ? 'true' : 'false');
+    });
+  }
+
+  async function startMusicListening(trackId: string): Promise<void> {
+    audio.restart();
+    audio.setSettings({
+      master: settings.master,
+      bgm: settings.bgm,
+      ambient: settings.ambient,
+      sfx: settings.sfx,
+      muted: settings.muted,
+    });
+    audio.setPlaybackMode('playlist', trackId);
+    audio.setPaused(false);
+    await audio.startGame();
+    updateAudioUi();
+    updateMusicUi();
+  }
+
+  async function openMusicScreen(context: 'title' | 'overlay'): Promise<void> {
+    if (musicOpen) return;
+    audio.unlock();
+    musicOpen = true;
+    musicContext = context;
+    if (context === 'title') {
+      const trackId = lastMusicTrackId;
+      hide(titleScreen);
+      hide(pauseScreen);
+      hide(endScreen);
+      show(musicScreen);
+      updateMusicUi();
+      await startMusicListening(trackId);
+    } else {
+      if (screen === 'paused') {
+        hide(pauseScreen);
+        audio.setPaused(false);
+      }
+      show(musicScreen);
+      updateMusicUi();
+      updateAudioUi();
+    }
+  }
+
+  function closeMusicScreen(): void {
+    if (!musicOpen) return;
+    musicOpen = false;
+    hide(musicScreen);
+    if (musicContext === 'title') {
+      audio.stopGame();
+      audio.setPlaybackMode('area');
+      audio.restart();
+      show(titleScreen);
+      musicContext = null;
+      updateAudioUi();
+    } else {
+      musicContext = null;
+      if (screen === 'paused') {
+        audio.setPaused(true);
+        show(pauseScreen);
+      }
+      updateAudioUi();
+    }
   }
 
   // ---------- マップ ----------
@@ -1018,13 +1190,16 @@ async function boot(): Promise<void> {
     showToast(`ビュー ${v.id}: ${v.name}`, 2400);
   }
 
-  async function startGame(fresh = false): Promise<void> {
+  async function startGame(fresh = false, options: { playlistTrackId?: string } = {}): Promise<void> {
     audio.unlock();
     if (fresh) {
       controller.reset(START.x, START.z, START.yaw, START.pitch);
       audio.restart();
     }
     if (autoMode) autoIndex = nearestWaypointIndex(controller.x, controller.z);
+    musicOpen = false;
+    musicContext = null;
+    hide(musicScreen);
     mapOpen = false;
     mapReturnScreen = null;
     hide(mapModal);
@@ -1043,6 +1218,12 @@ async function boot(): Promise<void> {
       sfx: settings.sfx,
       muted: settings.muted,
     });
+    if (options.playlistTrackId) {
+      lastMusicTrackId = options.playlistTrackId;
+      audio.setPlaybackMode('playlist', options.playlistTrackId);
+    } else {
+      audio.setPlaybackMode('area');
+    }
     audio.setPaused(false);
     const startSnap = controller.snapshot();
     audio.setZone(startSnap.zone, startSnap.area.name);
@@ -1050,7 +1231,7 @@ async function boot(): Promise<void> {
     updateHudButtons();
     updateAudioUi();
     minimapTimer = 1;
-    requestPointerLock();
+    if (!autoMode) requestPointerLock();
     if (touchMode) {
       showToast(settings.muted ? '左スティックで歩く・画面ドラッグで見回す／音は右上の音ボタンで音を出す' : '左スティックで歩く・画面ドラッグで見回す', 3600);
     } else if (settings.muted) {
@@ -1090,14 +1271,18 @@ async function boot(): Promise<void> {
     await audio.resumeIfNeeded();
     updateAudioUi();
     minimapTimer = 1;
-    requestPointerLock();
+    if (!autoMode) requestPointerLock();
   }
 
   function goToTitle(): void {
     screen = 'title';
     if (autoMode) setAutoMode(false);
+    musicOpen = false;
+    musicContext = null;
+    hide(musicScreen);
     clearInput();
     audio.stopGame();
+    audio.setPlaybackMode('area');
     if (photoMode) setPhotoMode(false);
     mapOpen = false;
     mapReturnScreen = null;
@@ -1120,8 +1305,12 @@ async function boot(): Promise<void> {
   function endGame(): void {
     screen = 'ended';
     if (autoMode) setAutoMode(false);
+    musicOpen = false;
+    musicContext = null;
+    hide(musicScreen);
     clearInput();
     audio.stopGame();
+    audio.setPlaybackMode('area');
     if (photoMode) setPhotoMode(false);
     mapOpen = false;
     mapReturnScreen = null;
@@ -1147,6 +1336,79 @@ async function boot(): Promise<void> {
     audio.unlock();
     autoMode = true;
     void startGame(true);
+  });
+  btnMusicOpen.addEventListener('click', () => {
+    void openMusicScreen('title');
+  });
+  btnPauseMusic.addEventListener('click', () => {
+    if (screen === 'paused') void openMusicScreen('overlay');
+  });
+  btnMusicClose.addEventListener('click', () => closeMusicScreen());
+  btnMusicPrev.addEventListener('click', () => {
+    audio.prevTrack();
+    updateMusicUi();
+    updateAudioUi();
+  });
+  btnMusicNext.addEventListener('click', () => {
+    audio.nextTrack();
+    updateMusicUi();
+    updateAudioUi();
+  });
+  btnMusicToggle.addEventListener('click', () => {
+    audio.setPaused(!audio.isPausedState);
+    updateMusicUi();
+    updateAudioUi();
+  });
+  musicLoop.addEventListener('change', () => {
+    audio.setPlaylistLoop(musicLoop.checked);
+    updateMusicUi();
+  });
+  btnMusicMode.addEventListener('click', () => {
+    if (audio.isPlaylistMode) audio.setPlaybackMode('area');
+    else audio.setPlaybackMode('playlist', audio.currentCarol.id);
+    updateMusicUi();
+    updateAudioUi();
+  });
+  btnMusicMute.addEventListener('click', () => {
+    toggleMute();
+    updateMusicUi();
+  });
+  btnMusicAuto.addEventListener('click', () => {
+    const trackId = audio.currentCarol.id;
+    lastMusicTrackId = trackId;
+    hide(musicScreen);
+    musicOpen = false;
+    musicContext = null;
+    if (screen === 'title') {
+      autoMode = true;
+      void startGame(true, { playlistTrackId: trackId });
+    } else if (screen === 'paused') {
+      audio.setPlaybackMode('playlist', trackId);
+      autoMode = true;
+      autoIndex = nearestWaypointIndex(controller.x, controller.z);
+      updateHudButtons();
+      void resumeGame().then(() => {
+        if (autoMode) showToast('オート散策で再生中 — 手動操作か O で解除', 3000);
+      });
+    } else if (screen === 'playing') {
+      audio.setPlaybackMode('playlist', trackId);
+      setAutoMode(true, 'オート散策で再生中 — 手動操作か O で解除');
+    }
+  });
+  btnBgmPrev.addEventListener('click', () => {
+    audio.prevTrack();
+    updateAudioUi();
+  });
+  btnBgmNext.addEventListener('click', () => {
+    audio.nextTrack();
+    updateAudioUi();
+  });
+  btnBgmToggle.addEventListener('click', () => {
+    audio.setPaused(!audio.isPausedState);
+    updateAudioUi();
+  });
+  btnBgmList.addEventListener('click', () => {
+    if (screen === 'playing' || screen === 'paused') void openMusicScreen('overlay');
   });
   btnPauseAuto.addEventListener('click', () => {
     if (screen !== 'paused') return;
@@ -1290,6 +1552,7 @@ async function boot(): Promise<void> {
   window.addEventListener('pageshow', resumeAudioFromBackground);
 
   // ---------- 初期化 ----------
+  buildMusicList();
   updateSettingsUi();
   updateHudButtons();
   updateAudioUi();
@@ -1310,6 +1573,7 @@ async function boot(): Promise<void> {
       touchMode: boolean;
       mapOpen: boolean;
       autoMode: boolean;
+      musicOpen: boolean;
       audioState: string;
     };
     getHeroViews(): typeof HERO_VIEWS;
@@ -1358,6 +1622,7 @@ async function boot(): Promise<void> {
         touchMode,
         mapOpen,
         autoMode,
+        musicOpen,
         audioState: audio.state,
       };
     },
