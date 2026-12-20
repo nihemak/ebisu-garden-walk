@@ -1,6 +1,6 @@
 import type { ZoneId } from '../world/layout';
 import type { PlayerSnapshot } from '../player/controller';
-import { CAROLS, type Carol } from './carols';
+import { CAROLS, carolForArea, type Carol } from './carols';
 
 export interface AudioSettings {
   master: number; // 0..1
@@ -62,7 +62,7 @@ const midiHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
 /** すべての音を Web Audio API の自前合成で鳴らす（外部音源・既存の録音・歌詞・アナウンス音声は不使用） */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
-  private settings: AudioSettings = { master: 0.5, bgm: 0.4, ambient: 0.7, sfx: 0.65, muted: true };
+  private settings: AudioSettings = { master: 0.35, bgm: 0.35, ambient: 0.2, sfx: 0.4, muted: false };
   private started = false;
   private active = false;
   private paused = false;
@@ -82,14 +82,14 @@ export class AudioEngine {
 
   private layers: Record<LayerKey, { gain: GainNode; value: number }> = {} as never;
   private noiseBuffer: AudioBuffer | null = null;
+  private pinkBuffer: AudioBuffer | null = null;
   private whiteBuffer: AudioBuffer | null = null;
 
-  // BGM（パブリックドメインの定番キャロル 10 曲を巡回。ゾーンで編成が変わる）
-  private nextNoteTime = 0;
-  /** 現在の曲の中での 8 分音符スロット位置 */
-  private carolStep = 0;
-  /** CAROLS 配列のインデックス（共通プレイリスト） */
-  private playlistIndex = 0;
+  // BGM（場所ごとに割り当てた定番キャロルを 2 チャンネルでクロスフェード）
+  private readonly bgmCrossfadeSeconds = 4.5;
+  private desiredCarol: Carol = CAROLS[0];
+  private bgmSlots: { out: GainNode; carol: Carol; step: number; nextNoteTime: number; active: boolean }[] = [];
+  private activeBgmSlot = 0;
   private bgmStyle: BgmStyle = 'festive';
 
   // 環境のきっかけ音
@@ -104,10 +104,9 @@ export class AudioEngine {
     return this.ctx;
   }
 
-  /** 現在の曲（プレイリストの並び順） */
+  /** 現在の場所に割り当てられた曲（クロスフェード中は新しい曲） */
   get currentCarol(): Carol {
-    const n = CAROLS.length;
-    return CAROLS[((this.playlistIndex % n) + n) % n];
+    return this.desiredCarol;
   }
 
   /** 現在の曲名（HUD 表示用） */
@@ -118,6 +117,10 @@ export class AudioEngine {
   /** 実際に音が鳴っている状態か（HUD の曲名表示用） */
   get isAudible(): boolean {
     return this.started && this.active && !this.paused && !this.muted;
+  }
+
+  get isMuted(): boolean {
+    return this.muted;
   }
 
   /** 現在の AudioContext の状態（running / suspended / interrupted / closed / none） */
@@ -187,11 +190,12 @@ export class AudioEngine {
     }
   }
 
-  /** 停止・中断からの復帰時に、過去の予約時刻がたまって音が連打されるのを防ぐ */
+  /** 停止・中断・ミュート解除のときに、過去の予約時刻がたまって音が連打されるのを防ぐ */
   private syncSchedule(): void {
     if (!this.ctx) return;
-    if (this.nextNoteTime < this.ctx.currentTime - 0.25) {
-      this.nextNoteTime = this.ctx.currentTime + 0.15;
+    const now = this.ctx.currentTime;
+    for (const slot of this.bgmSlots) {
+      if (slot.active && slot.nextNoteTime < now - 0.25) slot.nextNoteTime = now + 0.15;
     }
   }
 
@@ -207,9 +211,7 @@ export class AudioEngine {
     }
     this.applyMaster();
     this.started = true;
-    this.nextNoteTime = this.ctx.currentTime + 0.15;
-    this.playlistIndex = 0;
-    this.carolStep = 0;
+    this.resetBgmSlots(this.ctx.currentTime);
     this.bellTimer = 7;
     this.bgmStyle = this.zone ? BGM_STYLE_BY_ZONE[this.zone] : 'festive';
   }
@@ -256,10 +258,8 @@ export class AudioEngine {
   }
 
   restart(): void {
-    this.playlistIndex = 0;
-    this.carolStep = 0;
     if (this.ctx) {
-      this.nextNoteTime = this.ctx.currentTime + 0.15;
+      this.resetBgmSlots(this.ctx.currentTime);
       this.bellTimer = 7;
     }
     this.zone = null;
@@ -282,6 +282,54 @@ export class AudioEngine {
     this.settings.muted = muted;
     if (!muted) this.syncSchedule();
     this.applyMaster();
+  }
+
+  /** BGM の 2 チャンネルを初期化する（先頭の曲をアクティブにする） */
+  private resetBgmSlots(now: number): void {
+    if (!this.ctx || this.bgmSlots.length < 2) return;
+    for (const slot of this.bgmSlots) {
+      slot.active = false;
+      slot.out.gain.cancelScheduledValues(now);
+      slot.out.gain.setValueAtTime(0, now);
+    }
+    const a = this.bgmSlots[0];
+    const b = this.bgmSlots[1];
+    a.carol = this.desiredCarol;
+    a.step = 0;
+    a.nextNoteTime = now + 0.15;
+    a.active = true;
+    a.out.gain.setValueAtTime(1, now);
+    b.carol = this.desiredCarol;
+    b.step = 0;
+    b.nextNoteTime = now + 0.15;
+    b.active = false;
+    b.out.gain.setValueAtTime(0, now);
+    this.activeBgmSlot = 0;
+  }
+
+  /** 場所が変わったとき、古い曲をフェードアウトしながら新しい曲をフェードインする */
+  private crossfadeTo(target: Carol): void {
+    const ctx = this.ctx;
+    if (!ctx || this.bgmSlots.length < 2) return;
+    const now = ctx.currentTime;
+    const oldSlot = this.bgmSlots[this.activeBgmSlot];
+    const nextIndex = 1 - this.activeBgmSlot;
+    const nextSlot = this.bgmSlots[nextIndex];
+    const fade = this.bgmCrossfadeSeconds;
+    oldSlot.active = false;
+    oldSlot.out.gain.cancelScheduledValues(now);
+    const oldCur = Math.max(0.0001, oldSlot.out.gain.value);
+    oldSlot.out.gain.setValueAtTime(oldCur, now);
+    oldSlot.out.gain.linearRampToValueAtTime(0.0001, now + fade);
+
+    nextSlot.carol = target;
+    nextSlot.step = 0;
+    nextSlot.nextNoteTime = now + 0.15;
+    nextSlot.active = true;
+    nextSlot.out.gain.cancelScheduledValues(now);
+    nextSlot.out.gain.setValueAtTime(0, now);
+    nextSlot.out.gain.linearRampToValueAtTime(1, now + fade);
+    this.activeBgmSlot = nextIndex;
   }
 
   private applyMaster(): void {
@@ -329,34 +377,72 @@ export class AudioEngine {
     compressor.connect(this.masterAnalyser);
     this.masterAnalyser.connect(ctx.destination);
 
-    const makeBus = (): [GainNode, AnalyserNode] => {
+    const makeBus = (lowpassHz?: number): [GainNode, AnalyserNode] => {
       const g = ctx.createGain();
       const a = ctx.createAnalyser();
       a.fftSize = 2048;
-      g.connect(a);
+      if (lowpassHz) {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = lowpassHz;
+        lp.Q.value = 0.4;
+        g.connect(lp);
+        lp.connect(a);
+      } else {
+        g.connect(a);
+      }
       a.connect(this.masterGain);
       return [g, a];
     };
     [this.bgmBus, this.bgmAnalyser] = makeBus();
-    [this.ambientBus, this.ambientAnalyser] = makeBus();
+    // 環境音の「シャー」を抑えるため、環境音バスにやわらかいローパスを入れる
+    [this.ambientBus, this.ambientAnalyser] = makeBus(2200);
     [this.sfxBus, this.sfxAnalyser] = makeBus();
     this.applyMaster();
 
-    // ノイズバッファ（ブラウン風・ホワイト）
+    // BGM の 2 チャンネル（場所移動時のクロスフェード用）
+    this.bgmSlots = [0, 1].map(() => {
+      const out = ctx.createGain();
+      out.gain.value = 0;
+      out.connect(this.bgmBus);
+      return { out, carol: this.desiredCarol, step: 0, nextNoteTime: ctx.currentTime + 0.15, active: false };
+    });
+    this.activeBgmSlot = 0;
+
+    // ノイズバッファ（ブラウン・ピンク・ホワイト）
     const sr = ctx.sampleRate;
     const len = Math.floor(sr * 2.5);
     const brown = ctx.createBuffer(1, len, sr);
+    const pink = ctx.createBuffer(1, len, sr);
     const white = ctx.createBuffer(1, len, sr);
     const bd = brown.getChannelData(0);
+    const pd = pink.getChannelData(0);
     const wd = white.getChannelData(0);
     let last = 0;
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    let b3 = 0;
+    let b4 = 0;
+    let b5 = 0;
+    let b6 = 0;
     for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
       wd[i] = w * 0.55;
       last = (last + 0.02 * w) / 1.02;
       bd[i] = last * 3.2;
+      // Paul Kellet の簡易ピンクノイズ（高域の「シャー」を抑えた暖かいノイズ）
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.969 * b2 + w * 0.153852;
+      b3 = 0.8665 * b3 + w * 0.3104856;
+      b4 = 0.55 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.016898;
+      pd[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+      b6 = w * 0.115926;
     }
     this.noiseBuffer = brown;
+    this.pinkBuffer = pink;
     this.whiteBuffer = white;
 
     // ガーデンプレイス内の環境音レイヤー
@@ -379,19 +465,19 @@ export class AudioEngine {
       this.layers[key] = { gain, value: 0 };
     };
 
-    // 屋外の夜気（やわらかな風と遠い街の気配。駅・電車・改札の音は入れない）
+    // 屋外の夜気（ピンク／ブラウン系のやわらかな風と遠い街の気配。高域のシャーを抑える）
     mkLayer('outdoor', (out) => {
-      const wind = this.makeLoopSource(ctx, this.whiteBuffer);
+      const wind = this.makeLoopSource(ctx, this.pinkBuffer);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 440;
-      bp.Q.value = 0.32;
+      bp.frequency.value = 320;
+      bp.Q.value = 0.28;
       const wg = ctx.createGain();
-      wg.gain.value = 0.13;
+      wg.gain.value = 0.11;
       const lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.08;
+      lfo.frequency.value = 0.07;
       const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 0.055;
+      lfoGain.gain.value = 0.05;
       lfo.connect(lfoGain).connect(wg.gain);
       wind.connect(bp).connect(wg).connect(out);
       wind.start();
@@ -399,7 +485,7 @@ export class AudioEngine {
       const city = this.makeLoopSource(ctx, this.noiseBuffer);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 190;
+      lp.frequency.value = 160;
       const cg = ctx.createGain();
       cg.gain.value = 0.12;
       city.connect(lp).connect(cg).connect(out);
@@ -408,54 +494,53 @@ export class AudioEngine {
 
     // 広場の人の気配（やわらかなざわめき。言葉やアナウンスは含まない）
     mkLayer('crowd', (out) => {
-      const mur = this.makeLoopSource(ctx, this.whiteBuffer);
+      const mur = this.makeLoopSource(ctx, this.pinkBuffer);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 760;
-      bp.Q.value = 0.62;
+      bp.frequency.value = 500;
+      bp.Q.value = 0.5;
       const mg = ctx.createGain();
-      mg.gain.value = 0.075;
+      mg.gain.value = 0.055;
       const lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.12;
+      lfo.frequency.value = 0.1;
       const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 0.028;
+      lfoGain.gain.value = 0.018;
       lfo.connect(lfoGain).connect(mg.gain);
       mur.connect(bp).connect(mg).connect(out);
       mur.start();
       lfo.start();
-      const air = this.makeLoopSource(ctx, this.whiteBuffer);
-      const bp2 = ctx.createBiquadFilter();
-      bp2.type = 'bandpass';
-      bp2.frequency.value = 1500;
-      bp2.Q.value = 0.8;
+      const air = this.makeLoopSource(ctx, this.pinkBuffer);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 800;
       const ag = ctx.createGain();
-      ag.gain.value = 0.022;
-      air.connect(bp2).connect(ag).connect(out);
+      ag.gain.value = 0.012;
+      air.connect(lp).connect(ag).connect(out);
       air.start();
     });
 
-    // 噴水の水音（サッポロ広場・センター広場など）
+    // 噴水の水音（サッポロ広場・センター広場など。高域のシャーを避け、低めの帯域に抑える）
     mkLayer('fountain', (out) => {
-      const water = this.makeLoopSource(ctx, this.whiteBuffer);
+      const water = this.makeLoopSource(ctx, this.pinkBuffer);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 2500;
-      bp.Q.value = 1.1;
+      bp.frequency.value = 1050;
+      bp.Q.value = 0.8;
       const wg = ctx.createGain();
-      wg.gain.value = 0.036;
+      wg.gain.value = 0.02;
       water.connect(bp).connect(wg).connect(out);
       water.start();
-      const trickle = this.makeLoopSource(ctx, this.whiteBuffer);
+      const trickle = this.makeLoopSource(ctx, this.pinkBuffer);
       const bp2 = ctx.createBiquadFilter();
       bp2.type = 'bandpass';
-      bp2.frequency.value = 3600;
-      bp2.Q.value = 1.6;
+      bp2.frequency.value = 1550;
+      bp2.Q.value = 1.2;
       const tg = ctx.createGain();
-      tg.gain.value = 0.02;
+      tg.gain.value = 0.006;
       const lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.35;
+      lfo.frequency.value = 0.3;
       const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 0.008;
+      lfoGain.gain.value = 0.002;
       lfo.connect(lfoGain).connect(tg.gain);
       trickle.connect(bp2).connect(tg).connect(out);
       trickle.start();
@@ -463,45 +548,53 @@ export class AudioEngine {
       const splash = this.makeLoopSource(ctx, this.noiseBuffer);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 420;
+      lp.frequency.value = 320;
       const sg = ctx.createGain();
-      sg.gain.value = 0.05;
+      sg.gain.value = 0.035;
       splash.connect(lp).connect(sg).connect(out);
       splash.start();
     });
 
     // 屋内（センター広場 B1・タワー1階ロビー）の落ち着いた空気とハム
     mkLayer('indoor', (out) => {
-      const air = this.makeLoopSource(ctx, this.whiteBuffer);
+      const air = this.makeLoopSource(ctx, this.pinkBuffer);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 560;
-      bp.Q.value = 0.55;
+      bp.frequency.value = 420;
+      bp.Q.value = 0.5;
       const ag = ctx.createGain();
-      ag.gain.value = 0.085;
+      ag.gain.value = 0.05;
       air.connect(bp).connect(ag).connect(out);
       air.start();
       const low = this.makeLoopSource(ctx, this.noiseBuffer);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 280;
+      lp.frequency.value = 250;
       const lg = ctx.createGain();
-      lg.gain.value = 0.1;
+      lg.gain.value = 0.09;
       low.connect(lp).connect(lg).connect(out);
       low.start();
       const hum = ctx.createOscillator();
       hum.type = 'sine';
       hum.frequency.value = 108;
       const hg = ctx.createGain();
-      hg.gain.value = 0.018;
+      hg.gain.value = 0.014;
       hum.connect(hg).connect(out);
       hum.start();
     });
   }
 
-  setZone(zone: ZoneId | null): void {
+  /**
+   * 現在のゾーンとエリア名を渡す。場所に対応する曲へ切り替え、ゾーンに応じて編成を変える。
+   * 曲が変わるときは 2 チャンネルで 4.5 秒かけてクロスフェードする。
+   */
+  setZone(zone: ZoneId | null, areaName = ''): void {
     this.zone = zone;
     if (zone) this.bgmStyle = BGM_STYLE_BY_ZONE[zone];
+    const next = carolForArea(areaName, zone);
+    if (this.desiredCarol.id === next.id) return;
+    this.desiredCarol = next;
+    if (this.started && this.active && this.bgmSlots.length >= 2) this.crossfadeTo(next);
   }
 
   /** 足音（床の素材で音色を変える） */
@@ -591,9 +684,9 @@ export class AudioEngine {
     }
   }
 
-  // ---------- BGM の音色ヘルパー（すべてオリジナル合成） ----------
+  // ---------- BGM の音色ヘルパー（すべて自前合成） ----------
 
-  private playPad(t: number, freqs: number[], gain: number, dur: number, bright = false): void {
+  private playPad(t: number, freqs: number[], gain: number, dur: number, bright: boolean, out: AudioNode): void {
     const ctx = this.ctx;
     if (!ctx) return;
     for (const f of freqs) {
@@ -609,15 +702,15 @@ export class AudioEngine {
         g.gain.linearRampToValueAtTime(0.0001, t + dur + 1.25);
         const lp = ctx.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = bright ? 1100 : 720;
-        o.connect(lp).connect(g).connect(this.bgmBus);
+        lp.frequency.value = bright ? 1000 : 650;
+        o.connect(lp).connect(g).connect(out);
         o.start(t);
         o.stop(t + dur + 1.4);
       }
     }
   }
 
-  private playBass(t: number, midi: number, gain: number, dur: number): void {
+  private playBass(t: number, midi: number, gain: number, dur: number, out: AudioNode): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const o = ctx.createOscillator();
@@ -637,15 +730,15 @@ export class AudioEngine {
     lp.frequency.value = 340;
     o.connect(lp);
     o2.connect(g2).connect(lp);
-    lp.connect(g).connect(this.bgmBus);
+    lp.connect(g).connect(out);
     o.start(t);
     o2.start(t);
     o.stop(t + dur + 0.05);
     o2.stop(t + dur + 0.05);
   }
 
-  /** チェレスタ／オルゴール風のきらめく旋律音 */
-  private playBellNote(t: number, midi: number, gain: number, decay = 1.9, bright = 0.25): void {
+  /** チェレスタ／オルゴール風のやわらかな旋律音 */
+  private playBellNote(t: number, midi: number, gain: number, decay = 1.9, bright = 0.25, out: AudioNode): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const f = midiHz(midi);
@@ -662,36 +755,14 @@ export class AudioEngine {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * amp), t + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + decay * (mult === 1 ? 1 : 0.55));
-      o.connect(g).connect(this.bgmBus);
+      o.connect(g).connect(out);
       o.start(t);
       o.stop(t + decay + 0.1);
     }
   }
 
-  /** そりのベル（スレイベル）風の短いきらめき（ホワイトノイズの高域） */
-  private playSleigh(t: number, gain: number): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.whiteBuffer) return;
-    const src = ctx.createBufferSource();
-    src.buffer = this.whiteBuffer;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 4200;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 6200 + Math.random() * 600;
-    bp.Q.value = 1.4;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
-    src.connect(hp).connect(bp).connect(g).connect(this.bgmBus);
-    const offset = Math.random() * 1.5;
-    src.start(t, offset, 0.1);
-  }
-
   /** グロッケン／弦の柔らかい和音アクセント */
-  private playSparkleChord(t: number, notes: number[], gain: number): void {
+  private playSparkleChord(t: number, notes: number[], gain: number, out: AudioNode): void {
     const ctx = this.ctx;
     if (!ctx) return;
     for (let i = 0; i < notes.length; i++) {
@@ -703,108 +774,108 @@ export class AudioEngine {
       g.gain.setValueAtTime(0.0001, st);
       g.gain.exponentialRampToValueAtTime(gain, st + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, st + 1.2);
-      o.connect(g).connect(this.bgmBus);
+      o.connect(g).connect(out);
       o.start(st);
       o.stop(st + 1.3);
     }
   }
 
   /**
-   * BGM: パブリックドメインの定番キャロルを共通プレイリストとして順番に再生する。
+   * BGM: 場所ごとに割り当てたパブリックドメインの定番キャロルを 1 チャンネルで再生する。
    * 曲ごとに拍子・テンポ・メロディ・和音が異なり、ゾーンの雰囲気（bgmStyle）で編成と表情を変える。
-   * 和音・伴奏・音色・テンポはすべて自前のオリジナル編曲。
+   * 和音・伴奏・音色・テンポはすべて自前のオリジナル編曲。スレイベルのホワイトノイズは使わない。
    */
-  private scheduleBgm(): void {
+  private scheduleBgmChannel(
+    slot: { out: GainNode; carol: Carol; step: number; nextNoteTime: number; active: boolean },
+    style: BgmStyle,
+  ): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    const style = this.bgmStyle;
-    while (this.nextNoteTime < ctx.currentTime + 0.35) {
-      const carol = this.currentCarol;
-      const spb = carol.stepsPerBar;
-      const totalSteps = carol.melody.length;
-      const step = this.carolStep;
+    const carol = slot.carol;
+    const spb = carol.stepsPerBar;
+    const totalSteps = carol.melody.length;
+    const beat = 60 / carol.tempo;
+    const eighth = beat / 2;
+    while (slot.nextNoteTime < ctx.currentTime + 0.35) {
+      const t = slot.nextNoteTime;
+      const step = slot.step;
       const bar = Math.floor(step / spb);
       const stepInBar = step % spb;
-      const beat = 60 / carol.tempo;
-      const eighth = beat / 2;
       const barDur = spb * eighth;
       const chord = carol.chords[bar % carol.chords.length];
       const melody = carol.melody[step] ?? null;
-      const t = this.nextNoteTime;
+      const out = slot.out;
 
-      // パッド（小節頭でゆっくり立ち上げる）
+      // パッド（小節頭でゆっくり立ち上げる。控えめな音量でゆったりと）
       if (stepInBar === 0) {
         if (style === 'gallery') {
-          this.playPad(t, chord.pad.map(midiHz), 0.03, barDur, true);
+          this.playPad(t, chord.pad.map(midiHz), 0.024, barDur, true, out);
         } else if (style === 'musicbox') {
-          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.018, barDur, false);
+          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.015, barDur, false, out);
         } else if (style === 'lobby') {
-          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.024, barDur, false);
+          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.02, barDur, false, out);
         } else {
-          this.playPad(t, chord.pad.map(midiHz), style === 'festive' ? 0.027 : 0.022, barDur, false);
+          this.playPad(t, chord.pad.map(midiHz), style === 'festive' ? 0.023 : 0.019, barDur, false, out);
         }
       }
 
       // ベース（小節頭と中盤）
-      if (stepInBar === 0) this.playBass(t, chord.root - 12, style === 'gallery' ? 0.075 : 0.062, beat * 1.8);
+      if (stepInBar === 0) this.playBass(t, chord.root - 12, style === 'gallery' ? 0.06 : 0.052, beat * 1.8, out);
       if (spb >= 4 && stepInBar === Math.floor(spb / 2)) {
-        this.playBass(t, chord.root - 5, 0.042, beat * 1.4);
+        this.playBass(t, chord.root - 5, 0.036, beat * 1.4, out);
       }
 
-      // 旋律（チェレスタ／オルゴール風。拍の頭は少し強く）
+      // 旋律（チェレスタ／オルゴール風。高域を重ねすぎず、やわらかく）
       if (melody !== null) {
-        const accent = stepInBar === 0 || stepInBar === Math.floor(spb / 2) ? 1.08 : 0.86;
+        const accent = stepInBar === 0 || stepInBar === Math.floor(spb / 2) ? 1.06 : 0.88;
         if (style === 'festive') {
-          this.playBellNote(t, melody + 12, 0.052 * accent, 2.1, 0.3);
-          this.playBellNote(t, melody, 0.034 * accent, 1.8, 0.2);
+          this.playBellNote(t, melody, 0.042 * accent, 2.4, 0.18, out);
+          this.playBellNote(t, melody + 12, 0.018 * accent, 2.6, 0.2, out);
         } else if (style === 'gallery') {
-          this.playBellNote(t, melody + 12, 0.045 * accent, 2.4, 0.28);
-          this.playBellNote(t, melody, 0.048 * accent, 2.2, 0.18);
+          this.playBellNote(t, melody, 0.04 * accent, 2.7, 0.16, out);
+          this.playBellNote(t, melody + 12, 0.026 * accent, 2.6, 0.22, out);
         } else if (style === 'musicbox') {
-          this.playBellNote(t, melody + 12, 0.056 * accent, 1.1, 0.34);
+          this.playBellNote(t, melody + 12, 0.04 * accent, 1.4, 0.26, out);
         } else if (style === 'lobby') {
-          this.playBellNote(t, melody, 0.044 * accent, 2.3, 0.16);
+          this.playBellNote(t, melody, 0.038 * accent, 2.6, 0.12, out);
         } else {
-          this.playBellNote(t, melody + 12, 0.036 * accent, 2.2, 0.2);
+          this.playBellNote(t, melody + 12, 0.03 * accent, 2.5, 0.16, out);
         }
       }
 
-      // 伴奏のアルペジオ／きらめき
+      // 伴奏のアルペジオ／きらめき（スレイベルのノイズは廃止し、控えめに）
       const arpAt = (offset: number): number => chord.arp[(((offset % chord.arp.length) + chord.arp.length) % chord.arp.length)];
       if (style === 'festive') {
         if (stepInBar % 2 === 0) {
-          this.playBellNote(t, arpAt(stepInBar / 2 + bar) + 12, 0.02, 1.4, 0.2);
+          this.playBellNote(t, arpAt(stepInBar / 2 + bar) + 12, 0.013, 1.8, 0.14, out);
         }
-        if (stepInBar % 2 === 1 && stepInBar < spb - 1) {
-          this.playSleigh(t, stepInBar === 1 || stepInBar === 5 ? 0.034 : 0.022);
-        }
-        if (stepInBar === 0 && bar % 4 === 0) this.playSparkleChord(t, chord.arp.slice(0, 3), 0.017);
+        if (stepInBar === 0 && bar % 4 === 0) this.playSparkleChord(t, chord.arp.slice(0, 3), 0.012, out);
       } else if (style === 'promenade') {
         if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
-          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.02, 1.8, 0.16);
+          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.015, 2.0, 0.12, out);
         }
-        if (stepInBar === 3 || stepInBar === spb - 1) this.playSleigh(t, 0.015);
       } else if (style === 'gallery') {
-        this.playBellNote(t, arpAt(stepInBar + bar) + 12, stepInBar % 2 === 0 ? 0.022 : 0.014, 1.6, 0.2);
-        if (stepInBar === 0 && bar % 2 === 0) this.playSparkleChord(t, chord.arp.slice(1, 4), 0.016);
+        if (stepInBar % 2 === 0) {
+          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.016, 1.8, 0.16, out);
+        }
+        if (stepInBar === 0 && bar % 2 === 0) this.playSparkleChord(t, chord.arp.slice(1, 4), 0.012, out);
       } else if (style === 'musicbox') {
-        this.playBellNote(t, arpAt(stepInBar + bar * 2) + 12, 0.03, 0.85, 0.36);
+        if (stepInBar % 2 === 0) {
+          this.playBellNote(t, arpAt(stepInBar + bar * 2) + 12, 0.022, 1.0, 0.3, out);
+        }
         if (stepInBar === 2 || stepInBar === spb - 2) {
-          this.playBellNote(t, arpAt(stepInBar + bar) + 24, 0.014, 0.6, 0.3);
+          this.playBellNote(t, arpAt(stepInBar + bar) + 24, 0.01, 0.7, 0.24, out);
         }
       } else {
         // lobby
         if (stepInBar === 0 || stepInBar === 5) {
-          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.018, 1.7, 0.15);
+          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.014, 1.9, 0.12, out);
         }
       }
 
-      this.carolStep++;
-      this.nextNoteTime += eighth;
-      if (this.carolStep >= totalSteps) {
-        this.carolStep = 0;
-        this.playlistIndex = (this.playlistIndex + 1) % CAROLS.length;
-      }
+      slot.step++;
+      slot.nextNoteTime += eighth;
+      if (slot.step >= totalSteps) slot.step = 0;
     }
   }
 
@@ -826,7 +897,11 @@ export class AudioEngine {
     this.syncSchedule();
     if (this.state !== 'running') return;
     // ミュート中は新しい音を予約しない（ミュート解除時に syncSchedule() で現在時刻へ合わせる）
-    if (!this.muted) this.scheduleBgm();
+    if (!this.muted) {
+      for (const slot of this.bgmSlots) {
+        if (slot.active) this.scheduleBgmChannel(slot, this.bgmStyle);
+      }
+    }
     // 時計塔の鐘（時計広場にいるとき。穏やかに 22 秒おき）
     if (this.zone === 'B') {
       this.bellTimer -= dt;
@@ -863,7 +938,7 @@ export class AudioEngine {
       bgmStyle: this.bgmStyle,
       bgmTuneId: this.currentCarol.id,
       bgmTitle: this.currentCarol.title,
-      bgmPlaylistIndex: this.playlistIndex,
+      bgmPlaylistIndex: Math.max(0, CAROLS.findIndex((c) => c.id === this.currentCarol.id)),
       bgmPlaylistLength: CAROLS.length,
       layerGains: Object.fromEntries(Object.entries(this.layers).map(([k, v]) => [k, Number(v.value.toFixed(3))])),
     };

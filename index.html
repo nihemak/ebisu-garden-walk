@@ -36,6 +36,7 @@
         <div id="crosshair" class="crosshair" aria-hidden="true"></div>
         <div id="toast" class="toast hidden" role="status"></div>
         <div id="bgm-label" class="bgm-label hidden" aria-live="off"></div>
+        <div id="auto-badge" class="auto-badge hidden">オート散策中 — 手動操作か O で解除</div>
         <div id="photo-hint" class="photo-hint hidden">写真モード — P / Esc で戻る</div>
       </div>
 
@@ -51,13 +52,14 @@
           </p>
           <div class="title-actions">
             <button id="btn-start" class="primary" type="button">散策をはじめる</button>
+            <button id="btn-auto-start" type="button">オート散策ではじめる</button>
             <button id="btn-help" type="button">操作説明</button>
             <button id="btn-settings" type="button">設定</button>
-            <button id="btn-title-sound" type="button" aria-pressed="true">音: OFF</button>
+            <button id="btn-title-sound" type="button" aria-pressed="false">♪ 音: ON</button>
             <button id="btn-credits" type="button">クレジット</button>
           </div>
           <p id="title-hint" class="hint">
-            クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。
+            クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。音はオンで始まります（「♪ 音: ON」/ M で消音）。
           </p>
           <p class="small-note">
             本作は公開情報をもとにしたオリジナルの追体験作品です（公式・非公式を問わず、施設・鉄道会社とは関係ありません）。
@@ -73,6 +75,8 @@
           <p class="muted">散策を続けますか？</p>
           <div class="panel-actions">
             <button id="btn-resume" class="primary" type="button">散策を続ける</button>
+            <button id="btn-pause-auto" type="button">オート散策ではじめる</button>
+            <button id="btn-pause-sound" type="button">音を消す</button>
             <button id="btn-pause-map" type="button">マップ</button>
             <button id="btn-pause-help" type="button">操作説明</button>
             <button id="btn-pause-settings" type="button">設定</button>
@@ -108,7 +112,7 @@
             <li><span class="keys"><kbd>マウス</kbd></span> 見回す（Pointer Lock。ドラッグでも可）</li>
             <li><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span> 左右を向く / <span class="keys"><kbd>R</kbd><kbd>F</kbd></span> 上下を見る</li>
             <li><span class="keys"><kbd>Shift</kbd></span> 少し速く歩く / <span class="keys"><kbd>Space</kbd></span> 押している間その場で立ち止まる</li>
-            <li><span class="keys"><kbd>M</kbd></span> ミュート切替 / <span class="keys"><kbd>Tab</kbd></span> マップを開く・閉じる</li>
+            <li><span class="keys"><kbd>M</kbd></span> 音の ON／OFF / <span class="keys"><kbd>Tab</kbd></span> マップを開く・閉じる / <span class="keys"><kbd>O</kbd></span> オート散策の開始・解除（手動操作でも解除）</li>
             <li><span class="keys"><kbd>P</kbd></span> 写真モード / 写真モード中は <span class="keys"><kbd>1</kbd>〜<kbd>9</kbd><kbd>0</kbd><kbd>-</kbd></span> でヒーロービューに移動</li>
             <li><span class="keys"><kbd>Esc</kbd></span> 一時停止・設定・タイトルへ戻る</li>
           </ul>
@@ -117,7 +121,8 @@
             <li><span class="keys">左スティック</span> 歩く（倒した量で速さが変わる）</li>
             <li><span class="keys">画面ドラッグ</span> 見回す</li>
             <li><span class="keys">ミニマップ</span> タップで全体マップを開く / 右上のボタンで地図・写真・音・一時停止</li>
-            <li>音が出ないときは端末のサイレントスイッチと音量を確認し、「音声をオンにする」をタップしてください</li>
+            <li>音は右上の「音 ON／OFF」ボタンで切り替え（音が出ないときは端末のサイレントスイッチと音量も確認）</li>
+            <li>タイトルの「オート散策ではじめる」で自動周回。手動でスティックに触れると解除されます</li>
           </ul>
           <p class="muted small">
             順路は強制しません。時計広場から坂道を下ってセンター広場へ向かうもよし、
@@ -140,17 +145,17 @@
             <label for="set-sensitivity">マウス感度<span id="val-sensitivity">1.0</span></label>
             <input id="set-sensitivity" type="range" min="0.3" max="2.0" step="0.1" value="1.0" />
 
-            <label for="set-master">全体音量<span id="val-master">50%</span></label>
-            <input id="set-master" type="range" min="0" max="100" step="1" value="50" />
+            <label for="set-master">全体音量<span id="val-master">35%</span></label>
+            <input id="set-master" type="range" min="0" max="100" step="1" value="35" />
 
-            <label for="set-bgm">BGM<span id="val-bgm">40%</span></label>
-            <input id="set-bgm" type="range" min="0" max="100" step="1" value="40" />
+            <label for="set-bgm">BGM<span id="val-bgm">35%</span></label>
+            <input id="set-bgm" type="range" min="0" max="100" step="1" value="35" />
 
-            <label for="set-ambient">環境音<span id="val-ambient">70%</span></label>
-            <input id="set-ambient" type="range" min="0" max="100" step="1" value="70" />
+            <label for="set-ambient">環境音<span id="val-ambient">20%</span></label>
+            <input id="set-ambient" type="range" min="0" max="100" step="1" value="20" />
 
-            <label for="set-sfx">効果音<span id="val-sfx">65%</span></label>
-            <input id="set-sfx" type="range" min="0" max="100" step="1" value="65" />
+            <label for="set-sfx">効果音<span id="val-sfx">40%</span></label>
+            <input id="set-sfx" type="range" min="0" max="100" step="1" value="40" />
 
             <label for="set-quality">画質</label>
             <select id="set-quality">
@@ -166,7 +171,7 @@
             </select>
 
             <label for="set-mute">ミュート</label>
-            <label class="check"><input id="set-mute" type="checkbox" checked /> 音を消す（M キーでも切替）</label>
+            <label class="check"><input id="set-mute" type="checkbox" /> 音を消す（M キーでも切替）</label>
           </div>
           <p class="muted small">設定はこのブラウザに保存されます。画質を下げると描画負荷を抑えられます。</p>
           <div class="panel-actions">
@@ -199,7 +204,7 @@
           <h3>制作</h3>
           <ul class="credits-list">
             <li>3D 造形・テクスチャ・看板: すべてコードまたは Blender 4.0 の手続き生成（オリジナル GLB アセット 7 種を同梱。R5 の葉カード・窓の室内ディテール・ガラス屋根・石積み・舗装、R6 の坂道の縞状舗装・赤絨毯・X パネル柵・沿道ファサード・大屋根開口・B1 の樹木と飾りツリー、R7 の幅 12m・全長約 46.4m の坂道・赤い花鉢型プランター・45° 回転したシャンデリアケース・ATELIER LUNE の店先、R8 の北入口ゲート・ローズピンクのアーチ・サッポロ広場の噴水と HOT WINE ワゴン・ブリュワリー/シャトー/ガーデンホールのファサード・粉雪もすべて手続き生成。実在のロゴ・広告・店舗名・既存モデルは不使用）</li>
-            <li>音: Web Audio API による自前のシンセサイザー演奏（パブリックドメインの定番クリスマス・キャロル 10 曲を独自編曲。環境音・足音・時計塔の鐘も自前合成。既存の録音・既存の編曲・実在曲・歌詞・アナウンス音声は不使用）</li>
+            <li>音: Web Audio API による自前のシンセサイザー演奏（パブリックドメインの定番クリスマス・キャロル 10 曲を場所ごとに割り当てて独自編曲。環境音・足音・時計塔の鐘も自前合成。既存の録音・既存の編曲・実在曲・歌詞・アナウンス音声は不使用）</li>
             <li>地図・スマホ操作: コード生成のオフライン・ベクター地図（外部地図タイル・画像は不使用）とタッチ操作。既存の 3D シーン・音源の権利・プライバシーの扱いは同じ</li>
             <li>ライブラリ: three.js / Vite / TypeScript</li>
           </ul>

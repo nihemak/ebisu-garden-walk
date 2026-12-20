@@ -188,22 +188,17 @@ async function main() {
     const audio = await page.evaluate(() => window.__ew.getAudioLevels());
     check('タップ開始で AudioContext が running になる（iOS アンロック経路）', audio.started === true && audio.state === 'running', `state=${audio.state} started=${audio.started}`);
     const titleSound = await page.evaluate(() => document.getElementById('btn-title-sound')?.textContent);
-    check('音声は既定でオフ（ミュート）', audio.muted === true && audio.masterRms === 0 && titleSound === '音: OFF', `muted=${audio.muted} rms=${audio.masterRms.toFixed(5)} titleButton=${titleSound}`);
-
-    // 右上の音ボタンで音をオンにし、BGM（定番キャロル）が鳴ることを確認する
-    await tapId('btn-hud-mute');
-    await sleep(1400);
-    const audioOn = await page.evaluate(() => window.__ew.getAudioLevels());
+    check('音声は既定でオン（控えめな音量）', audio.muted === false && audio.masterRms > 0.0005 && titleSound === '♪ 音: ON', `muted=${audio.muted} rms=${audio.masterRms.toFixed(5)} titleButton=${titleSound}`);
+    check(
+      '開始後に BGM（場所ごとの定番キャロル）と環境音が鳴っている',
+      audio.bgmRms > 0.0001 && audio.ambientRms > 0.0002 && audio.bgmPlaylistLength === 10 && audio.bgmTitle.length > 0,
+      `bgm=${audio.bgmRms.toFixed(5)} amb=${audio.ambientRms.toFixed(5)} tune=${audio.bgmTitle}`,
+    );
     const bgmLabel = await page.evaluate(() => {
       const el = document.getElementById('bgm-label');
       return el ? { visible: !el.classList.contains('hidden'), text: el.textContent ?? '' } : null;
     });
-    check(
-      '音をオンにすると BGM（定番キャロル）と環境音が鳴る',
-      audioOn.muted === false && audioOn.masterRms > 0.0005 && audioOn.bgmRms > 0.0001 && audioOn.ambientRms > 0.0002 && audioOn.bgmPlaylistLength === 10,
-      `rms=${audioOn.masterRms.toFixed(5)} bgm=${audioOn.bgmRms.toFixed(5)} amb=${audioOn.ambientRms.toFixed(5)} tune=${audioOn.bgmTitle}`,
-    );
-    check('HUD に再生中の曲名が表示される', bgmLabel?.visible === true && bgmLabel.text.includes(audioOn.bgmTitle), `label=${bgmLabel?.text}`);
+    check('HUD に再生中の曲名が表示される', bgmLabel?.visible === true && bgmLabel.text.includes(audio.bgmTitle), `label=${bgmLabel?.text}`);
 
     check('ミニマップに地図が描画されている', await page.evaluate(() => {
       const c = document.getElementById('minimap-canvas');

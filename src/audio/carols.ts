@@ -17,6 +17,8 @@
  *   - O Holy Night (Cantique de Noël): Adolphe Adam (1847)。メロディはパブリックドメイン。
  */
 
+import type { ZoneId } from '../world/layout';
+
 export type ChordQuality = 'maj' | 'min' | 'dom7' | 'maj7' | 'min7';
 
 export interface CarolChord {
@@ -97,7 +99,7 @@ export const CAROLS: Carol[] = [
     title: 'もろびとこぞりて',
     titleEn: 'Joy to the World',
     credit: '曲: Lowell Mason 編 (1839, Handel の主題による) / 詞: Isaac Watts (1719) — パブリックドメイン',
-    tempo: 92,
+    tempo: 78,
     stepsPerBar: 4,
     melody: bars(
       [74, null, 73, 71],
@@ -124,7 +126,7 @@ export const CAROLS: Carol[] = [
     title: 'ジングル・ベル',
     titleEn: 'Jingle Bells',
     credit: 'James Lord Pierpont (1857) — パブリックドメイン',
-    tempo: 104,
+    tempo: 88,
     stepsPerBar: 8,
     melody: bars(
       [64, null, 64, null, 64, null, null, null],
@@ -143,7 +145,7 @@ export const CAROLS: Carol[] = [
     title: 'もみの木',
     titleEn: 'O Christmas Tree (O Tannenbaum)',
     credit: 'ドイツの伝統曲（歌詞 1824 年）— パブリックドメイン',
-    tempo: 100,
+    tempo: 84,
     stepsPerBar: 6,
     melody: bars(
       [67, null, 67, null, 67, 69],
@@ -170,7 +172,7 @@ export const CAROLS: Carol[] = [
     title: '神の御子は今宵しも',
     titleEn: 'O Come, All Ye Faithful (Adeste Fideles)',
     credit: '17 世紀のラテン語カロル（John Francis Wade に帰属, 1740 年代）— パブリックドメイン',
-    tempo: 92,
+    tempo: 78,
     stepsPerBar: 8,
     melody: bars(
       [67, null, null, null, 62, null, 67, null],
@@ -189,7 +191,7 @@ export const CAROLS: Carol[] = [
     title: 'Carol of the Bells',
     titleEn: 'Carol of the Bells (Shchedryk)',
     credit: 'Mykola Leontovych の旋律 (1904–1916) — メロディはパブリックドメイン（1936 年の英語詞・編曲は不使用）',
-    tempo: 108,
+    tempo: 88,
     stepsPerBar: 6,
     melody: bars(
       [70, null, 69, 70, 67, null],
@@ -212,7 +214,7 @@ export const CAROLS: Carol[] = [
     title: 'きよしこの夜',
     titleEn: 'Silent Night',
     credit: '曲: Franz Xaver Gruber (1818) / 詞: Joseph Mohr (1816) — パブリックドメイン',
-    tempo: 84,
+    tempo: 68,
     stepsPerBar: 6,
     melody: bars(
       [67, 69, 67, null, 64, null],
@@ -235,7 +237,7 @@ export const CAROLS: Carol[] = [
     title: 'The First Noel',
     titleEn: 'The First Noel',
     credit: 'イングランドの伝統曲（1823 年刊）— パブリックドメイン',
-    tempo: 96,
+    tempo: 80,
     stepsPerBar: 6,
     melody: bars(
       [60, null, null, 62, 64, 65],
@@ -262,7 +264,7 @@ export const CAROLS: Carol[] = [
     title: 'Hark! The Herald Angels Sing',
     titleEn: 'Hark! The Herald Angels Sing',
     credit: '曲: Felix Mendelssohn (1840) / 詞: Charles Wesley (1739) — パブリックドメイン',
-    tempo: 100,
+    tempo: 84,
     stepsPerBar: 8,
     melody: bars(
       [60, null, 65, null, 65, null, null, 64],
@@ -281,7 +283,7 @@ export const CAROLS: Carol[] = [
     title: 'We Wish You a Merry Christmas',
     titleEn: 'We Wish You a Merry Christmas',
     credit: 'イングランドの伝統曲（16〜18 世紀頃）— パブリックドメイン',
-    tempo: 100,
+    tempo: 84,
     stepsPerBar: 6,
     melody: bars(
       [67, null, 67, 69, 67, 65],
@@ -308,7 +310,7 @@ export const CAROLS: Carol[] = [
     title: 'オー・ホーリー・ナイト',
     titleEn: 'O Holy Night (Cantique de Noël)',
     credit: 'Adolphe Adam (1847) — メロディはパブリックドメイン',
-    tempo: 68,
+    tempo: 58,
     stepsPerBar: 6,
     melody: bars(
       [66, null, null, 66, null, 66],
@@ -323,6 +325,38 @@ export const CAROLS: Carol[] = [
     chords: [CH.D, CH.D, CH.G, CH.D, CH.D, CH.D, CH.A, CH.D],
   },
 ];
+
+/** エリア名（`areaInfoAt` の name）と曲 ID の対応。場所ごとに 1 曲を固定で割り当てる */
+export const AREA_CAROL_IDS: Readonly<Record<string, string>> = {
+  '北入口・横断歩道': 'o-come-all-ye-faithful',
+  'JR線路沿いプロムナード': 'o-come-all-ye-faithful',
+  'エントランスパビリオン': 'o-come-all-ye-faithful',
+  時計広場: 'joy-to-the-world',
+  サッポロ広場: 'o-christmas-tree',
+  '坂道のプロムナード': 'silent-night',
+  センター広場: 'carol-of-the-bells',
+  プラタナス通り: 'the-first-noel',
+  'ザ・ガーデンホール前': 'hark-the-herald-angels-sing',
+  '東京都写真美術館・BRICK END前': 'jingle-bells',
+  シャトー広場: 'o-holy-night',
+  'タワー1階 公共ロビー': 'we-wish-you-a-merry-christmas',
+};
+
+const ZONE_FALLBACK_CAROL: Record<ZoneId, string> = {
+  A: 'o-come-all-ye-faithful',
+  B: 'joy-to-the-world',
+  C: 'o-christmas-tree',
+  D: 'silent-night',
+  E: 'carol-of-the-bells',
+  F: 'the-first-noel',
+  G: 'we-wish-you-a-merry-christmas',
+};
+
+/** エリア名とゾーンから、その場所に割り当てる曲を返す */
+export function carolForArea(areaName: string, zone: ZoneId | null): Carol {
+  const id = AREA_CAROL_IDS[areaName] ?? (zone ? ZONE_FALLBACK_CAROL[zone] : CAROLS[0].id);
+  return CAROLS.find((c) => c.id === id) ?? CAROLS[0];
+}
 
 export function getCarolByIndex(index: number): Carol {
   const n = CAROLS.length;

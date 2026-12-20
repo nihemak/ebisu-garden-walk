@@ -288,7 +288,38 @@ body.photo-mode .touch-controls { display: none !important; }
   text-overflow: ellipsis;
   z-index: 4;
 }
-body.photo-mode .bgm-label { display: none !important; }
+.bgm-label.muted {
+  border-color: rgba(255, 180, 150, 0.5);
+  color: #ffe2cf;
+}
+.auto-badge {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 38px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 210, 255, 0.45);
+  background: rgba(7, 15, 28, 0.68);
+  color: #d8ecff;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+  z-index: 4;
+}
+body.photo-mode .bgm-label,
+body.photo-mode .auto-badge { display: none !important; }
+body.touch-mode .auto-badge { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 156px); }
+#btn-title-sound {
+  border-color: var(--gold);
+  background: rgba(242, 200, 121, 0.18);
+  color: #fff4dd;
+  font-weight: 700;
+}
+#btn-title-sound[aria-pressed='true'] {
+  background: rgba(255, 190, 150, 0.16);
+  border-color: rgba(255, 180, 150, 0.75);
+}
 
 .photo-hint {
   position: absolute;

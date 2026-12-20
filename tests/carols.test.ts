@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAROLS, getCarolByIndex, getCarolId, makeChord } from '../src/audio/carols';
+import { AREA_CAROL_IDS, CAROLS, carolForArea, getCarolByIndex, getCarolId, makeChord } from '../src/audio/carols';
 
 describe('BGM: パブリックドメインの定番キャロル 10 曲', () => {
   it('10 曲が重複ない ID で登録され、すべての曲に表示名・クレジット・テンポがある', () => {
@@ -76,5 +76,17 @@ describe('BGM: パブリックドメインの定番キャロル 10 曲', () => {
     for (const k of ['Silent Night', 'O Holy Night', 'Carol of the Bells', 'Jingle Bells', 'O Christmas Tree', 'Joy to the World']) {
       expect(titles).toContain(k);
     }
+  });
+
+  it('場所ごとの割り当てで 10 曲すべてが使われ、代表エリアに正しい曲が返る', () => {
+    const used = new Set(Object.values(AREA_CAROL_IDS));
+    expect(used.size).toBe(10);
+    expect(carolForArea('時計広場', 'B').id).toBe('joy-to-the-world');
+    expect(carolForArea('坂道のプロムナード', 'D').id).toBe('silent-night');
+    expect(carolForArea('シャトー広場', 'F').id).toBe('o-holy-night');
+    expect(carolForArea('タワー1階 公共ロビー', 'G').id).toBe('we-wish-you-a-merry-christmas');
+    // 未知のエリア名はゾーンのフォールバックに従う
+    expect(carolForArea('存在しないエリア', 'E').id).toBe('carol-of-the-bells');
+    expect(carolForArea('存在しないエリア', null).id).toBe(CAROLS[0].id);
   });
 });

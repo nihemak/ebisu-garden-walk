@@ -177,15 +177,13 @@ async function main() {
     const hasCaption = await page.evaluate(() => document.getElementById('voice-caption') !== null);
     check('アナウンス（音声・テロップ）は表示されない', hasCaption === false);
 
-    // 音は既定でオフ（ミュート）。足音を確認するため、M キーで音をオンにしてから歩く
+    // 音は既定でオン（控えめな音量）。足音もそのまま確認できる
     const initialAudio = await page.evaluate(() => window.__ew.getAudioLevels());
     check(
-      '音は既定でオフ（ミュート）で、AudioContext は running',
-      initialAudio.started === true && initialAudio.muted === true && initialAudio.state === 'running' && initialAudio.masterRms === 0,
-      `muted=${initialAudio.muted} state=${initialAudio.state} rms=${initialAudio.masterRms.toFixed(5)}`,
+      '音は既定でオンで、AudioContext は running',
+      initialAudio.started === true && initialAudio.muted === false && initialAudio.state === 'running',
+      `muted=${initialAudio.muted} state=${initialAudio.state}`,
     );
-    await page.keyboard.press('KeyM');
-    await sleep(450);
 
     // ヘッドレスの SwiftShader はフレームレートが低いため、検証では時間スケールを 3 倍にして
     // 実入力（キーイベント）のまま移動量を確認する。時間スケールはユーザー向け UI には出さない検証用補助。
@@ -260,18 +258,18 @@ async function main() {
     snap = await page.evaluate(() => window.__ew.getSnapshot());
     check('視点の下限が効く（pitch >= -70°）', snap.pitch >= (-70.01 * Math.PI) / 180, `pitch=${((snap.pitch * 180) / Math.PI).toFixed(1)}°`);
 
-    // 音のテスト（音 ON の状態で BGM・環境音を確認 → ミュート → 再び音 ON）
+    // 音のテスト（既定 ON の状態で BGM・環境音を確認 → ミュート → 再び音 ON）
     await sleep(1200);
     let levels = await page.evaluate(() => window.__ew.getAudioLevels());
     check(
-      '音をオンにすると鳴り、環境音と BGM（定番キャロル）のバスに信号がある',
+      '環境音と BGM（場所ごとの定番キャロル）のバスに信号がある',
       levels.muted === false &&
         levels.masterRms > 0.0005 &&
         levels.ambientRms > 0.0002 &&
         levels.bgmRms > 0.0001 &&
         levels.bgmPlaylistLength === 10 &&
         levels.bgmTitle.length > 0,
-      `rms=${levels.masterRms.toFixed(5)} amb=${levels.ambientRms.toFixed(5)} bgm=${levels.bgmRms.toFixed(5)} tune=${levels.bgmTitle} (${levels.bgmPlaylistIndex + 1}/${levels.bgmPlaylistLength})`,
+      `rms=${levels.masterRms.toFixed(5)} amb=${levels.ambientRms.toFixed(5)} bgm=${levels.bgmRms.toFixed(5)} tune=${levels.bgmTitle}`,
     );
     await page.keyboard.press('KeyM');
     await sleep(350);
@@ -484,7 +482,7 @@ async function main() {
       await page.locator('#set-quality').selectOption('low');
       await page.locator('#set-time').selectOption('dusk');
       await sleep(300);
-      const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('ebisu-walk-settings-v2') || '{}'));
+      const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('ebisu-walk-settings-v3') || '{}'));
       check('設定モーダルで FOV スライダーが動く（実キー入力）', Number(fovAfter) === Number(fovBefore) + 10 && fovLabel === `${fovAfter}°`, `${fovBefore} → ${fovAfter} (${fovLabel})`);
       check('設定が localStorage に保存される', persisted.fov === Number(fovAfter) && persisted.quality === 'low' && persisted.timeOfDay === 'dusk');
       await page.locator('#settings-modal .close-modal').click();
@@ -526,6 +524,28 @@ async function main() {
         const titleState = await page.evaluate(() => ({ screen: window.__ew.getSnapshot().screen, lv: window.__ew.getAudioLevels() }));
         check('タイトルへ戻れて音が止まる', titleBack && titleState.screen === 'title' && titleState.lv.masterRms === 0);
       }
+    }
+
+    // オート散策モード（タイトルから開始 → 自動で進む → 手動操作で解除）
+    const autoVisible = await page.locator('#title-screen').isVisible();
+    if (autoVisible) {
+      await page.evaluate(() => window.__ew.setTimeScale(3));
+      const autoBtn = await page.locator('#btn-auto-start').boundingBox();
+      if (autoBtn) await page.mouse.click(autoBtn.x + autoBtn.width / 2, autoBtn.y + autoBtn.height / 2);
+      await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
+      await sleep(1500);
+      const auto1 = await page.evaluate(() => {
+        const s = window.__ew.getSnapshot();
+        return { autoMode: s.autoMode, x: s.x, z: s.z, zone: s.zone };
+      });
+      const autoMoved = Math.hypot(auto1.x - 388.5, auto1.z - 511.8);
+      check('オート散策ではじめるで自動散策が始まり、自動で前進する', auto1.autoMode === true && (autoMoved > 0.15 || auto1.zone !== 'D'), `autoMode=${auto1.autoMode} moved=${autoMoved.toFixed(2)}m zone=${auto1.zone}`);
+      const autoBadgeVisible = await page.locator('#auto-badge').isVisible();
+      check('オート散策中は HUD に自動散策バッジが表示される', autoBadgeVisible);
+      await page.keyboard.press('KeyW');
+      await sleep(350);
+      const auto2 = await page.evaluate(() => window.__ew.getSnapshot().autoMode);
+      check('手動操作（W キー）でオート散策が解除される', auto2 === false);
     }
 
     const stats = await page.evaluate(() => window.__ew.getStats());

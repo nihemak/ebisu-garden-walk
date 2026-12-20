@@ -11,6 +11,7 @@ import { loadHeroModels } from './world/models';
 import { HERO_VIEWS, START, EYE_HEIGHT, type ZoneId } from './world/layout';
 import { estimateTextureMemoryMB } from './world/textures';
 import { drawGardenMap, drawMinimap } from './ui/map';
+import { AUTO_TOUR_WAYPOINTS, nearestWaypointIndex, normalizeAngle, yawToPoint } from './player/autotour';
 
 type Quality = 'high' | 'medium' | 'low';
 
@@ -29,51 +30,65 @@ interface Settings {
 const DEFAULT_SETTINGS: Settings = {
   fov: 70,
   sensitivity: 1.0,
-  // 音は既定でオフ（最初の音量が大きくならないように）。オンにしたときも控えめな全体音量にする
-  master: 0.5,
-  bgm: 0.4,
-  ambient: 0.7,
-  sfx: 0.65,
+  // 音は既定でオン。ただし最初の音量が大きくならないよう、全体・BGM・環境音とも控えめにする
+  master: 0.35,
+  bgm: 0.35,
+  ambient: 0.2,
+  sfx: 0.4,
   quality: 'high',
   timeOfDay: 'night',
-  muted: true,
+  muted: false,
 };
 
-const SETTINGS_KEY = 'ebisu-walk-settings-v2';
-const LEGACY_SETTINGS_KEY = 'ebisu-walk-settings-v1';
+const SETTINGS_KEY = 'ebisu-walk-settings-v3';
+const LEGACY_SETTINGS_KEYS = ['ebisu-walk-settings-v2', 'ebisu-walk-settings-v1'];
+
+function parseSettings(parsed: Partial<Settings>): Settings {
+  return {
+    ...DEFAULT_SETTINGS,
+    ...parsed,
+    fov: clampNumber(parsed.fov, 55, 95, DEFAULT_SETTINGS.fov),
+    sensitivity: clampNumber(parsed.sensitivity, 0.3, 2.0, DEFAULT_SETTINGS.sensitivity),
+    master: clampNumber(parsed.master, 0, 1, DEFAULT_SETTINGS.master),
+    bgm: clampNumber(parsed.bgm, 0, 1, DEFAULT_SETTINGS.bgm),
+    ambient: clampNumber(parsed.ambient, 0, 1, DEFAULT_SETTINGS.ambient),
+    sfx: clampNumber(parsed.sfx, 0, 1, DEFAULT_SETTINGS.sfx),
+    quality: parsed.quality === 'medium' || parsed.quality === 'low' ? parsed.quality : 'high',
+    timeOfDay: parsed.timeOfDay === 'dusk' ? 'dusk' : 'night',
+    muted: Boolean(parsed.muted),
+  };
+}
 
 function loadSettings(): Settings {
   try {
-    let raw = localStorage.getItem(SETTINGS_KEY);
-    let legacy = false;
-    if (!raw) {
-      raw = localStorage.getItem(LEGACY_SETTINGS_KEY);
-      legacy = Boolean(raw);
-    }
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw) as Partial<Settings>;
-    const loaded: Settings = {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
-      fov: clampNumber(parsed.fov, 55, 95, DEFAULT_SETTINGS.fov),
-      sensitivity: clampNumber(parsed.sensitivity, 0.3, 2.0, DEFAULT_SETTINGS.sensitivity),
-      master: clampNumber(parsed.master, 0, 1, DEFAULT_SETTINGS.master),
-      bgm: clampNumber(parsed.bgm, 0, 1, DEFAULT_SETTINGS.bgm),
-      ambient: clampNumber(parsed.ambient, 0, 1, DEFAULT_SETTINGS.ambient),
-      sfx: clampNumber(parsed.sfx, 0, 1, DEFAULT_SETTINGS.sfx),
-      quality: parsed.quality === 'medium' || parsed.quality === 'low' ? parsed.quality : 'high',
-      timeOfDay: parsed.timeOfDay === 'dusk' ? 'dusk' : 'night',
-      // v1 からの移行時は、音量が大きかったため一度だけ「音 OFF」にリセットする
-      muted: legacy ? true : Boolean(parsed.muted),
-    };
-    if (legacy) {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) return parseSettings(JSON.parse(raw) as Partial<Settings>);
+    // 旧 v1 / v2 設定がある場合は、FOV・感度・画質・時間帯だけを引き継ぎ、
+    // 音量とミュートは新しい控えめな既定値（音 ON）へリセットする
+    for (const key of LEGACY_SETTINGS_KEYS) {
+      const legacyRaw = localStorage.getItem(key);
+      if (!legacyRaw) continue;
+      const old = JSON.parse(legacyRaw) as Partial<Settings>;
+      const migrated: Settings = {
+        ...DEFAULT_SETTINGS,
+        fov: clampNumber(old.fov, 55, 95, DEFAULT_SETTINGS.fov),
+        sensitivity: clampNumber(old.sensitivity, 0.3, 2.0, DEFAULT_SETTINGS.sensitivity),
+        quality: old.quality === 'medium' || old.quality === 'low' ? old.quality : 'high',
+        timeOfDay: old.timeOfDay === 'dusk' ? 'dusk' : 'night',
+        master: DEFAULT_SETTINGS.master,
+        bgm: DEFAULT_SETTINGS.bgm,
+        ambient: DEFAULT_SETTINGS.ambient,
+        sfx: DEFAULT_SETTINGS.sfx,
+        muted: DEFAULT_SETTINGS.muted,
+      };
       try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(loaded));
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(migrated));
       } catch {
         /* noop */
       }
+      return migrated;
     }
-    return loaded;
+    return { ...DEFAULT_SETTINGS };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -128,7 +143,11 @@ async function boot(): Promise<void> {
   const btnHudPhoto = $<HTMLButtonElement>('btn-hud-photo');
   const btnHudMute = $<HTMLButtonElement>('btn-hud-mute');
   const btnTitleSound = $<HTMLButtonElement>('btn-title-sound');
+  const btnAutoStart = $<HTMLButtonElement>('btn-auto-start');
+  const btnPauseAuto = $<HTMLButtonElement>('btn-pause-auto');
+  const btnPauseSound = $<HTMLButtonElement>('btn-pause-sound');
   const bgmLabel = $<HTMLDivElement>('bgm-label');
+  const autoBadge = $<HTMLDivElement>('auto-badge');
   const btnPauseMap = $<HTMLButtonElement>('btn-pause-map');
   const btnMapClose = $<HTMLButtonElement>('btn-map-close');
   const btnAudioUnlock = $<HTMLButtonElement>('btn-audio-unlock');
@@ -164,6 +183,9 @@ async function boot(): Promise<void> {
   let audioUiTimer = 0;
   let lastAreaName = '';
   let lastZone: ZoneId | null = null;
+  let lastAudioArea = '';
+  let autoMode = false;
+  let autoIndex = 0;
   const TOUCH_LOOK_SCALE = 1.9;
 
   // ---------- レンダラー・シーン ----------
@@ -442,8 +464,8 @@ async function boot(): Promise<void> {
   function applyTouchMode(): void {
     document.body.classList.toggle('touch-mode', touchMode);
     titleHint.textContent = touchMode
-      ? 'タップで開始します。左スティックで歩き、画面ドラッグで見回します。右上のボタンで地図・写真・音・停止。音はオフです（「音: OFF」でオン）。'
-      : 'クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。音はオフです（「音: OFF」でオン）。';
+      ? 'タップで開始します。左スティックで歩き、画面ドラッグで見回します。右上のボタンで地図・写真・音・停止。音は右上の音ボタンで ON／OFF。'
+      : 'クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。音は「♪ 音: ON」/ M で切り替え。';
     lastAreaName = '';
     updateHudButtons();
     updatePhotoUi();
@@ -536,7 +558,7 @@ async function boot(): Promise<void> {
   });
 
   window.addEventListener('mousemove', (e) => {
-    if (screen !== 'playing') return;
+    if (screen !== 'playing' || autoMode) return;
     if (pointerLocked) {
       input.mouseDX += e.movementX || 0;
       input.mouseDY += e.movementY || 0;
@@ -553,6 +575,10 @@ async function boot(): Promise<void> {
     if (screen !== 'playing') return;
     // タッチの直後にブラウザが合成する mousedown は無視する
     if (performance.now() - lastTouchAt < 800) return;
+    if (autoMode) {
+      if (pointerLocked) return;
+      setAutoMode(false, '手動操作でオート散策を解除しました');
+    }
     if (!pointerLocked) {
       if (!hasLockedOnce) {
         requestPointerLock();
@@ -607,6 +633,7 @@ async function boot(): Promise<void> {
     'touchstart',
     (e) => {
       if (screen !== 'playing') return;
+      if (autoMode) setAutoMode(false, '手動操作でオート散策を解除しました');
       lastTouchAt = performance.now();
       enableTouchMode();
       if (joystickTouchId !== null) return;
@@ -644,6 +671,7 @@ async function boot(): Promise<void> {
     'touchstart',
     (e) => {
       if (screen !== 'playing') return;
+      if (autoMode) setAutoMode(false, '手動操作でオート散策を解除しました');
       lastTouchAt = performance.now();
       enableTouchMode();
       if (lookTouchId === null) {
@@ -752,6 +780,15 @@ async function boot(): Promise<void> {
       return;
     }
     if (screen !== 'playing') return;
+    if (e.code === 'KeyO' && !photoMode) {
+      setAutoMode(!autoMode, autoMode ? 'オート散策を終了しました' : 'オート散策を開始しました — 手動操作か O で解除');
+      e.preventDefault();
+      return;
+    }
+    const manualMoveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+    if (autoMode && manualMoveKeys.includes(e.code)) {
+      setAutoMode(false, '手動操作でオート散策を解除しました');
+    }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     keys.add(e.code);
     syncInput();
@@ -792,6 +829,7 @@ async function boot(): Promise<void> {
   });
 
   function setPhotoMode(on: boolean): void {
+    if (on && autoMode) setAutoMode(false);
     photoMode = on;
     document.body.classList.toggle('photo-mode', on);
     if (on) {
@@ -802,6 +840,7 @@ async function boot(): Promise<void> {
     }
     updatePhotoUi();
     updateBgmLabel();
+    updateAutoUi();
   }
 
   function showToast(text: string, ms = 2600): void {
@@ -823,30 +862,55 @@ async function boot(): Promise<void> {
     updateSettingsUi();
     updateHudButtons();
     updateAudioUi();
-    showToast(settings.muted ? 'ミュートしました（音ボタン / M で解除）' : 'ミュートを解除しました');
+    showToast(settings.muted ? '🔇 ミュートしました（音ボタン / M で解除）' : '♪ 音を出しました（M で消音）');
+  }
+
+  function updateAutoUi(): void {
+    const active = autoMode && screen === 'playing' && !photoMode;
+    if (autoBadge.classList.contains('hidden') === active) {
+      autoBadge.classList.toggle('hidden', !active);
+    }
+    btnPauseAuto.textContent = autoMode ? 'オート散策を止める' : 'オート散策ではじめる';
   }
 
   function updateHudButtons(): void {
     btnHudMute.textContent = settings.muted ? '音 OFF' : '音 ON';
     btnHudMute.setAttribute('aria-pressed', String(settings.muted));
-    btnTitleSound.textContent = settings.muted ? '音: OFF' : '音: ON';
+    btnTitleSound.textContent = settings.muted ? '🔇 音: OFF' : '♪ 音: ON';
     btnTitleSound.setAttribute('aria-pressed', String(settings.muted));
+    btnTitleSound.setAttribute('aria-label', settings.muted ? '音を出す' : '音を消す');
+    btnPauseSound.textContent = settings.muted ? '音を出す' : '音を消す';
     btnHudPause.textContent = touchMode ? '停止' : '一時停止';
     btnHudPause.setAttribute('aria-label', touchMode ? '一時停止' : '一時停止（Esc）');
     updatePhotoUi();
+    updateAutoUi();
   }
 
   let lastBgmLabelText = '';
+  let lastBgmLabelMuted = false;
   function updateBgmLabel(): void {
-    const show = screen === 'playing' && !photoMode && audio.isAudible;
-    if (!show) {
+    const visible = screen === 'playing' && !photoMode && audio.isStarted;
+    if (!visible) {
       if (!bgmLabel.classList.contains('hidden')) bgmLabel.classList.add('hidden');
       return;
     }
-    const text = `♪ ${audio.currentBgmTitle}`;
+    let text = '';
+    if (audio.isAudible) {
+      text = `♪ ${audio.currentBgmTitle}`;
+    } else if (audio.isMuted) {
+      text = touchMode ? '🔇 ミュート中 — 右上の音ボタンで音を出す' : '🔇 ミュート中 — M で音を出す';
+    }
+    if (!text) {
+      if (!bgmLabel.classList.contains('hidden')) bgmLabel.classList.add('hidden');
+      return;
+    }
     if (text !== lastBgmLabelText) {
       lastBgmLabelText = text;
       bgmLabel.textContent = text;
+    }
+    if (lastBgmLabelMuted !== !audio.isAudible) {
+      lastBgmLabelMuted = !audio.isAudible;
+      bgmLabel.classList.toggle('muted', lastBgmLabelMuted);
     }
     if (bgmLabel.classList.contains('hidden')) bgmLabel.classList.remove('hidden');
   }
@@ -855,6 +919,33 @@ async function boot(): Promise<void> {
     const showPrompt = audio.needsGesture && (screen === 'playing' || screen === 'paused');
     btnAudioUnlock.classList.toggle('hidden', !showPrompt);
     updateBgmLabel();
+    updateAutoUi();
+  }
+
+  function setAutoMode(on: boolean, message?: string): void {
+    if (autoMode === on) return;
+    autoMode = on;
+    if (on) {
+      autoIndex = nearestWaypointIndex(controller.x, controller.z);
+    } else {
+      input.forward = false;
+      input.back = false;
+      input.left = false;
+      input.right = false;
+      input.turnLeft = false;
+      input.turnRight = false;
+      input.lookUp = false;
+      input.lookDown = false;
+      input.sprint = false;
+      input.standStill = false;
+      input.moveX = 0;
+      input.moveY = 0;
+      input.mouseDX = 0;
+      input.mouseDY = 0;
+    }
+    updateHudButtons();
+    updateAutoUi();
+    if (message) showToast(message, 3000);
   }
 
   // ---------- マップ ----------
@@ -933,6 +1024,7 @@ async function boot(): Promise<void> {
       controller.reset(START.x, START.z, START.yaw, START.pitch);
       audio.restart();
     }
+    if (autoMode) autoIndex = nearestWaypointIndex(controller.x, controller.z);
     mapOpen = false;
     mapReturnScreen = null;
     hide(mapModal);
@@ -952,18 +1044,24 @@ async function boot(): Promise<void> {
       muted: settings.muted,
     });
     audio.setPaused(false);
+    const startSnap = controller.snapshot();
+    audio.setZone(startSnap.zone, startSnap.area.name);
     await audio.startGame();
-    audio.setZone(controller.snapshot().zone);
     updateHudButtons();
     updateAudioUi();
     minimapTimer = 1;
     requestPointerLock();
     if (touchMode) {
-      showToast(settings.muted ? '左スティックで歩く・画面ドラッグで見回す／音は右上の音ボタンでオン' : '左スティックで歩く・画面ドラッグで見回す', 3600);
+      showToast(settings.muted ? '左スティックで歩く・画面ドラッグで見回す／音は右上の音ボタンで音を出す' : '左スティックで歩く・画面ドラッグで見回す', 3600);
     } else if (settings.muted) {
-      showToast('音はオフです（M キー / 設定でオン）', 3600);
+      showToast('🔇 音: OFF（M キー / 設定で音を出す）', 3600);
+    } else if (autoMode) {
+      showToast('オート散策中 — 手動操作か O で解除', 3600);
+    } else {
+      showToast('♪ 音: ON（M キーで消音）', 2800);
     }
     updateBgmLabel();
+    updateAutoUi();
   }
 
   function pauseGame(): void {
@@ -997,6 +1095,7 @@ async function boot(): Promise<void> {
 
   function goToTitle(): void {
     screen = 'title';
+    if (autoMode) setAutoMode(false);
     clearInput();
     audio.stopGame();
     if (photoMode) setPhotoMode(false);
@@ -1020,6 +1119,7 @@ async function boot(): Promise<void> {
 
   function endGame(): void {
     screen = 'ended';
+    if (autoMode) setAutoMode(false);
     clearInput();
     audio.stopGame();
     if (photoMode) setPhotoMode(false);
@@ -1043,6 +1143,26 @@ async function boot(): Promise<void> {
     audio.unlock();
     void startGame(true);
   });
+  btnAutoStart.addEventListener('click', () => {
+    audio.unlock();
+    autoMode = true;
+    void startGame(true);
+  });
+  btnPauseAuto.addEventListener('click', () => {
+    if (screen !== 'paused') return;
+    if (autoMode) {
+      setAutoMode(false, 'オート散策を終了しました');
+      void resumeGame();
+    } else {
+      autoMode = true;
+      autoIndex = nearestWaypointIndex(controller.x, controller.z);
+      updateHudButtons();
+      void resumeGame().then(() => {
+        if (autoMode) showToast('オート散策を開始しました — 手動操作か O で解除', 3000);
+      });
+    }
+  });
+  btnPauseSound.addEventListener('click', () => toggleMute());
   $<HTMLButtonElement>('btn-help').addEventListener('click', () => openModal(helpModal));
   $<HTMLButtonElement>('btn-settings').addEventListener('click', () => openModal(settingsModal));
   $<HTMLButtonElement>('btn-credits').addEventListener('click', () => openModal(creditsModal));
@@ -1189,6 +1309,7 @@ async function boot(): Promise<void> {
       quality: Quality;
       touchMode: boolean;
       mapOpen: boolean;
+      autoMode: boolean;
       audioState: string;
     };
     getHeroViews(): typeof HERO_VIEWS;
@@ -1236,6 +1357,7 @@ async function boot(): Promise<void> {
         quality: settings.quality,
         touchMode,
         mapOpen,
+        autoMode,
         audioState: audio.state,
       };
     },
@@ -1395,9 +1517,10 @@ async function boot(): Promise<void> {
       lastAreaName = label;
       areaLabel.textContent = label;
     }
-    if (snap.zone !== lastZone) {
+    if (snap.zone !== lastZone || snap.area.name !== lastAudioArea) {
       lastZone = snap.zone;
-      audio.setZone(snap.zone);
+      lastAudioArea = snap.area.name;
+      audio.setZone(snap.zone, snap.area.name);
     }
   }
 
@@ -1416,7 +1539,38 @@ async function boot(): Promise<void> {
     }
 
     if (screen === 'playing') {
-      controller.update(dt * playerTimeScale, input, { sensitivity: settings.sensitivity, fov: settings.fov });
+      const scaledDt = dt * playerTimeScale;
+      if (autoMode) {
+        let wp = AUTO_TOUR_WAYPOINTS[autoIndex];
+        let dx = wp.x - controller.x;
+        let dz = wp.z - controller.z;
+        if (Math.hypot(dx, dz) < 1.0) {
+          autoIndex = (autoIndex + 1) % AUTO_TOUR_WAYPOINTS.length;
+          wp = AUTO_TOUR_WAYPOINTS[autoIndex];
+          dx = wp.x - controller.x;
+          dz = wp.z - controller.z;
+        }
+        const targetYaw = yawToPoint(controller.x, controller.z, wp.x, wp.z);
+        const diff = normalizeAngle(targetYaw - controller.yaw);
+        const maxTurn = 1.25 * scaledDt;
+        controller.yaw = normalizeAngle(controller.yaw + Math.max(-maxTurn, Math.min(maxTurn, diff)));
+        controller.pitch += (0 - controller.pitch) * Math.min(1, scaledDt * 1.2);
+        input.forward = false;
+        input.back = false;
+        input.left = false;
+        input.right = false;
+        input.turnLeft = false;
+        input.turnRight = false;
+        input.lookUp = false;
+        input.lookDown = false;
+        input.sprint = false;
+        input.standStill = false;
+        input.mouseDX = 0;
+        input.mouseDY = 0;
+        input.moveX = 0;
+        input.moveY = Math.abs(diff) < 1.0 ? 0.82 : 0;
+      }
+      controller.update(scaledDt, input, { sensitivity: settings.sensitivity, fov: settings.fov });
       input.mouseDX = 0;
       input.mouseDY = 0;
       const snap = controller.snapshot();
