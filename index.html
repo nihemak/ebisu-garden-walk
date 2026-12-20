@@ -212,7 +212,7 @@
           <h3>制作</h3>
           <ul class="credits-list">
             <li>3D 造形・テクスチャ・看板: すべてコードまたは Blender 4.0 の手続き生成（オリジナル GLB アセット 7 種を同梱。R5 の葉カード・窓の室内ディテール・ガラス屋根・石積み・舗装、R6 の坂道の縞状舗装・赤絨毯・X パネル柵・沿道ファサード・大屋根開口・B1 の樹木と飾りツリー、R7 の幅 12m・全長約 46.4m の坂道・赤い花鉢型プランター・45° 回転したシャンデリアケース・ATELIER LUNE の店先、R8 の北入口ゲート・ローズピンクのアーチ・サッポロ広場の噴水と HOT WINE ワゴン・ブリュワリー/シャトー/ガーデンホールのファサード・粉雪もすべて手続き生成。実在のロゴ・広告・店舗名・既存モデルは不使用）</li>
-            <li>音: Web Audio API による自前のシンセサイザー演奏（パブリックドメインの定番クリスマス・キャロル 10 曲を場所ごとに割り当て／BGM プレイリスト再生の両方に対応して独自編曲。環境音・足音・時計塔の鐘も自前合成。既存の録音・既存の編曲・実在曲・歌詞・アナウンス音声は不使用）</li>
+            <li>音: Web Audio API による自前のシンセサイザー演奏（パブリックドメインの定番クリスマス・キャロル 10 曲を、通常は定番 4 曲を場所ごとに割り当て、音楽モードでは「定番4曲／すべての曲（10曲）」のプレイリスト再生に対応。全 10 曲を複数パスの独自編曲で約 2 分 40 秒〜3 分 26 秒に収録。環境音・足音・時計塔の鐘も自前合成。既存の録音・既存の編曲・実在曲・歌詞・アナウンス音声は不使用）</li>
             <li>地図・スマホ操作: コード生成のオフライン・ベクター地図（外部地図タイル・画像は不使用）とタッチ操作。既存の 3D シーン・音源の権利・プライバシーの扱いは同じ</li>
             <li>ライブラリ: three.js / Vite / TypeScript</li>
           </ul>
@@ -248,7 +248,7 @@
           <div class="music-head">
             <div>
               <p class="eyebrow">BGM プレイリスト</p>
-              <h2 id="music-title">定番クリスマス・キャロル 10 曲</h2>
+              <h2 id="music-title">定番クリスマス・キャロル</h2>
             </div>
             <button id="btn-music-close" type="button">タイトルへ戻る</button>
           </div>
@@ -268,9 +268,14 @@
               <button id="btn-music-mute" type="button">音を消す</button>
             </div>
           </div>
+          <div class="music-tabs" role="tablist" aria-label="プレイリストの種類">
+            <button id="music-tab-core" class="music-tab active" type="button" role="tab" aria-selected="true">定番4曲</button>
+            <button id="music-tab-all" class="music-tab" type="button" role="tab" aria-selected="false">すべての曲（10曲）</button>
+          </div>
           <ol id="music-list" class="music-list" aria-label="BGM 曲一覧"></ol>
           <p class="muted small">
-            曲を選ぶとすぐに再生します。曲が終わると次の曲へ進みます（「この曲を繰り返す」でループ）。<br />
+            「定番4曲」は耳に残りやすい人気の4曲を長めに編曲して収録しています。「すべての曲」では全10曲から選べます。<br />
+            曲を選ぶとすぐに再生し、曲が終わると同じタブの曲順で次の曲へ進みます（「この曲を繰り返す」でループ）。<br />
             オート散策中は HUD のミニプレイヤーから前の曲・次の曲・一時停止・BGM一覧を操作できます。
           </p>
         </div>

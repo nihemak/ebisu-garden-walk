@@ -1,6 +1,6 @@
 import type { ZoneId } from '../world/layout';
 import type { PlayerSnapshot } from '../player/controller';
-import { CAROLS, carolForArea, getCarolById, type Carol } from './carols';
+import { CAROLS, CORE_CAROL_IDS, carolForArea, getCarolById, type Carol } from './carols';
 
 export interface AudioSettings {
   master: number; // 0..1
@@ -46,8 +46,9 @@ const LAYER_TARGETS: Record<ZoneId, Partial<Record<LayerKey, number>>> = {
 };
 
 /**
- * ゾーンごとの BGM の表情。10 曲のパブリックドメイン・キャロルを共通プレイリストとして巡回し、
- * 場所によって編成（ベル／オルゴール／ギャラリー／ロビーなど）を変える。
+ * ゾーンごとの BGM の表情。通常の散策・オート散策では定番 4 曲を場所ごとに割り当て、
+ * ゾーンによって編成（ベル／オルゴール／ギャラリー／ロビーなど）を変える。
+ * 音楽モードのプレイリスト再生では「定番4曲」または「すべての曲（10曲）」の曲順コレクションを巡回する。
  */
 const BGM_STYLE_BY_ZONE: Record<ZoneId, BgmStyle> = {
   A: 'festive',
@@ -90,11 +91,12 @@ export class AudioEngine {
   // BGM（場所ごとの割り当て／プレイリスト再生を 2 チャンネルでクロスフェード）
   private readonly bgmCrossfadeSeconds = 4.5;
   private desiredCarol: Carol = CAROLS[0];
-  private bgmSlots: { out: GainNode; carol: Carol; step: number; nextNoteTime: number; active: boolean }[] = [];
+  private bgmSlots: { out: GainNode; carol: Carol; step: number; pass: number; nextNoteTime: number; active: boolean }[] = [];
   private activeBgmSlot = 0;
   private bgmStyle: BgmStyle = 'festive';
   private playbackMode: 'area' | 'playlist' = 'area';
   private playlistLoopSingle = false;
+  private playlistIds: string[] = [...CORE_CAROL_IDS];
   private lastAreaName = '';
 
   // 環境のきっかけ音
@@ -138,6 +140,11 @@ export class AudioEngine {
 
   get loopSingle(): boolean {
     return this.playlistLoopSingle;
+  }
+
+  /** 現在のプレイリスト曲順コレクション（定番 4 曲／すべての曲のコピー） */
+  get playlistTrackIds(): readonly string[] {
+    return [...this.playlistIds];
   }
 
   /** 現在の AudioContext の状態（running / suspended / interrupted / closed / none） */
@@ -277,6 +284,7 @@ export class AudioEngine {
   restart(): void {
     this.playbackMode = 'area';
     this.playlistLoopSingle = false;
+    this.playlistIds = [...CORE_CAROL_IDS];
     this.lastAreaName = '';
     this.desiredCarol = CAROLS[0];
     if (this.ctx) {
@@ -317,11 +325,13 @@ export class AudioEngine {
     const b = this.bgmSlots[1];
     a.carol = this.desiredCarol;
     a.step = 0;
+    a.pass = 0;
     a.nextNoteTime = now + 0.15;
     a.active = true;
     a.out.gain.setValueAtTime(1, now);
     b.carol = this.desiredCarol;
     b.step = 0;
+    b.pass = 0;
     b.nextNoteTime = now + 0.15;
     b.active = false;
     b.out.gain.setValueAtTime(0, now);
@@ -345,6 +355,7 @@ export class AudioEngine {
 
     nextSlot.carol = target;
     nextSlot.step = 0;
+    nextSlot.pass = 0;
     nextSlot.nextNoteTime = now + 0.15;
     nextSlot.active = true;
     nextSlot.out.gain.cancelScheduledValues(now);
@@ -426,7 +437,7 @@ export class AudioEngine {
       const out = ctx.createGain();
       out.gain.value = 0;
       out.connect(this.bgmBus);
-      return { out, carol: this.desiredCarol, step: 0, nextNoteTime: ctx.currentTime + 0.15, active: false };
+      return { out, carol: this.desiredCarol, step: 0, pass: 0, nextNoteTime: ctx.currentTime + 0.15, active: false };
     });
     this.activeBgmSlot = 0;
 
@@ -660,18 +671,37 @@ export class AudioEngine {
     this.switchToCarol(target);
   }
 
+  /** プレイリストの曲順コレクションを設定する（定番 4 曲／すべての曲など） */
+  setPlaylistCollection(ids: readonly string[]): void {
+    const seen = new Set<string>();
+    const valid: string[] = [];
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      if (!getCarolById(id)) continue;
+      seen.add(id);
+      valid.push(id);
+    }
+    if (valid.length > 0) this.playlistIds = valid;
+  }
+
+  /** 現在のプレイリストコレクション内で前後の曲 ID を返す */
+  private playlistNeighbor(delta: number): string {
+    const ids = this.playlistIds.length > 0 ? this.playlistIds : CAROLS.map((c) => c.id);
+    let idx = ids.indexOf(this.desiredCarol.id);
+    if (idx < 0) idx = delta > 0 ? -1 : 0;
+    return ids[(((idx + delta) % ids.length) + ids.length) % ids.length];
+  }
+
   /** プレイリストの次の曲へ */
   nextTrack(): void {
-    const idx = CAROLS.findIndex((c) => c.id === this.desiredCarol.id);
-    const next = CAROLS[(Math.max(0, idx) + 1) % CAROLS.length];
-    this.playTrack(next.id);
+    const next = getCarolById(this.playlistNeighbor(1));
+    if (next) this.playTrack(next.id);
   }
 
   /** プレイリストの前の曲へ */
   prevTrack(): void {
-    const idx = CAROLS.findIndex((c) => c.id === this.desiredCarol.id);
-    const prev = CAROLS[(Math.max(0, idx) - 1 + CAROLS.length) % CAROLS.length];
-    this.playTrack(prev.id);
+    const prev = getCarolById(this.playlistNeighbor(-1));
+    if (prev) this.playTrack(prev.id);
   }
 
   setPlaylistLoop(loop: boolean): void {
@@ -867,7 +897,7 @@ export class AudioEngine {
    * 和音・伴奏・音色・テンポはすべて自前のオリジナル編曲。スレイベルのホワイトノイズは使わない。
    */
   private scheduleBgmChannel(
-    slot: { out: GainNode; carol: Carol; step: number; nextNoteTime: number; active: boolean },
+    slot: { out: GainNode; carol: Carol; step: number; pass: number; nextNoteTime: number; active: boolean },
     style: BgmStyle,
   ): void {
     const ctx = this.ctx;
@@ -875,6 +905,7 @@ export class AudioEngine {
     const carol = slot.carol;
     const spb = carol.stepsPerBar;
     const totalSteps = carol.melody.length;
+    const totalPasses = Math.max(1, carol.passes ?? 1);
     const beat = 60 / carol.tempo;
     const eighth = beat / 2;
     while (slot.nextNoteTime < ctx.currentTime + 0.35) {
@@ -886,6 +917,12 @@ export class AudioEngine {
       const chord = carol.chords[bar % carol.chords.length];
       const melody = carol.melody[step] ?? null;
       const out = slot.out;
+      const pass = slot.pass;
+      // パスごとのアレンジ: 導入（疎）→ 通常 → フル（厚い）→ 通常 → … → アウトロ（疎）
+      const arrangement: 'intro' | 'normal' | 'full' | 'outro' =
+        totalPasses <= 1 ? 'normal' : pass === 0 ? 'intro' : pass === totalPasses - 1 ? 'outro' : pass % 3 === 2 ? 'full' : 'normal';
+      const soft = arrangement === 'intro' || arrangement === 'outro';
+      const dense = arrangement === 'full';
 
       // パッド（小節頭でゆっくり立ち上げる。控えめな音量でゆったりと）
       if (stepInBar === 0) {
@@ -900,57 +937,79 @@ export class AudioEngine {
         }
       }
 
-      // ベース（小節頭と中盤）
+      // ベース（小節頭と中盤。導入・アウトロでは小節頭のみ）
       if (stepInBar === 0) this.playBass(t, chord.root - 12, style === 'gallery' ? 0.06 : 0.052, beat * 1.8, out);
-      if (spb >= 4 && stepInBar === Math.floor(spb / 2)) {
+      if (!soft && spb >= 4 && stepInBar === Math.floor(spb / 2)) {
         this.playBass(t, chord.root - 5, 0.036, beat * 1.4, out);
       }
 
-      // 旋律（チェレスタ／オルゴール風。高域を重ねすぎず、やわらかく）
+      // 旋律（チェレスタ／オルゴール風。導入・アウトロはやわらかい一層だけ、フルは低い和音を添える）
       if (melody !== null) {
         const accent = stepInBar === 0 || stepInBar === Math.floor(spb / 2) ? 1.06 : 0.88;
-        if (style === 'festive') {
-          this.playBellNote(t, melody, 0.042 * accent, 2.4, 0.18, out);
-          this.playBellNote(t, melody + 12, 0.018 * accent, 2.6, 0.2, out);
-        } else if (style === 'gallery') {
-          this.playBellNote(t, melody, 0.04 * accent, 2.7, 0.16, out);
-          this.playBellNote(t, melody + 12, 0.026 * accent, 2.6, 0.22, out);
-        } else if (style === 'musicbox') {
-          this.playBellNote(t, melody + 12, 0.04 * accent, 1.4, 0.26, out);
-        } else if (style === 'lobby') {
-          this.playBellNote(t, melody, 0.038 * accent, 2.6, 0.12, out);
+        if (soft) {
+          if (style === 'musicbox') this.playBellNote(t, melody + 12, 0.034 * accent, 1.6, 0.22, out);
+          else this.playBellNote(t, melody, 0.04 * accent, 2.7, 0.14, out);
         } else {
-          this.playBellNote(t, melody + 12, 0.03 * accent, 2.5, 0.16, out);
+          if (style === 'festive') {
+            this.playBellNote(t, melody, 0.042 * accent, 2.4, 0.18, out);
+            this.playBellNote(t, melody + 12, 0.018 * accent, 2.6, 0.2, out);
+          } else if (style === 'gallery') {
+            this.playBellNote(t, melody, 0.04 * accent, 2.7, 0.16, out);
+            this.playBellNote(t, melody + 12, 0.026 * accent, 2.6, 0.22, out);
+          } else if (style === 'musicbox') {
+            this.playBellNote(t, melody + 12, 0.04 * accent, 1.4, 0.26, out);
+          } else if (style === 'lobby') {
+            this.playBellNote(t, melody, 0.038 * accent, 2.6, 0.12, out);
+          } else {
+            this.playBellNote(t, melody + 12, 0.03 * accent, 2.5, 0.16, out);
+          }
+          if (dense) this.playBellNote(t, melody - 12, 0.016 * accent, 2.4, 0.08, out);
         }
       }
 
-      // 伴奏のアルペジオ／きらめき（スレイベルのノイズは廃止し、控えめに）
+      // 伴奏のアルペジオ／きらめき（スレイベルのノイズは廃止し、控えめに。導入・アウトロでは省略）
       const arpAt = (offset: number): number => chord.arp[(((offset % chord.arp.length) + chord.arp.length) % chord.arp.length)];
-      if (style === 'festive') {
-        if (stepInBar % 2 === 0) {
-          this.playBellNote(t, arpAt(stepInBar / 2 + bar) + 12, 0.013, 1.8, 0.14, out);
+      if (!soft) {
+        if (style === 'festive') {
+          if (stepInBar % 2 === 0) {
+            this.playBellNote(t, arpAt(stepInBar / 2 + bar) + 12, 0.013, 1.8, 0.14, out);
+          }
+          if (stepInBar === 0 && bar % 4 === 0) this.playSparkleChord(t, chord.arp.slice(0, 3), 0.012, out);
+        } else if (style === 'promenade') {
+          if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.015, 2.0, 0.12, out);
+          }
+        } else if (style === 'gallery') {
+          if (stepInBar % 2 === 0) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.016, 1.8, 0.16, out);
+          }
+          if (stepInBar === 0 && bar % 2 === 0) this.playSparkleChord(t, chord.arp.slice(1, 4), 0.012, out);
+        } else if (style === 'musicbox') {
+          if (stepInBar % 2 === 0) {
+            this.playBellNote(t, arpAt(stepInBar + bar * 2) + 12, 0.022, 1.0, 0.3, out);
+          }
+          if (stepInBar === 2 || stepInBar === spb - 2) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 24, 0.01, 0.7, 0.24, out);
+          }
+        } else {
+          // lobby
+          if (stepInBar === 0 || stepInBar === 5) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.014, 1.9, 0.12, out);
+          }
         }
-        if (stepInBar === 0 && bar % 4 === 0) this.playSparkleChord(t, chord.arp.slice(0, 3), 0.012, out);
-      } else if (style === 'promenade') {
-        if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
-          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.015, 2.0, 0.12, out);
-        }
-      } else if (style === 'gallery') {
-        if (stepInBar % 2 === 0) {
-          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.016, 1.8, 0.16, out);
-        }
-        if (stepInBar === 0 && bar % 2 === 0) this.playSparkleChord(t, chord.arp.slice(1, 4), 0.012, out);
-      } else if (style === 'musicbox') {
-        if (stepInBar % 2 === 0) {
-          this.playBellNote(t, arpAt(stepInBar + bar * 2) + 12, 0.022, 1.0, 0.3, out);
-        }
-        if (stepInBar === 2 || stepInBar === spb - 2) {
-          this.playBellNote(t, arpAt(stepInBar + bar) + 24, 0.01, 0.7, 0.24, out);
-        }
-      } else {
-        // lobby
-        if (stepInBar === 0 || stepInBar === 5) {
-          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.014, 1.9, 0.12, out);
+        // フルのパスでは合いの手のアルペジオを少し足して厚みを出す
+        if (dense) {
+          if (style === 'festive' && stepInBar % 2 === 1) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.008, 1.6, 0.12, out);
+          } else if (style === 'gallery' && stepInBar % 2 === 1) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.01, 1.6, 0.14, out);
+          } else if (style === 'promenade' && (stepInBar === 1 || stepInBar === 4)) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.008, 1.8, 0.1, out);
+          } else if (style === 'musicbox' && stepInBar % 2 === 1) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.012, 0.9, 0.22, out);
+          } else if (style === 'lobby' && stepInBar === 3) {
+            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.01, 1.8, 0.1, out);
+          }
         }
       }
 
@@ -958,12 +1017,16 @@ export class AudioEngine {
       slot.nextNoteTime += eighth;
       if (slot.step >= totalSteps) {
         slot.step = 0;
-        if (this.playbackMode === 'playlist' && !this.playlistLoopSingle && this.bgmSlots[this.activeBgmSlot] === slot) {
-          const idx = CAROLS.findIndex((c) => c.id === slot.carol.id);
-          const next = CAROLS[(Math.max(0, idx) + 1) % CAROLS.length];
-          this.desiredCarol = next;
-          this.crossfadeTo(next);
-          return;
+        if (slot.pass + 1 < totalPasses) {
+          slot.pass++;
+        } else {
+          slot.pass = 0;
+          if (this.playbackMode === 'playlist' && !this.playlistLoopSingle && this.bgmSlots[this.activeBgmSlot] === slot) {
+            const next = getCarolById(this.playlistNeighbor(1)) ?? CAROLS[0];
+            this.desiredCarol = next;
+            this.crossfadeTo(next);
+            return;
+          }
         }
       }
     }
@@ -1030,8 +1093,8 @@ export class AudioEngine {
       bgmLoopSingle: this.playlistLoopSingle,
       bgmTuneId: this.currentCarol.id,
       bgmTitle: this.currentCarol.title,
-      bgmPlaylistIndex: Math.max(0, CAROLS.findIndex((c) => c.id === this.currentCarol.id)),
-      bgmPlaylistLength: CAROLS.length,
+      bgmPlaylistIndex: Math.max(0, this.playlistIds.indexOf(this.currentCarol.id)),
+      bgmPlaylistLength: this.playlistIds.length,
       layerGains: Object.fromEntries(Object.entries(this.layers).map(([k, v]) => [k, Number(v.value.toFixed(3))])),
     };
   }

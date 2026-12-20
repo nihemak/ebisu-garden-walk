@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTO_TOUR_WAYPOINTS, nearestWaypointIndex, normalizeAngle, yawToPoint } from '../src/player/autotour';
 import { areaInfoAt, floorHeightAt } from '../src/world/layout';
-import { carolForArea } from '../src/audio/carols';
+import { CORE_CAROL_IDS, carolForArea } from '../src/audio/carols';
 
 describe('autotour: オート散策の巡回ルート', () => {
   it('ウェイポイントは有限座標で、最後はスタート地点に戻る閉ループ', () => {
@@ -27,7 +27,7 @@ describe('autotour: オート散策の巡回ルート', () => {
     }
   });
 
-  it('ルートはゾーン A〜G と 10 曲すべての場所を通る', () => {
+  it('ルートはゾーン A〜G と定番 4 曲すべての場所を通る', () => {
     const zones = new Set<string>();
     const carols = new Set<string>();
     for (const p of AUTO_TOUR_WAYPOINTS) {
@@ -38,7 +38,8 @@ describe('autotour: オート散策の巡回ルート', () => {
       carols.add(carolForArea(info.name, info.zone).id);
     }
     for (const z of ['A', 'B', 'C', 'D', 'E', 'F', 'G']) expect(zones.has(z)).toBe(true);
-    expect(carols.size).toBe(10);
+    expect(carols.size).toBe(CORE_CAROL_IDS.length);
+    for (const id of CORE_CAROL_IDS) expect(carols.has(id)).toBe(true);
   });
 
   it('nearestWaypointIndex は現在地に最も近い点を返す', () => {

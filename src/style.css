@@ -396,10 +396,30 @@ body.touch-mode .bgm-mini button { min-height: 40px; padding: 6px 10px; }
 .music-options { margin-top: 10px; font-size: 12px; }
 .music-options .check { display: inline-flex; align-items: center; gap: 6px; color: #efe4cf; }
 .music-options input[type='checkbox'] { accent-color: #e8b86d; width: 16px; height: 16px; }
+.music-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 2px;
+}
+.music-tab {
+  padding: 8px 14px;
+  font-size: 12.5px;
+  border-radius: 999px;
+  background: rgba(244, 234, 216, 0.06);
+  border-color: rgba(244, 234, 216, 0.22);
+}
+.music-tab:hover, .music-tab:focus-visible { transform: none; }
+.music-tab.active {
+  background: rgba(242, 200, 121, 0.22);
+  border-color: var(--gold);
+  color: #fff5df;
+  font-weight: 700;
+}
 .music-list {
   list-style: none;
   padding: 0;
-  margin: 12px 0 8px;
+  margin: 10px 0 8px;
   display: grid;
   gap: 6px;
 }

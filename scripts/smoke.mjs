@@ -267,7 +267,7 @@ async function main() {
         levels.masterRms > 0.0005 &&
         levels.ambientRms > 0.0002 &&
         levels.bgmRms > 0.0001 &&
-        levels.bgmPlaylistLength === 10 &&
+        levels.bgmPlaylistLength === 4 &&
         levels.bgmTitle.length > 0,
       `rms=${levels.masterRms.toFixed(5)} amb=${levels.ambientRms.toFixed(5)} bgm=${levels.bgmRms.toFixed(5)} tune=${levels.bgmTitle}`,
     );
@@ -535,17 +535,40 @@ async function main() {
         lv: window.__ew.getAudioLevels(),
         visible: !document.getElementById('music-screen')?.classList.contains('hidden'),
         tracks: document.querySelectorAll('#music-list .music-track').length,
+        ids: Array.from(document.querySelectorAll('#music-list .music-track')).map((el) => el.getAttribute('data-track-id')),
+        nowMeta: document.getElementById('music-now-meta')?.textContent ?? '',
+        firstMeta: document.querySelector('#music-list .music-track .track-meta')?.textContent ?? '',
+        coreSelected: document.getElementById('music-tab-core')?.getAttribute('aria-selected'),
+        allSelected: document.getElementById('music-tab-all')?.getAttribute('aria-selected'),
       }));
       check(
-        'タイトルの「音楽を聴く」で音楽モードが開き、プレイリスト再生になる',
-        mv.open === true && mv.visible === true && mv.lv.bgmPlaybackMode === 'playlist' && mv.lv.bgmPlaylistLength === 10 && mv.tracks === 10,
-        `open=${mv.open} mode=${mv.lv.bgmPlaybackMode} title=${mv.lv.bgmTitle} tracks=${mv.tracks}`,
+        'タイトルの「音楽を聴く」で音楽モードが開き、既定は「定番4曲」のプレイリスト再生になる',
+        mv.open === true && mv.visible === true && mv.lv.bgmPlaybackMode === 'playlist' && mv.lv.bgmPlaylistLength === 4 && mv.tracks === 4 && mv.coreSelected === 'true' && mv.allSelected === 'false' && mv.ids.join(',') === 'joy-to-the-world,jingle-bells,silent-night,we-wish-you-a-merry-christmas',
+        `open=${mv.open} mode=${mv.lv.bgmPlaybackMode} title=${mv.lv.bgmTitle} tracks=${mv.tracks} ids=${mv.ids?.join(',')}`,
+      );
+      check(
+        '定番4曲の長さ表示が分秒形式になっている（約3分前後の曲）',
+        /約\d分\d{2}秒/.test(mv.nowMeta) && mv.nowMeta.includes('全8パス') && /約\d分\d{2}秒/.test(mv.firstMeta) && mv.firstMeta.includes('約3分'),
+        `nowMeta=${mv.nowMeta} firstMeta=${mv.firstMeta}`,
+      );
+      await page.locator('#music-tab-all').click();
+      await sleep(400);
+      const allTab = await page.evaluate(() => ({
+        lv: window.__ew.getAudioLevels(),
+        tracks: document.querySelectorAll('#music-list .music-track').length,
+        coreSelected: document.getElementById('music-tab-core')?.getAttribute('aria-selected'),
+        allSelected: document.getElementById('music-tab-all')?.getAttribute('aria-selected'),
+      }));
+      check(
+        '「すべての曲（10曲）」タブに切り替えると 10 曲の一覧になり、曲順コレクションも 10 曲になる',
+        allTab.tracks === 10 && allTab.lv.bgmPlaylistLength === 10 && allTab.coreSelected === 'false' && allTab.allSelected === 'true',
+        `tracks=${allTab.tracks} length=${allTab.lv.bgmPlaylistLength}`,
       );
       await page.locator('.music-track[data-track-id="o-holy-night"]').click();
       await sleep(500);
       mv = await page.evaluate(() => ({ lv: window.__ew.getAudioLevels(), now: document.getElementById('music-now-title')?.textContent ?? '' }));
       check(
-        '音楽モードで曲を選ぶと即座に切り替わる',
+        '「すべての曲」から定番外の曲（オー・ホーリー・ナイト）を選ぶと即座に切り替わる',
         mv.lv.bgmPlaybackMode === 'playlist' && mv.lv.bgmTitle === 'オー・ホーリー・ナイト' && mv.now.includes('オー・ホーリー・ナイト'),
         `title=${mv.lv.bgmTitle} now=${mv.now}`,
       );
@@ -578,8 +601,20 @@ async function main() {
     if (await page.locator('#title-screen').isVisible()) {
       await page.locator('#btn-music-open').click();
       await sleep(800);
+      const reopenedCore = await page.evaluate(() => ({
+        tracks: document.querySelectorAll('#music-list .music-track').length,
+        coreSelected: document.getElementById('music-tab-core')?.getAttribute('aria-selected'),
+        length: window.__ew.getAudioLevels().bgmPlaylistLength,
+      }));
+      check(
+        '音楽モードを開き直すと既定の「定番4曲」タブに戻る',
+        reopenedCore.tracks === 4 && reopenedCore.coreSelected === 'true' && reopenedCore.length === 4,
+        `tracks=${reopenedCore.tracks} length=${reopenedCore.length}`,
+      );
       await page.locator('.music-track[data-track-id="silent-night"]').click();
-      await sleep(450);
+      await sleep(400);
+      await page.locator('#music-tab-all').click();
+      await sleep(300);
       await page.locator('#btn-music-auto').click();
       await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing' && window.__ew.getSnapshot().autoMode === true, null, { timeout: 15000 });
       await sleep(1400);
@@ -587,13 +622,13 @@ async function main() {
         const s = window.__ew.getSnapshot();
         const lv = window.__ew.getAudioLevels();
         const mini = document.getElementById('bgm-mini');
-        return { auto: s.autoMode, locked: s.pointerLocked, mode: lv.bgmPlaybackMode, title: lv.bgmTitle, x: s.x, z: s.z, zone: s.zone, miniVisible: mini ? !mini.classList.contains('hidden') : false };
+        return { auto: s.autoMode, locked: s.pointerLocked, mode: lv.bgmPlaybackMode, title: lv.bgmTitle, length: lv.bgmPlaylistLength, x: s.x, z: s.z, zone: s.zone, miniVisible: mini ? !mini.classList.contains('hidden') : false };
       });
       const comboMoved = Math.hypot(combo.x - 388.5, combo.z - 511.8);
       check(
-        '音楽モードの「オート散策で聴く」でプレイリスト再生のまま自動散策が始まる（Pointer Lock なし）',
-        combo.auto === true && combo.locked === false && combo.mode === 'playlist' && combo.title === 'きよしこの夜' && (comboMoved > 0.1 || combo.zone !== 'D'),
-        `auto=${combo.auto} locked=${combo.locked} mode=${combo.mode} title=${combo.title} moved=${comboMoved.toFixed(2)}`,
+        '音楽モードの「オート散策で聴く」で「すべての曲」の曲順を引き継ぎ、プレイリスト再生のまま自動散策が始まる（Pointer Lock なし）',
+        combo.auto === true && combo.locked === false && combo.mode === 'playlist' && combo.title === 'きよしこの夜' && combo.length === 10 && (comboMoved > 0.1 || combo.zone !== 'D'),
+        `auto=${combo.auto} locked=${combo.locked} mode=${combo.mode} title=${combo.title} length=${combo.length} moved=${comboMoved.toFixed(2)}`,
       );
       check('オート散策＋プレイリスト中は HUD にミニプレイヤーが表示される', combo.miniVisible === true);
       const nextBox = await page.locator('#btn-bgm-next').boundingBox();

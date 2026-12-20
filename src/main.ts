@@ -12,7 +12,7 @@ import { HERO_VIEWS, START, EYE_HEIGHT, type ZoneId } from './world/layout';
 import { estimateTextureMemoryMB } from './world/textures';
 import { drawGardenMap, drawMinimap } from './ui/map';
 import { AUTO_TOUR_WAYPOINTS, nearestWaypointIndex, normalizeAngle, yawToPoint } from './player/autotour';
-import { CAROLS, carolDurationSeconds } from './audio/carols';
+import { CAROLS, CORE_CAROL_IDS, carolDurationSeconds, formatDurationJa, getCarolById } from './audio/carols';
 
 type Quality = 'high' | 'medium' | 'low';
 
@@ -153,6 +153,8 @@ async function boot(): Promise<void> {
   const musicNowTitle = $<HTMLParagraphElement>('music-now-title');
   const musicNowMeta = $<HTMLParagraphElement>('music-now-meta');
   const musicListEl = $<HTMLOListElement>('music-list');
+  const musicTabCore = $<HTMLButtonElement>('music-tab-core');
+  const musicTabAll = $<HTMLButtonElement>('music-tab-all');
   const btnMusicClose = $<HTMLButtonElement>('btn-music-close');
   const btnMusicPrev = $<HTMLButtonElement>('btn-music-prev');
   const btnMusicToggle = $<HTMLButtonElement>('btn-music-toggle');
@@ -208,6 +210,7 @@ async function boot(): Promise<void> {
   let autoIndex = 0;
   let musicOpen = false;
   let musicContext: 'title' | 'overlay' | null = null;
+  let musicTab: 'core' | 'all' = 'core';
   let lastMusicTrackId = CAROLS[0].id;
   const TOUCH_LOOK_SCALE = 1.9;
 
@@ -1007,8 +1010,18 @@ async function boot(): Promise<void> {
   }
 
   // ---------- 音楽モード（BGM プレイリスト） ----------
+  /** タブに対応するプレイリスト曲順コレクション */
+  function playlistIdsForTab(tab: 'core' | 'all'): readonly string[] {
+    return tab === 'all' ? CAROLS.map((c) => c.id) : CORE_CAROL_IDS;
+  }
+
+  /** 曲一覧を現在のタブに合わせて作り直す */
   function buildMusicList(): void {
-    for (const carol of CAROLS) {
+    musicListEl.replaceChildren();
+    const ids = playlistIdsForTab(musicTab);
+    ids.forEach((id, index) => {
+      const carol = getCarolById(id);
+      if (!carol) return;
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1017,7 +1030,7 @@ async function boot(): Promise<void> {
       btn.setAttribute('aria-current', 'false');
       const num = document.createElement('span');
       num.className = 'track-num';
-      num.textContent = String(CAROLS.indexOf(carol) + 1).padStart(2, '0');
+      num.textContent = String(index + 1).padStart(2, '0');
       const titles = document.createElement('span');
       titles.className = 'track-titles';
       const title = document.createElement('span');
@@ -1029,7 +1042,7 @@ async function boot(): Promise<void> {
       titles.append(title, en);
       const meta = document.createElement('span');
       meta.className = 'track-meta';
-      meta.textContent = `約${Math.round(carolDurationSeconds(carol))}秒`;
+      meta.textContent = formatDurationJa(carolDurationSeconds(carol));
       btn.append(num, titles, meta);
       btn.addEventListener('click', () => {
         audio.unlock();
@@ -1040,19 +1053,44 @@ async function boot(): Promise<void> {
       });
       li.append(btn);
       musicListEl.append(li);
+    });
+  }
+
+  /**
+   * 音楽モードのタブを切り替える。既定は「定番4曲」。
+   * プレイリスト再生中に現在の曲が切り替え先に含まれない場合は、切り替え先の先頭曲へ移る。
+   */
+  function setMusicTab(tab: 'core' | 'all', switchTrackIfNeeded = true): void {
+    musicTab = tab;
+    const ids = playlistIdsForTab(tab);
+    audio.setPlaylistCollection(ids);
+    musicTabCore.classList.toggle('active', tab === 'core');
+    musicTabCore.setAttribute('aria-selected', tab === 'core' ? 'true' : 'false');
+    musicTabAll.classList.toggle('active', tab === 'all');
+    musicTabAll.setAttribute('aria-selected', tab === 'all' ? 'true' : 'false');
+    if (switchTrackIfNeeded && audio.isPlaylistMode && !ids.includes(audio.currentCarol.id)) {
+      const first = ids[0];
+      if (first) {
+        audio.playTrack(first);
+        lastMusicTrackId = first;
+      }
     }
+    buildMusicList();
+    updateMusicUi();
   }
 
   function updateMusicUi(): void {
     if (!musicOpen) return;
     const carol = audio.currentCarol;
+    const duration = formatDurationJa(carolDurationSeconds(carol));
     musicNowTitle.textContent = `♪ ${carol.title}`;
-    musicNowMeta.textContent = `${carol.titleEn} — ${carol.credit}（約${Math.round(carolDurationSeconds(carol))}秒ループ）`;
+    musicNowMeta.textContent = `${carol.titleEn} — ${carol.credit}（${duration}・全${carol.passes ?? 1}パス）`;
     btnMusicToggle.textContent = audio.isPausedState ? '▶ 再生' : '⏸ 一時停止';
     musicLoop.checked = audio.loopSingle;
     btnMusicMode.classList.toggle('hidden', musicContext === 'title');
     btnMusicMode.textContent = audio.isPlaylistMode ? '場所に合わせる' : 'プレイリスト再生';
     btnMusicMute.textContent = settings.muted ? '🔇 音を OFF' : '♪ 音を ON';
+    btnMusicClose.textContent = musicContext === 'title' ? 'タイトルへ戻る' : '散策に戻る';
     if (audio.isPlaylistMode) lastMusicTrackId = carol.id;
     musicListEl.querySelectorAll<HTMLButtonElement>('.music-track').forEach((btn) => {
       btn.setAttribute('aria-current', btn.dataset.trackId === carol.id ? 'true' : 'false');
@@ -1068,6 +1106,7 @@ async function boot(): Promise<void> {
       sfx: settings.sfx,
       muted: settings.muted,
     });
+    audio.setPlaylistCollection(playlistIdsForTab(musicTab));
     audio.setPlaybackMode('playlist', trackId);
     audio.setPaused(false);
     await audio.startGame();
@@ -1081,19 +1120,28 @@ async function boot(): Promise<void> {
     musicOpen = true;
     musicContext = context;
     if (context === 'title') {
-      const trackId = lastMusicTrackId;
+      // タイトルからは常に「定番4曲」を既定表示にする（前回の選択が定番外なら先頭曲へ）
+      const coreIds = playlistIdsForTab('core');
+      const trackId = coreIds.includes(lastMusicTrackId) ? lastMusicTrackId : coreIds[0];
+      lastMusicTrackId = trackId;
       hide(titleScreen);
       hide(pauseScreen);
       hide(endScreen);
       show(musicScreen);
-      updateMusicUi();
+      setMusicTab('core', false);
       await startMusicListening(trackId);
+      updateAudioUi();
+      updateMusicUi();
     } else {
+      // オーバーレイでは現在のプレイリストコレクションに合わせたタブを表示する
+      const activeIds = audio.playlistTrackIds;
+      const tab: 'core' | 'all' = activeIds.length >= CAROLS.length ? 'all' : 'core';
       if (screen === 'paused') {
         hide(pauseScreen);
         audio.setPaused(false);
       }
       show(musicScreen);
+      setMusicTab(tab, false);
       updateMusicUi();
       updateAudioUi();
     }
@@ -1190,7 +1238,7 @@ async function boot(): Promise<void> {
     showToast(`ビュー ${v.id}: ${v.name}`, 2400);
   }
 
-  async function startGame(fresh = false, options: { playlistTrackId?: string } = {}): Promise<void> {
+  async function startGame(fresh = false, options: { playlistTrackId?: string; playlistIds?: readonly string[] } = {}): Promise<void> {
     audio.unlock();
     if (fresh) {
       controller.reset(START.x, START.z, START.yaw, START.pitch);
@@ -1220,6 +1268,7 @@ async function boot(): Promise<void> {
     });
     if (options.playlistTrackId) {
       lastMusicTrackId = options.playlistTrackId;
+      audio.setPlaylistCollection(options.playlistIds ?? CORE_CAROL_IDS);
       audio.setPlaybackMode('playlist', options.playlistTrackId);
     } else {
       audio.setPlaybackMode('area');
@@ -1344,6 +1393,8 @@ async function boot(): Promise<void> {
     if (screen === 'paused') void openMusicScreen('overlay');
   });
   btnMusicClose.addEventListener('click', () => closeMusicScreen());
+  musicTabCore.addEventListener('click', () => setMusicTab('core'));
+  musicTabAll.addEventListener('click', () => setMusicTab('all'));
   btnMusicPrev.addEventListener('click', () => {
     audio.prevTrack();
     updateMusicUi();
@@ -1375,14 +1426,16 @@ async function boot(): Promise<void> {
   });
   btnMusicAuto.addEventListener('click', () => {
     const trackId = audio.currentCarol.id;
+    const ids = playlistIdsForTab(musicTab);
     lastMusicTrackId = trackId;
     hide(musicScreen);
     musicOpen = false;
     musicContext = null;
     if (screen === 'title') {
       autoMode = true;
-      void startGame(true, { playlistTrackId: trackId });
+      void startGame(true, { playlistTrackId: trackId, playlistIds: ids });
     } else if (screen === 'paused') {
+      audio.setPlaylistCollection(ids);
       audio.setPlaybackMode('playlist', trackId);
       autoMode = true;
       autoIndex = nearestWaypointIndex(controller.x, controller.z);
@@ -1391,6 +1444,7 @@ async function boot(): Promise<void> {
         if (autoMode) showToast('オート散策で再生中 — 手動操作か O で解除', 3000);
       });
     } else if (screen === 'playing') {
+      audio.setPlaylistCollection(ids);
       audio.setPlaybackMode('playlist', trackId);
       setAutoMode(true, 'オート散策で再生中 — 手動操作か O で解除');
     }

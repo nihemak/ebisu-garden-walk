@@ -166,6 +166,15 @@ async function main() {
     const musicOpenState = await page.evaluate(() => window.__ew.getSnapshot().musicOpen);
     const musicVisible = await page.locator('#music-screen').isVisible();
     check('タイトルの「音楽を聴く」でBGMプレイリストが開く', musicOpenState === true && musicVisible, `musicOpen=${musicOpenState} visible=${musicVisible}`);
+    const musicDefault = await page.evaluate(() => ({
+      tracks: document.querySelectorAll('#music-list .music-track').length,
+      core: document.getElementById('music-tab-core')?.getAttribute('aria-selected'),
+    }));
+    check('モバイルでも音楽モードは既定で「定番4曲」を表示する', musicDefault.tracks === 4 && musicDefault.core === 'true', `tracks=${musicDefault.tracks} core=${musicDefault.core}`);
+    await tapId('music-tab-all');
+    await sleep(400);
+    const musicAll = await page.evaluate(() => ({ tracks: document.querySelectorAll('#music-list .music-track').length }));
+    check('「すべての曲（10曲）」タブに切り替えられる', musicAll.tracks === 10, `tracks=${musicAll.tracks}`);
     await tapSelector('#music-list button[data-track-id="o-holy-night"]');
     await sleep(600);
     const musicSel = await page.evaluate(() => {
@@ -211,7 +220,7 @@ async function main() {
     check('音声は既定でオン（控えめな音量）', audio.muted === false && audio.masterRms > 0.0005 && titleSound === '♪ 音: ON', `muted=${audio.muted} rms=${audio.masterRms.toFixed(5)} titleButton=${titleSound}`);
     check(
       '開始後に BGM（場所ごとの定番キャロル）と環境音が鳴っている',
-      audio.bgmRms > 0.0001 && audio.ambientRms > 0.0002 && audio.bgmPlaylistLength === 10 && audio.bgmTitle.length > 0,
+      audio.bgmRms > 0.0001 && audio.ambientRms > 0.0002 && audio.bgmPlaylistLength === 4 && audio.bgmTitle.length > 0,
       `bgm=${audio.bgmRms.toFixed(5)} amb=${audio.ambientRms.toFixed(5)} tune=${audio.bgmTitle}`,
     );
     const bgmLabel = await page.evaluate(() => {

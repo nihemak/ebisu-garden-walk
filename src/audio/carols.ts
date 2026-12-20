@@ -42,6 +42,8 @@ export interface Carol {
   tempo: number;
   /** 1 小節あたりの 8 分音符スロット数（4=2/4, 6=3/4 or 6/8, 8=4/4） */
   stepsPerBar: number;
+  /** メロディを繰り返すパス数（既定 1）。パスごとに伴奏の密度を変えて 1 曲を長く聴かせる */
+  passes?: number;
   /** 8 分音符グリッドのメロディ（MIDI ノート番号、null は休符／保持） */
   melody: (number | null)[];
   /** 小節ごとのコード（最後まで来たら先頭に戻る） */
@@ -101,6 +103,7 @@ export const CAROLS: Carol[] = [
     credit: '曲: Lowell Mason 編 (1839, Handel の主題による) / 詞: Isaac Watts (1719) — パブリックドメイン',
     tempo: 78,
     stepsPerBar: 4,
+    passes: 8,
     melody: bars(
       [74, null, 73, 71],
       [69, null, null, 67],
@@ -128,6 +131,7 @@ export const CAROLS: Carol[] = [
     credit: 'James Lord Pierpont (1857) — パブリックドメイン',
     tempo: 88,
     stepsPerBar: 8,
+    passes: 8,
     melody: bars(
       [64, null, 64, null, 64, null, null, null],
       [64, null, 64, null, 64, null, null, null],
@@ -147,6 +151,7 @@ export const CAROLS: Carol[] = [
     credit: 'ドイツの伝統曲（歌詞 1824 年）— パブリックドメイン',
     tempo: 84,
     stepsPerBar: 6,
+    passes: 5,
     melody: bars(
       [67, null, 67, null, 67, 69],
       [71, null, 71, null, 71, null],
@@ -174,6 +179,7 @@ export const CAROLS: Carol[] = [
     credit: '17 世紀のラテン語カロル（John Francis Wade に帰属, 1740 年代）— パブリックドメイン',
     tempo: 78,
     stepsPerBar: 8,
+    passes: 7,
     melody: bars(
       [67, null, null, null, 62, null, 67, null],
       [69, null, null, null, 62, null, null, null],
@@ -193,6 +199,7 @@ export const CAROLS: Carol[] = [
     credit: 'Mykola Leontovych の旋律 (1904–1916) — メロディはパブリックドメイン（1936 年の英語詞・編曲は不使用）',
     tempo: 88,
     stepsPerBar: 6,
+    passes: 7,
     melody: bars(
       [70, null, 69, 70, 67, null],
       [70, null, 69, 70, 67, null],
@@ -216,6 +223,7 @@ export const CAROLS: Carol[] = [
     credit: '曲: Franz Xaver Gruber (1818) / 詞: Joseph Mohr (1816) — パブリックドメイン',
     tempo: 68,
     stepsPerBar: 6,
+    passes: 6,
     melody: bars(
       [67, 69, 67, null, 64, null],
       [67, 69, 67, null, 64, null],
@@ -239,6 +247,7 @@ export const CAROLS: Carol[] = [
     credit: 'イングランドの伝統曲（1823 年刊）— パブリックドメイン',
     tempo: 80,
     stepsPerBar: 6,
+    passes: 5,
     melody: bars(
       [60, null, null, 62, 64, 65],
       [67, null, 69, null, 71, null],
@@ -266,6 +275,7 @@ export const CAROLS: Carol[] = [
     credit: '曲: Felix Mendelssohn (1840) / 詞: Charles Wesley (1739) — パブリックドメイン',
     tempo: 84,
     stepsPerBar: 8,
+    passes: 7,
     melody: bars(
       [60, null, 65, null, 65, null, null, 64],
       [65, null, 69, null, 69, null, 67, null],
@@ -285,6 +295,7 @@ export const CAROLS: Carol[] = [
     credit: 'イングランドの伝統曲（16〜18 世紀頃）— パブリックドメイン',
     tempo: 84,
     stepsPerBar: 6,
+    passes: 6,
     melody: bars(
       [67, null, 67, 69, 67, 65],
       [64, null, 60, null, 64, null],
@@ -312,6 +323,7 @@ export const CAROLS: Carol[] = [
     credit: 'Adolphe Adam (1847) — メロディはパブリックドメイン',
     tempo: 58,
     stepsPerBar: 6,
+    passes: 7,
     melody: bars(
       [66, null, null, 66, null, 66],
       [69, null, null, 69, null, 69],
@@ -326,30 +338,38 @@ export const CAROLS: Carol[] = [
   },
 ];
 
-/** エリア名（`areaInfoAt` の name）と曲 ID の対応。場所ごとに 1 曲を固定で割り当てる */
+/** 耳に残りやすい定番 4 曲（既定の場所割り当て・定番プレイリストの順） */
+export const CORE_CAROL_IDS: readonly string[] = [
+  'joy-to-the-world',
+  'jingle-bells',
+  'silent-night',
+  'we-wish-you-a-merry-christmas',
+];
+
+/** エリア名（`areaInfoAt` の name）と曲 ID の対応。通常の散策・オート散策では定番 4 曲を使う */
 export const AREA_CAROL_IDS: Readonly<Record<string, string>> = {
-  '北入口・横断歩道': 'o-come-all-ye-faithful',
-  'JR線路沿いプロムナード': 'o-come-all-ye-faithful',
-  'エントランスパビリオン': 'o-come-all-ye-faithful',
-  時計広場: 'joy-to-the-world',
-  サッポロ広場: 'o-christmas-tree',
+  '北入口・横断歩道': 'joy-to-the-world',
+  'JR線路沿いプロムナード': 'joy-to-the-world',
+  'エントランスパビリオン': 'joy-to-the-world',
+  時計広場: 'we-wish-you-a-merry-christmas',
+  サッポロ広場: 'jingle-bells',
   '坂道のプロムナード': 'silent-night',
-  センター広場: 'carol-of-the-bells',
-  プラタナス通り: 'the-first-noel',
-  'ザ・ガーデンホール前': 'hark-the-herald-angels-sing',
+  センター広場: 'we-wish-you-a-merry-christmas',
+  プラタナス通り: 'silent-night',
+  'ザ・ガーデンホール前': 'joy-to-the-world',
   '東京都写真美術館・BRICK END前': 'jingle-bells',
-  シャトー広場: 'o-holy-night',
-  'タワー1階 公共ロビー': 'we-wish-you-a-merry-christmas',
+  シャトー広場: 'we-wish-you-a-merry-christmas',
+  'タワー1階 公共ロビー': 'silent-night',
 };
 
 const ZONE_FALLBACK_CAROL: Record<ZoneId, string> = {
-  A: 'o-come-all-ye-faithful',
-  B: 'joy-to-the-world',
-  C: 'o-christmas-tree',
+  A: 'joy-to-the-world',
+  B: 'we-wish-you-a-merry-christmas',
+  C: 'jingle-bells',
   D: 'silent-night',
-  E: 'carol-of-the-bells',
-  F: 'the-first-noel',
-  G: 'we-wish-you-a-merry-christmas',
+  E: 'we-wish-you-a-merry-christmas',
+  F: 'silent-night',
+  G: 'silent-night',
 };
 
 /** エリア名とゾーンから、その場所に割り当てる曲を返す */
@@ -371,7 +391,18 @@ export function getCarolById(id: string): Carol | undefined {
   return CAROLS.find((c) => c.id === id);
 }
 
-/** 1 ループの長さ（秒）: 8 分音符グリッドの長さ × 8 分音符の長さ */
+/** 1 ループ（全パス）の長さ（秒）: 8 分音符グリッドの長さ × 8 分音符の長さ × パス数 */
 export function carolDurationSeconds(carol: Carol): number {
-  return (carol.melody.length * 60) / (carol.tempo * 2);
+  return ((carol.melody.length * 60) / (carol.tempo * 2)) * (carol.passes ?? 1);
+}
+
+/** 秒を「約3分16秒」「約35秒」のような日本語表記へ */
+export function formatDurationJa(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  if (minutes > 0) {
+    return rest === 0 ? `約${minutes}分` : `約${minutes}分${String(rest).padStart(2, '0')}秒`;
+  }
+  return `約${rest}秒`;
 }
