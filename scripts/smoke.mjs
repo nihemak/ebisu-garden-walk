@@ -3,7 +3,7 @@
  * スモーク検証（Playwright + ローカル静的サーバー）
  * - 実入力（クリック / キー入力 / マウス）で開始・移動・視点・坂道とロビーを確認
  * - コンソールエラー 0 / ページエラー 0 / 失敗リクエスト 0 / 外部リクエスト 0
- * - 音の出力・ミュート・再開（アナウンスなし・クリスマス風オリジナル BGM）、ヒーロービューのスクリーンショットとピクセル統計
+ * - 音の出力・ミュート・再開（既定は音 OFF・パブリックドメインの定番キャロル BGM）、ヒーロービューのスクリーンショットとピクセル統計
  * 注意: 実行時に外部 URL は一切読まない（ローカルサーバーのみ）。
  */
 import http from 'node:http';
@@ -177,6 +177,16 @@ async function main() {
     const hasCaption = await page.evaluate(() => document.getElementById('voice-caption') !== null);
     check('アナウンス（音声・テロップ）は表示されない', hasCaption === false);
 
+    // 音は既定でオフ（ミュート）。足音を確認するため、M キーで音をオンにしてから歩く
+    const initialAudio = await page.evaluate(() => window.__ew.getAudioLevels());
+    check(
+      '音は既定でオフ（ミュート）で、AudioContext は running',
+      initialAudio.started === true && initialAudio.muted === true && initialAudio.state === 'running' && initialAudio.masterRms === 0,
+      `muted=${initialAudio.muted} state=${initialAudio.state} rms=${initialAudio.masterRms.toFixed(5)}`,
+    );
+    await page.keyboard.press('KeyM');
+    await sleep(450);
+
     // ヘッドレスの SwiftShader はフレームレートが低いため、検証では時間スケールを 3 倍にして
     // 実入力（キーイベント）のまま移動量を確認する。時間スケールはユーザー向け UI には出さない検証用補助。
     await page.evaluate(() => window.__ew.setTimeScale(3));
@@ -250,17 +260,25 @@ async function main() {
     snap = await page.evaluate(() => window.__ew.getSnapshot());
     check('視点の下限が効く（pitch >= -70°）', snap.pitch >= (-70.01 * Math.PI) / 180, `pitch=${((snap.pitch * 180) / Math.PI).toFixed(1)}°`);
 
-    // 音のテスト（非ゼロ出力・ミュート・再開）
+    // 音のテスト（音 ON の状態で BGM・環境音を確認 → ミュート → 再び音 ON）
     await sleep(1200);
     let levels = await page.evaluate(() => window.__ew.getAudioLevels());
-    check('音が鳴っている（masterRms > 0）', levels.state === 'running' && levels.masterRms > 0.0005, `state=${levels.state} rms=${levels.masterRms.toFixed(5)} bgm=${levels.bgmRms.toFixed(5)} amb=${levels.ambientRms.toFixed(5)}`);
-    check('環境音と BGM のバスに信号がある', levels.ambientRms > 0.0002 && levels.bgmRms > 0.0001, `amb=${levels.ambientRms.toFixed(5)} bgm=${levels.bgmRms.toFixed(5)}`);
+    check(
+      '音をオンにすると鳴り、環境音と BGM（定番キャロル）のバスに信号がある',
+      levels.muted === false &&
+        levels.masterRms > 0.0005 &&
+        levels.ambientRms > 0.0002 &&
+        levels.bgmRms > 0.0001 &&
+        levels.bgmPlaylistLength === 10 &&
+        levels.bgmTitle.length > 0,
+      `rms=${levels.masterRms.toFixed(5)} amb=${levels.ambientRms.toFixed(5)} bgm=${levels.bgmRms.toFixed(5)} tune=${levels.bgmTitle} (${levels.bgmPlaylistIndex + 1}/${levels.bgmPlaylistLength})`,
+    );
     await page.keyboard.press('KeyM');
     await sleep(350);
     levels = await page.evaluate(() => window.__ew.getAudioLevels());
     check('ミュートで無音になる', levels.muted === true && levels.masterRms === 0, `rms=${levels.masterRms.toFixed(5)}`);
     await page.keyboard.press('KeyM');
-    await sleep(500);
+    await sleep(700);
     levels = await page.evaluate(() => window.__ew.getAudioLevels());
     check('ミュート解除で再び鳴る', levels.muted === false && levels.masterRms > 0.0005, `rms=${levels.masterRms.toFixed(5)}`);
 
@@ -466,7 +484,7 @@ async function main() {
       await page.locator('#set-quality').selectOption('low');
       await page.locator('#set-time').selectOption('dusk');
       await sleep(300);
-      const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('ebisu-walk-settings-v1') || '{}'));
+      const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('ebisu-walk-settings-v2') || '{}'));
       check('設定モーダルで FOV スライダーが動く（実キー入力）', Number(fovAfter) === Number(fovBefore) + 10 && fovLabel === `${fovAfter}°`, `${fovBefore} → ${fovAfter} (${fovLabel})`);
       check('設定が localStorage に保存される', persisted.fov === Number(fovAfter) && persisted.quality === 'low' && persisted.timeOfDay === 'dusk');
       await page.locator('#settings-modal .close-modal').click();

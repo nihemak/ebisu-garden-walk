@@ -1068,3 +1068,61 @@
 - **タワー1階ロビー（R9）**: 引き続き R9 で再建する。
 - 地図のラベルは狭い画面で近接するため、必要に応じて実機で微調整する。地図は簡略化されたベクター地図で実物の正確な平面図ではない。
 - タッチ端末でも画質の初期値は「高」のまま。実機性能に応じて設定から中／低へ下げられる。
+
+## 2026-12-20 R8.2 BGM の定番キャロル化・音のデフォルト OFF（完了）
+
+### 背景と方針
+
+- R8.1 の公開後、ユーザーから「音はデフォルト OFF だと親切（大音量で流れてしまった）」「今のオリジナル BGM は良いがクリスマス感はそこまでないので、自由に使える定番のクリスマスメロディーを調べてほしい」との要望があった。
+- パブリックドメインの定番キャロルを調査した結果、既存のオリジナル BGM は削除して **10 曲の共通プレイリスト**に置き換え、**音は既定で OFF**（全体音量の既定値も 80% → 50%）とし、タイトル画面の音トグルと HUD の曲名表示を追加する方針を確定した（ユーザー確認済み）。
+- 既存のデスクトップ操作・順路・予算・完全オフラインの契約・環境音・足音・時計塔の鐘・iOS 音声アンロックは維持する。タワー1階ロビーは R9 に保留したまま。
+
+### やったこと
+
+- **定番キャロルの曲データ**（`src/audio/carols.ts` 新規）:
+  - パブリックドメインの定番 10 曲（もろびとこぞりて／ジングル・ベル／もみの木／神の御子は今宵しも／Carol of the Bells／きよしこの夜／The First Noel／Hark! The Herald Angels Sing／We Wish You a Merry Christmas／オー・ホーリー・ナイト）をプレイリスト順に定義した。
+  - 各曲は `tempo`・`stepsPerBar`（4=2/4、6=3/4・6/8、8=4/4）・8 分音符グリッドの `melody`（MIDI 番号、`null` は休符／保持）・`chords`・クレジットを持つ。
+  - `makeChord(root, quality)` がルート音と品質（`maj` / `min` / `dom7` など）からパッド用ボイシングとアルペジオ用の音を自前生成する。
+- **プレイリスト再生**（`src/audio/audio.ts`）:
+  - 既存のオリジナル曲（`MELODY` / `CHORDS`）と単一ループのスケジューラを削除し、曲ごとに拍子・テンポ・メロディ・コードが異なる `scheduleBgm()` に置き換えた。曲の終わりで `playlistIndex` を進め、10 曲を約 4 分で一巡する。
+  - ゾーン別の編成（`festive` / `promenade` / `gallery` / `musicbox` / `lobby`）と音色ヘルパー（パッド・ベース・ベル・スレイベル・スパークル）は維持し、場所によって表情が変わるようにした。
+  - ミュート中は BGM の新しい音を予約しないようにし、ミュート解除時・復帰時は `syncSchedule()` で予約時刻を現在時刻へ合わせるようにした。
+  - `getAudioLevels()` に `bgmTuneId` / `bgmTitle` / `bgmPlaylistIndex` / `bgmPlaylistLength` を追加し、`currentBgmTitle` / `isAudible` ゲッターを追加した。
+- **音のデフォルト OFF・音量**（`src/main.ts`・`index.html`・`src/style.css`）:
+  - `DEFAULT_SETTINGS` を `muted: true`（音 OFF）、`master: 0.5`、`bgm: 0.4`、`ambient: 0.7`、`sfx: 0.65` に変更した。
+  - 設定キーを `ebisu-walk-settings-v2` に変更し、旧 `v1` がある場合は FOV・画質・時間帯などを引き継ぎつつ `muted` だけ `true` にリセットして v2 に保存する移行を入れた。
+  - タイトル画面に「音: OFF／ON」トグル（`#btn-title-sound`）を追加し、タイトル案内文と開始時トーストで音がオフであること・オンにする方法（M キー／設定／右上の音ボタン）を案内するようにした。
+  - 設定スライダーの初期表示値（`index.html`）を新しい既定値に合わせ、`index.html` のクレジットの音の説明を「パブリックドメインの定番キャロル 10 曲を独自編曲」に更新した。
+- **曲名表示**（`src/main.ts`・`index.html`・`src/style.css`）:
+  - HUD 右下に `#bgm-label` を追加し、散策中かつ音がオンで写真モードでないとき「♪ 曲名」を表示し、曲が変わると更新するようにした。
+  - 写真モードでは非表示、ミュート中・一時停止中・タイトル・終了画面でも非表示にした。
+- **検証・ドキュメント**（`tests/carols.test.ts`・`scripts/smoke.mjs`・`scripts/mobile-smoke.mjs`・`docs/BGM_REFERENCE.md`・`SPEC.md`・`CREDITS.md`・`docs/RESEARCH.md`・`docs/MOBILE_MAP.md`・`README.md`・`docs/FINAL_REPORT.md`）:
+  - `tests/carols.test.ts`（6 件）で 10 曲・重複ない ID・メロディ長と小節の整合・MIDI 音域・コード構成・プレイリスト巡回・`makeChord`・定番曲の包含を検証するようにした。
+  - `scripts/smoke.mjs` を既定 OFF の確認、M キーで音 ON 後の BGM・環境音・足音確認へ更新し、設定保存の確認を `localStorage` の v2 キーに変更した（60 項目を維持）。
+  - `scripts/mobile-smoke.mjs` を既定 OFF、右上の音ボタンで音 ON、BGM と曲名表示の確認へ更新し、28 項目に増やした。
+  - `docs/BGM_REFERENCE.md` を新規作成し、10 曲の作曲者・出典・パブリックドメインの根拠・使わなかった定番曲・権利の扱い・実装内容を記録した。`SPEC.md` 第 28 章、`CREDITS.md`、`docs/RESEARCH.md` 第 16 章、`docs/FINAL_REPORT.md` 第 19 節、`README.md`、`index.html`、`docs/MOBILE_MAP.md` を更新した。
+
+### 検証中に見つけて直した不具合
+
+- **smoke の既定 OFF 対応**: 音を既定 OFF にしたことで、既存の `smoke.mjs` の足音確認（ミュート中は `sfxRms` が 0）と設定保存の確認（旧 `v1` キーを読んでいた）が失敗した。開始直後に既定 OFF を確認してから M キーで音をオンにして歩き、設定保存は `v2` キーを読むよう更新した。
+- **オーディオのミュート解除時**: `AudioEngine.setSettings` / `setMuted` でミュート解除時に `syncSchedule()` を呼ぶようにし、ミュート中に予約を止めていても解除後に現在時刻からスムーズに BGM が始まるようにした。
+- **設定キーの移行**: 既存端末の `v1` 設定を引き継ぐと音が大きく鳴り続けるため、`v2` への移行時に `muted` だけを `true` にリセットするようにした（FOV・画質などは引き継ぐ）。
+
+### 最終検証結果（R8.2）
+
+- `npm run verify`: **成功（exit 0）**、所要 **約 5 分 37 秒**。ログ: `artifacts/verify-bgm.log`
+  - `typecheck`: 成功
+  - `test`（vitest）: **23 / 23 成功**（既存 12 件＋ `tests/interaction.test.ts` 5 件＋ `tests/carols.test.ts` 6 件）
+  - `build`: 成功（dist **1.53MB・10 ファイル**）
+  - `smoke`: **60 / 60 成功**（既定 OFF、M キーで音 ON、BGM `もろびとこぞりて` 1/10・環境音・足音、ミュート・再開、v2 保存、夜の明るさ・エラー 0）
+  - `smoke:mobile`: **28 / 28 成功**（既定 OFF、右上の音ボタンで音 ON、BGM と「♪ 曲名」表示、ミニマップ・スティック・見回し・地図・写真・ミュート・横向き配置・エラー／外部リクエスト 0）
+  - `traverse`: **8 / 8 成功**（**81 / 81 ウェイポイント・124.1 秒**、必須ゾーン A〜G、訪問エリア 13 種、エラー 0）
+  - `budget`: 高 **456 コール／726,541 三角形**、中 **456／726,541**、低 **229／347,699**（いずれも north_gate、R8 から変化なし）、テクスチャ概算 **30.41MB**、点光源 **22**、金色ポイント 36,782、きらめき 6,457、赤 274、エラー 0
+- 証跡: `artifacts/verify-bgm.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`
+
+### 残る作業・申し送り
+
+- **実機での聴感確認**: 各曲のメロディ・テンポ・音量バランス・曲の切り替わりを実機のスピーカー／ヘッドホンで確認する。メロディは 8 分音符グリッドのため、原曲の付点・16 分音符などの細かいリズムは一部簡略化されている。必要に応じて曲データやテンポを微調整する。
+- **iPhone 実機確認**: 音が既定で OFF のままであること、タイトル／右上の音ボタンでオンにすると BGM が鳴ること、サイレントスイッチ・音量の確認。
+- **タワー1階ロビー（R9）**: 引き続き R9 で再建する。
+- 権利の判断は一般的な情報にもとづくもので法的助言ではない。詳細は `docs/BGM_REFERENCE.md` を参照。

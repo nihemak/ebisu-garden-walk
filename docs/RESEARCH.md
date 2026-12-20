@@ -527,3 +527,33 @@
 ### 15.4 未確認事項
 
 - iPhone 実機（iOS Safari）での音声アンロック・サイレントスイッチ時の挙動・ミニマップと全体マップの見え方は人間による実機確認が必要。ヘッドレスのモバイルエミュレーション（Chromium・390×844・タッチ入力）では、タップ開始で `AudioContext` が `running` になり BGM が鳴ること、スティックとドラッグで移動・視点変更できること、マップが開閉できることを確認した。
+
+---
+
+## 16. R8.2 調査メモ（2026-12-20・BGM の定番キャロル化と音のデフォルト OFF）
+
+### 16.1 ユーザー要望と決定
+
+- R8.1 の公開後、ユーザーから「音はデフォルト OFF だと親切（大音量で流れてしまった）」「今のオリジナル BGM も良いがクリスマス感はそこまでなさそうなので、定番のクリスマスメロディーで自由に使えるものを調べてほしい」との要望があった。
+- 調査の結果、パブリックドメインの定番キャロルが多数確認できたため、既存のオリジナル BGM は削除して 10 曲のプレイリストに置き換え、**音は既定で OFF**（全体音量の既定値も 80% → 50%）とし、タイトル画面に音の ON／OFF トグルと HUD に曲名表示を追加することを決めた。10 曲すべてを聴けるように、共通プレイリストを約 4 分で巡回させる。
+
+### 16.2 調査した公開情報（閲覧・事実確認のみ）
+
+- Wikipedia「List of Christmas carols」<https://en.wikipedia.org/wiki/List_of_Christmas_carols> で、各キャロルの作曲者・発表年・伝統曲かどうかを確認した。
+- Wikipedia「O Holy Night」<https://en.wikipedia.org/wiki/O_Holy_Night> で、Adolphe Adam（1847）の曲、Placide Cappeau（1847）のフランス語詞、John Sullivan Dwight（1855）の英語詞を確認した。
+- Wikipedia「Carol of the Bells」<https://en.wikipedia.org/wiki/Carol_of_the_Bells> で、旋律が Mykola Leontovych の「Shchedryk」（1904–1916）に基づくこと、1936 年の Peter Wilhousky の英語詞・編曲に権利があることを確認した。
+- Wikipedia の公開楽譜（LilyPond 表記）や abcnotation.com の伝統曲データで、Silent Night・Joy to the World・O Come, All Ye Faithful・O Tannenbaum・Jingle Bells・The First Noel・We Wish You a Merry Christmas・Hark! The Herald Angels Sing・O Holy Night のメロディの音符を事実確認した。文章・楽譜・録音はリポジトリに取り込んでいない。
+- 20 世紀以降の定番曲（「赤鼻のトナカイ」「サンタが街にやってくる」「ホワイト・クリスマス」「ウィンター・ワンダーランド」「レット・イット・スノー」「リトル・ドラマー・ボーイ」「クリスマス・ソング」「そりすべり」「ラスト・クリスマス」「All I Want for Christmas Is You」「Mary, Did You Know?」など）は著作権が残るため使わないこととした。
+
+### 16.3 実装への反映（すべて自前の編曲・合成）
+
+- `src/audio/carols.ts` に 10 曲のメロディ（8 分音符グリッドの MIDI 番号）、コード進行、テンポ、拍数、クレジットを定義した。`makeChord` でパッド／アルペジオ用のボイシングを自前生成する。
+- `src/audio/audio.ts` の既存オリジナル曲（`MELODY` / `CHORDS`）を削除し、曲ごとに拍子・テンポ・メロディ・コードが異なる共通プレイリスト再生へ置き換えた。ゾーン別の編成（`festive` / `promenade` / `gallery` / `musicbox` / `lobby`）と音色は維持している。
+- ミュート中は BGM の新しい音を予約せず、ミュート解除時に予約時刻を現在時刻へ合わせる。`getAudioLevels()` に `bgmTitle` などを追加し、HUD 右下に「♪ 曲名」を表示する。
+- 設定の既定値を `muted: true`・`master: 0.5` などに変更し、旧 v1 設定から v2 への移行時に `muted` だけ true にリセットする。タイトル画面に「音: OFF／ON」トグルを追加した。
+- 既存の環境音・足音・時計塔の鐘・iOS 向け音声アンロック（R8.1）は維持した。完全オフライン・既存の録音／編曲／歌詞／既存曲の不使用の契約は維持している。
+
+### 16.4 未確認事項
+
+- 実際の聴感（各曲のメロディの聞こえ方・テンポ・音量バランス・曲の切り替わり）は、人間がスピーカー／ヘッドホンで確認する必要がある。特に 3/4・6/8 の曲を 8 分音符グリッドへ簡略化しているため、原曲の細かいリズム（付点・16 分音符の一部）は簡略化されている。
+- 10 曲すべてが約 4 分で一巡するかは自動テストでは曲データの構造のみを検証しており、実時間での聴取確認は人間が行う。

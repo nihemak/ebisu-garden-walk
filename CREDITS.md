@@ -57,7 +57,19 @@ Wikimedia Commons の以下のファイルを構図・光・素材感の参考�
 ## 素材・音
 
 - **3D モデル・テクスチャ・看板・店名**: すべて TypeScript（three.js）または Blender 4.0.2 の手続き生成によるオリジナルです（Blender の生成スクリプトは `scripts/blender/build_assets.py`、出力 `src/assets/models/*.glb` を同梱。R5 で葉カード用の UV と `platanus_gold_low.glb` を追加し 7 ファイル構成）。R5 の葉カード・ガラス屋根の汚れ・霜・窓の室内ディテール・石積み・新舗装のテクスチャはすべて CanvasTexture による手続き生成で、既成モデル・スキャンデータ・参考画像・外部テクスチャは取り込んでいません。R6 の坂道・ファサード・テクスチャ（`promenadePaving`・`promenadeCafe`・赤絨毯・暗緑 X パネル柵・石調＋赤レンガのファサード・大屋根北西の開放アーチ・B1 の金色の樹木・飾りツリー・休憩ステップ・ボラード）もすべてコードと CanvasTexture の手続き生成で、既成モデル・参考画像・外部テクスチャは使っていません。R7 の幅 12m・全長約 46.4m の坂道、赤い花鉢型プランター、45° 回転したシャンデリアケース、`ATELIER LUNE` の店先もすべてコードと CanvasTexture の手続き生成です。R8 の北入口ゲート、ローズピンクのアーチ、サッポロ広場の噴水と `HOT WINE` ワゴン、ブリュワリー・シャトー・ガーデンホールのファサード、粉雪のパーティクルもすべてコードと CanvasTexture の手続き生成で、既成モデル・参考画像・外部テクスチャは使っていません。店名・看板の名称（AOI BOOKS、KISSA LUMI、PAN & CO.、FLOWER ATELIER、SWEETS MIMOSA、TEA ROOM KASA、RECORD & COFFEE、BAKERY HINATA、STUDIO SORA、CAVE DE VIN、LITTLE TOY BOX、MIMOSA FLORIST、ATELIER LUNE、CLOCK PLAZA、CENTER PLAZA、GLASS SQUARE、BLUE NOTE PLACE、LE CHATEAU、GARDEN CINEMA、GARDEN HALL、PHOTO GALLERY、BRICK END、GARDEN HOTEL、TOWER LOBBY、PLATANUS STREET、CHATEAU PLAZA、GARDEN PLACE、GARDEN MAP、MERRY WINTER、CRYSTAL CHANDELIER、CENTER PLAZA B1、PROMENADE、PROMENADE CAFE、HOT WINE など）はすべて創作です。実在の店舗ロゴ・広告・商品名・ブランド名は使用していません
-- **音**: すべて Web Audio API によるオリジナル合成です。R3 では環境音4レイヤー（屋外の夜気・広場の人の気配・噴水・屋内の空気）、足音、時計塔の鐘、クリスマスをイメージした完全オリジナル BGM（スレイベル・チェレスタ・オルゴール風・弦パッド等の合成音、8 小節ループ、ゾーンで 5 つの編成に変化）を実装しています。**アナウンス音声・テロップ・Web Speech API、駅・電車・改札・動く歩道の音は廃止**しました。実在の駅アナウンス・発車メロディ・既存のクリスマス曲・店内BGM・動画音声は録音も模倣もしていません
+- **音**: すべて Web Audio API による自前のシンセサイザー演奏です。環境音 4 レイヤー（屋外の夜気・広場の人の気配・噴水・屋内の空気）、足音、時計塔の鐘、iOS 向けの音声アンロックを実装しています。**アナウンス音声・テロップ・Web Speech API、駅・電車・改札・動く歩道の音は廃止**しました。
+- **BGM（R8.2）**: R3 の完全オリジナル BGM は削除し、**パブリックドメインの定番クリスマス・キャロル 10 曲**のメロディを使った自前のインストゥルメンタル編曲に置き換えました。和音・伴奏・ボイシング・テンポ・音色・アルペジオはすべてコードで自前生成しており、既存の録音・既存の編曲・既存の楽譜の編曲・歌詞は使っていません。10 曲は `src/audio/carols.ts` に定義し、ゾーンで編成が変わる共通プレイリスト（約 4 分で一巡）として再生します。
+  - もろびとこぞりて（Joy to the World）— 曲: Lowell Mason 編 (1839, Handel の主題による) / 詞: Isaac Watts (1719)
+  - ジングル・ベル（Jingle Bells）— James Lord Pierpont (1857)
+  - もみの木（O Christmas Tree / O Tannenbaum）— ドイツの伝統曲（歌詞 1824 年）
+  - 神の御子は今宵しも（O Come, All Ye Faithful / Adeste Fideles）— 17 世紀のラテン語カロル（John Francis Wade に帰属, 1740 年代）
+  - Carol of the Bells（Shchedryk）— メロディ: Mykola Leontovych (1904–1916)。1936 年の Peter Wilhousky の英語詞・編曲は不使用
+  - きよしこの夜（Silent Night）— 曲: Franz Xaver Gruber (1818) / 詞: Joseph Mohr (1816)
+  - The First Noel — イングランドの伝統曲（1823 年刊）
+  - Hark! The Herald Angels Sing — 曲: Felix Mendelssohn (1840) / 詞: Charles Wesley (1739)
+  - We Wish You a Merry Christmas — イングランドの伝統曲（16〜18 世紀頃）
+  - オー・ホーリー・ナイト（O Holy Night / Cantique de Noël）— Adolphe Adam (1847)。メロディのみのインストゥルメンタル
+  - 出典・パブリックドメイン調査の詳細: `docs/BGM_REFERENCE.md`（Wikipedia「List of Christmas carols」「O Holy Night」「Carol of the Bells」各曲ページ等を参照）。実在の駅アナウンス・発車メロディ・既存の録音・既存の編曲・歌詞・店内 BGM・動画音声は録音も模倣もしていません
 - **フォント**: システムフォント（Hiragino / Yu Gothic / Noto Sans JP / system-ui 等）のみ。外部フォントは読み込みません
 - **画像・動画・音声ファイル**: リポジトリに含まれるアセットファイルはありません（実行時にすべてコード生成）
 - **動画フレーム解析（R2・R4・R5・R6・R7・参考のみ）**: 参考動画 PEQXwUvCBIY（R2）、並びに R4・R5・R6・R7 で確認した AIUZO46xCD8・bx5lxwpDK8w・H1eK-iEpr0A・N3Cx3AlWIMM のフレームは `yt-watch.sh` により `/tmp` にのみ一時抽出し、リポジトリへの同梱・再配布・実行時読み込みは行っていません。観察メモは `docs/VIDEO_DIFF_R1.md`・`docs/R4_REFERENCE.md`・`docs/R5_GAP_ANALYSIS.md`・`docs/R6_REFERENCE.md`・`docs/R7_REFERENCE.md`・`docs/R8_REFERENCE.md` に記録し（R8 で追加の外部参考資料はありません）、店舗名・看板・ポスター・造形・光の演出はすべて創作に置き換えています。R3 では駅・アトレ・スカイウォークを休止し、ガーデンプレイス内の散策に集中しています

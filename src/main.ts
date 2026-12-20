@@ -29,23 +29,30 @@ interface Settings {
 const DEFAULT_SETTINGS: Settings = {
   fov: 70,
   sensitivity: 1.0,
-  master: 0.8,
-  bgm: 0.45,
-  ambient: 0.75,
-  sfx: 0.7,
+  // 音は既定でオフ（最初の音量が大きくならないように）。オンにしたときも控えめな全体音量にする
+  master: 0.5,
+  bgm: 0.4,
+  ambient: 0.7,
+  sfx: 0.65,
   quality: 'high',
   timeOfDay: 'night',
-  muted: false,
+  muted: true,
 };
 
-const SETTINGS_KEY = 'ebisu-walk-settings-v1';
+const SETTINGS_KEY = 'ebisu-walk-settings-v2';
+const LEGACY_SETTINGS_KEY = 'ebisu-walk-settings-v1';
 
 function loadSettings(): Settings {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
+    let raw = localStorage.getItem(SETTINGS_KEY);
+    let legacy = false;
+    if (!raw) {
+      raw = localStorage.getItem(LEGACY_SETTINGS_KEY);
+      legacy = Boolean(raw);
+    }
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<Settings>;
-    return {
+    const loaded: Settings = {
       ...DEFAULT_SETTINGS,
       ...parsed,
       fov: clampNumber(parsed.fov, 55, 95, DEFAULT_SETTINGS.fov),
@@ -56,8 +63,17 @@ function loadSettings(): Settings {
       sfx: clampNumber(parsed.sfx, 0, 1, DEFAULT_SETTINGS.sfx),
       quality: parsed.quality === 'medium' || parsed.quality === 'low' ? parsed.quality : 'high',
       timeOfDay: parsed.timeOfDay === 'dusk' ? 'dusk' : 'night',
-      muted: Boolean(parsed.muted),
+      // v1 からの移行時は、音量が大きかったため一度だけ「音 OFF」にリセットする
+      muted: legacy ? true : Boolean(parsed.muted),
     };
+    if (legacy) {
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(loaded));
+      } catch {
+        /* noop */
+      }
+    }
+    return loaded;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -111,6 +127,8 @@ async function boot(): Promise<void> {
   const btnHudPause = $<HTMLButtonElement>('btn-hud-pause');
   const btnHudPhoto = $<HTMLButtonElement>('btn-hud-photo');
   const btnHudMute = $<HTMLButtonElement>('btn-hud-mute');
+  const btnTitleSound = $<HTMLButtonElement>('btn-title-sound');
+  const bgmLabel = $<HTMLDivElement>('bgm-label');
   const btnPauseMap = $<HTMLButtonElement>('btn-pause-map');
   const btnMapClose = $<HTMLButtonElement>('btn-map-close');
   const btnAudioUnlock = $<HTMLButtonElement>('btn-audio-unlock');
@@ -424,8 +442,8 @@ async function boot(): Promise<void> {
   function applyTouchMode(): void {
     document.body.classList.toggle('touch-mode', touchMode);
     titleHint.textContent = touchMode
-      ? 'タップで開始します。左スティックで歩き、画面ドラッグで見回します。右上のボタンで地図・写真・音・一時停止。'
-      : 'クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。';
+      ? 'タップで開始します。左スティックで歩き、画面ドラッグで見回します。右上のボタンで地図・写真・音・停止。音はオフです（「音: OFF」でオン）。'
+      : 'クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。音はオフです（「音: OFF」でオン）。';
     lastAreaName = '';
     updateHudButtons();
     updatePhotoUi();
@@ -783,6 +801,7 @@ async function boot(): Promise<void> {
       hide(photoHint);
     }
     updatePhotoUi();
+    updateBgmLabel();
   }
 
   function showToast(text: string, ms = 2600): void {
@@ -798,24 +817,44 @@ async function boot(): Promise<void> {
 
   function toggleMute(): void {
     settings.muted = !settings.muted;
+    if (!settings.muted) audio.unlock();
     applyAudioSettings();
     saveSettings(settings);
     updateSettingsUi();
     updateHudButtons();
+    updateAudioUi();
     showToast(settings.muted ? 'ミュートしました（音ボタン / M で解除）' : 'ミュートを解除しました');
   }
 
   function updateHudButtons(): void {
     btnHudMute.textContent = settings.muted ? '音 OFF' : '音 ON';
     btnHudMute.setAttribute('aria-pressed', String(settings.muted));
+    btnTitleSound.textContent = settings.muted ? '音: OFF' : '音: ON';
+    btnTitleSound.setAttribute('aria-pressed', String(settings.muted));
     btnHudPause.textContent = touchMode ? '停止' : '一時停止';
     btnHudPause.setAttribute('aria-label', touchMode ? '一時停止' : '一時停止（Esc）');
     updatePhotoUi();
   }
 
+  let lastBgmLabelText = '';
+  function updateBgmLabel(): void {
+    const show = screen === 'playing' && !photoMode && audio.isAudible;
+    if (!show) {
+      if (!bgmLabel.classList.contains('hidden')) bgmLabel.classList.add('hidden');
+      return;
+    }
+    const text = `♪ ${audio.currentBgmTitle}`;
+    if (text !== lastBgmLabelText) {
+      lastBgmLabelText = text;
+      bgmLabel.textContent = text;
+    }
+    if (bgmLabel.classList.contains('hidden')) bgmLabel.classList.remove('hidden');
+  }
+
   function updateAudioUi(): void {
     const showPrompt = audio.needsGesture && (screen === 'playing' || screen === 'paused');
     btnAudioUnlock.classList.toggle('hidden', !showPrompt);
+    updateBgmLabel();
   }
 
   // ---------- マップ ----------
@@ -919,7 +958,12 @@ async function boot(): Promise<void> {
     updateAudioUi();
     minimapTimer = 1;
     requestPointerLock();
-    if (touchMode) showToast('左スティックで歩く・画面ドラッグで見回す', 3200);
+    if (touchMode) {
+      showToast(settings.muted ? '左スティックで歩く・画面ドラッグで見回す／音は右上の音ボタンでオン' : '左スティックで歩く・画面ドラッグで見回す', 3600);
+    } else if (settings.muted) {
+      showToast('音はオフです（M キー / 設定でオン）', 3600);
+    }
+    updateBgmLabel();
   }
 
   function pauseGame(): void {
@@ -1011,6 +1055,7 @@ async function boot(): Promise<void> {
   $<HTMLButtonElement>('btn-end').addEventListener('click', () => endGame());
   $<HTMLButtonElement>('btn-restart').addEventListener('click', () => void startGame(true));
   $<HTMLButtonElement>('btn-end-title').addEventListener('click', () => goToTitle());
+  btnTitleSound.addEventListener('click', () => toggleMute());
   // HUD のボタン（タッチ・マウス共用）
   btnMinimap.addEventListener('click', () => openMap());
   btnHudMap.addEventListener('click', () => openMap());
@@ -1099,10 +1144,12 @@ async function boot(): Promise<void> {
   });
   setMute.addEventListener('change', () => {
     settings.muted = setMute.checked;
+    if (!settings.muted) audio.unlock();
     applyAudioSettings();
     saveSettings(settings);
     updateSettingsUi();
     updateHudButtons();
+    updateAudioUi();
   });
 
   // ---------- タブ切替・可視状態 ----------

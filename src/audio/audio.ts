@@ -1,5 +1,6 @@
 import type { ZoneId } from '../world/layout';
 import type { PlayerSnapshot } from '../player/controller';
+import { CAROLS, type Carol } from './carols';
 
 export interface AudioSettings {
   master: number; // 0..1
@@ -21,6 +22,10 @@ export interface AudioLevels {
   ambientRms: number;
   sfxRms: number;
   bgmStyle: BgmStyle;
+  bgmTuneId: string;
+  bgmTitle: string;
+  bgmPlaylistIndex: number;
+  bgmPlaylistLength: number;
   layerGains: Record<string, number>;
 }
 
@@ -38,7 +43,10 @@ const LAYER_TARGETS: Record<ZoneId, Partial<Record<LayerKey, number>>> = {
   G: { indoor: 1.0, crowd: 0.18 },
 };
 
-/** ゾーンごとの BGM の表情（同じオリジナル曲を編成違いで聴かせる） */
+/**
+ * ゾーンごとの BGM の表情。10 曲のパブリックドメイン・キャロルを共通プレイリストとして巡回し、
+ * 場所によって編成（ベル／オルゴール／ギャラリー／ロビーなど）を変える。
+ */
 const BGM_STYLE_BY_ZONE: Record<ZoneId, BgmStyle> = {
   A: 'festive',
   B: 'festive',
@@ -49,36 +57,12 @@ const BGM_STYLE_BY_ZONE: Record<ZoneId, BgmStyle> = {
   G: 'lobby',
 };
 
-/** オリジナル BGM の旋律（8 分音符グリッド・8 小節ぶん。すべて創作で既存曲の旋律は使わない） */
-const MELODY: (number | null)[] = [
-  76, null, 79, 81, null, 79, 76, null,
-  74, null, 76, 72, null, 74, 76, null,
-  77, null, 81, 79, null, 77, 74, null,
-  76, null, 74, 71, null, 74, null, null,
-  76, 79, 84, null, 83, 79, 76, null,
-  74, 76, 79, null, 76, 74, 71, null,
-  72, null, 77, 81, null, 79, 77, null,
-  74, null, 76, 74, 71, null, 72, null,
-];
-
-/** コード進行（8 小節ループ）: Cmaj7 | Am7 | Fmaj7 | G6 | Cmaj7 | Em7 | Fmaj7 | G7 */
-const CHORDS: { root: number; pad: number[]; arp: number[] }[] = [
-  { root: 48, pad: [48, 55, 64, 67, 71], arp: [60, 64, 67, 71] }, // Cmaj7
-  { root: 45, pad: [45, 52, 60, 64, 67], arp: [57, 60, 64, 67] }, // Am7
-  { root: 41, pad: [41, 48, 57, 60, 64], arp: [53, 57, 60, 64] }, // Fmaj7
-  { root: 43, pad: [43, 50, 59, 62, 64], arp: [55, 59, 62, 64] }, // G6
-  { root: 48, pad: [48, 55, 64, 67, 72], arp: [60, 64, 67, 72] }, // Cmaj7
-  { root: 40, pad: [40, 47, 55, 59, 62], arp: [52, 55, 59, 62] }, // Em7
-  { root: 41, pad: [41, 48, 57, 60, 65], arp: [53, 57, 60, 65] }, // Fmaj7
-  { root: 43, pad: [43, 50, 59, 62, 65], arp: [55, 59, 62, 65] }, // G7
-];
-
 const midiHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
 
-/** すべての音を Web Audio API のオリジナル合成で鳴らす（外部音源・既存曲・アナウンス音声は不使用） */
+/** すべての音を Web Audio API の自前合成で鳴らす（外部音源・既存の録音・歌詞・アナウンス音声は不使用） */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
-  private settings: AudioSettings = { master: 0.8, bgm: 0.45, ambient: 0.75, sfx: 0.7, muted: false };
+  private settings: AudioSettings = { master: 0.5, bgm: 0.4, ambient: 0.7, sfx: 0.65, muted: true };
   private started = false;
   private active = false;
   private paused = false;
@@ -100,10 +84,12 @@ export class AudioEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private whiteBuffer: AudioBuffer | null = null;
 
-  // BGM（クリスマスをイメージしたオリジナル曲。ゾーンで編成が変わる）
+  // BGM（パブリックドメインの定番キャロル 10 曲を巡回。ゾーンで編成が変わる）
   private nextNoteTime = 0;
-  private noteIndex = 0;
-  private readonly tempo = 96;
+  /** 現在の曲の中での 8 分音符スロット位置 */
+  private carolStep = 0;
+  /** CAROLS 配列のインデックス（共通プレイリスト） */
+  private playlistIndex = 0;
   private bgmStyle: BgmStyle = 'festive';
 
   // 環境のきっかけ音
@@ -116,6 +102,22 @@ export class AudioEngine {
 
   get context(): AudioContext | null {
     return this.ctx;
+  }
+
+  /** 現在の曲（プレイリストの並び順） */
+  get currentCarol(): Carol {
+    const n = CAROLS.length;
+    return CAROLS[((this.playlistIndex % n) + n) % n];
+  }
+
+  /** 現在の曲名（HUD 表示用） */
+  get currentBgmTitle(): string {
+    return this.currentCarol.title;
+  }
+
+  /** 実際に音が鳴っている状態か（HUD の曲名表示用） */
+  get isAudible(): boolean {
+    return this.started && this.active && !this.paused && !this.muted;
   }
 
   /** 現在の AudioContext の状態（running / suspended / interrupted / closed / none） */
@@ -206,7 +208,8 @@ export class AudioEngine {
     this.applyMaster();
     this.started = true;
     this.nextNoteTime = this.ctx.currentTime + 0.15;
-    this.noteIndex = 0;
+    this.playlistIndex = 0;
+    this.carolStep = 0;
     this.bellTimer = 7;
     this.bgmStyle = this.zone ? BGM_STYLE_BY_ZONE[this.zone] : 'festive';
   }
@@ -253,7 +256,8 @@ export class AudioEngine {
   }
 
   restart(): void {
-    this.noteIndex = 0;
+    this.playlistIndex = 0;
+    this.carolStep = 0;
     if (this.ctx) {
       this.nextNoteTime = this.ctx.currentTime + 0.15;
       this.bellTimer = 7;
@@ -266,14 +270,17 @@ export class AudioEngine {
   }
 
   setSettings(s: AudioSettings): void {
+    const wasMuted = this.muted;
     this.settings = { ...s };
     this.muted = s.muted;
+    if (wasMuted && !this.muted) this.syncSchedule();
     this.applyMaster();
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
     this.settings.muted = muted;
+    if (!muted) this.syncSchedule();
     this.applyMaster();
   }
 
@@ -702,40 +709,51 @@ export class AudioEngine {
     }
   }
 
-  /** BGM: クリスマスをイメージしたオリジナル曲。ゾーンごとに編成と表情を変える */
+  /**
+   * BGM: パブリックドメインの定番キャロルを共通プレイリストとして順番に再生する。
+   * 曲ごとに拍子・テンポ・メロディ・和音が異なり、ゾーンの雰囲気（bgmStyle）で編成と表情を変える。
+   * 和音・伴奏・音色・テンポはすべて自前のオリジナル編曲。
+   */
   private scheduleBgm(): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    const beat = 60 / this.tempo;
-    const eighth = beat / 2;
     const style = this.bgmStyle;
     while (this.nextNoteTime < ctx.currentTime + 0.35) {
+      const carol = this.currentCarol;
+      const spb = carol.stepsPerBar;
+      const totalSteps = carol.melody.length;
+      const step = this.carolStep;
+      const bar = Math.floor(step / spb);
+      const stepInBar = step % spb;
+      const beat = 60 / carol.tempo;
+      const eighth = beat / 2;
+      const barDur = spb * eighth;
+      const chord = carol.chords[bar % carol.chords.length];
+      const melody = carol.melody[step] ?? null;
       const t = this.nextNoteTime;
-      const bar = Math.floor(this.noteIndex / 8) % CHORDS.length;
-      const step = this.noteIndex % 8;
-      const chord = CHORDS[bar];
-      const melody = MELODY[bar * 8 + step];
 
       // パッド（小節頭でゆっくり立ち上げる）
-      if (step === 0) {
+      if (stepInBar === 0) {
         if (style === 'gallery') {
-          this.playPad(t, chord.pad.map(midiHz), 0.03, beat * 4, true);
+          this.playPad(t, chord.pad.map(midiHz), 0.03, barDur, true);
         } else if (style === 'musicbox') {
-          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.018, beat * 4, false);
+          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.018, barDur, false);
         } else if (style === 'lobby') {
-          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.024, beat * 4, false);
+          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.024, barDur, false);
         } else {
-          this.playPad(t, chord.pad.map(midiHz), style === 'festive' ? 0.027 : 0.022, beat * 4, false);
+          this.playPad(t, chord.pad.map(midiHz), style === 'festive' ? 0.027 : 0.022, barDur, false);
         }
       }
 
-      // ベース（1 拍目と 3 拍目）
-      if (step === 0) this.playBass(t, chord.root - 12, style === 'gallery' ? 0.075 : 0.062, beat * 1.8);
-      if (step === 4) this.playBass(t, chord.root - 5, 0.042, beat * 1.4);
+      // ベース（小節頭と中盤）
+      if (stepInBar === 0) this.playBass(t, chord.root - 12, style === 'gallery' ? 0.075 : 0.062, beat * 1.8);
+      if (spb >= 4 && stepInBar === Math.floor(spb / 2)) {
+        this.playBass(t, chord.root - 5, 0.042, beat * 1.4);
+      }
 
       // 旋律（チェレスタ／オルゴール風。拍の頭は少し強く）
       if (melody !== null) {
-        const accent = step === 0 || step === 2 || step === 4 ? 1.08 : 0.86;
+        const accent = stepInBar === 0 || stepInBar === Math.floor(spb / 2) ? 1.08 : 0.86;
         if (style === 'festive') {
           this.playBellNote(t, melody + 12, 0.052 * accent, 2.1, 0.3);
           this.playBellNote(t, melody, 0.034 * accent, 1.8, 0.2);
@@ -752,37 +770,41 @@ export class AudioEngine {
       }
 
       // 伴奏のアルペジオ／きらめき
+      const arpAt = (offset: number): number => chord.arp[(((offset % chord.arp.length) + chord.arp.length) % chord.arp.length)];
       if (style === 'festive') {
-        if (step % 2 === 0) {
-          const note = chord.arp[(step / 2 + bar) % chord.arp.length];
-          this.playBellNote(t, note + 12, 0.02, 1.4, 0.2);
+        if (stepInBar % 2 === 0) {
+          this.playBellNote(t, arpAt(stepInBar / 2 + bar) + 12, 0.02, 1.4, 0.2);
         }
-        if (step % 2 === 1) this.playSleigh(t, step === 1 || step === 5 ? 0.034 : 0.022);
-        if (step === 0 && bar % 4 === 0) this.playSparkleChord(t, chord.arp.slice(0, 3), 0.017);
+        if (stepInBar % 2 === 1 && stepInBar < spb - 1) {
+          this.playSleigh(t, stepInBar === 1 || stepInBar === 5 ? 0.034 : 0.022);
+        }
+        if (stepInBar === 0 && bar % 4 === 0) this.playSparkleChord(t, chord.arp.slice(0, 3), 0.017);
       } else if (style === 'promenade') {
-        if (step === 0 || step === 3 || step === 6) {
-          const note = chord.arp[(step + bar) % chord.arp.length];
-          this.playBellNote(t, note + 12, 0.02, 1.8, 0.16);
+        if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
+          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.02, 1.8, 0.16);
         }
-        if (step === 3 || step === 7) this.playSleigh(t, 0.015);
+        if (stepInBar === 3 || stepInBar === spb - 1) this.playSleigh(t, 0.015);
       } else if (style === 'gallery') {
-        const note = chord.arp[(step + bar) % chord.arp.length];
-        this.playBellNote(t, note + 12, step % 2 === 0 ? 0.022 : 0.014, 1.6, 0.2);
-        if (step === 0 && bar % 2 === 0) this.playSparkleChord(t, chord.arp.slice(1, 4), 0.016);
+        this.playBellNote(t, arpAt(stepInBar + bar) + 12, stepInBar % 2 === 0 ? 0.022 : 0.014, 1.6, 0.2);
+        if (stepInBar === 0 && bar % 2 === 0) this.playSparkleChord(t, chord.arp.slice(1, 4), 0.016);
       } else if (style === 'musicbox') {
-        const note = chord.arp[(step + bar * 2) % chord.arp.length];
-        this.playBellNote(t, note + 12, 0.03, 0.85, 0.36);
-        if (step === 2 || step === 6) this.playBellNote(t, chord.arp[(step + bar) % chord.arp.length] + 24, 0.014, 0.6, 0.3);
+        this.playBellNote(t, arpAt(stepInBar + bar * 2) + 12, 0.03, 0.85, 0.36);
+        if (stepInBar === 2 || stepInBar === spb - 2) {
+          this.playBellNote(t, arpAt(stepInBar + bar) + 24, 0.014, 0.6, 0.3);
+        }
       } else {
         // lobby
-        if (step === 0 || step === 5) {
-          const note = chord.arp[(step + bar) % chord.arp.length];
-          this.playBellNote(t, note + 12, 0.018, 1.7, 0.15);
+        if (stepInBar === 0 || stepInBar === 5) {
+          this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.018, 1.7, 0.15);
         }
       }
 
-      this.noteIndex++;
+      this.carolStep++;
       this.nextNoteTime += eighth;
+      if (this.carolStep >= totalSteps) {
+        this.carolStep = 0;
+        this.playlistIndex = (this.playlistIndex + 1) % CAROLS.length;
+      }
     }
   }
 
@@ -803,8 +825,8 @@ export class AudioEngine {
     // 音声が止まっている間は BGM を予約しない（復帰時の連打防止）
     this.syncSchedule();
     if (this.state !== 'running') return;
-    // BGM スケジューラ
-    this.scheduleBgm();
+    // ミュート中は新しい音を予約しない（ミュート解除時に syncSchedule() で現在時刻へ合わせる）
+    if (!this.muted) this.scheduleBgm();
     // 時計塔の鐘（時計広場にいるとき。穏やかに 22 秒おき）
     if (this.zone === 'B') {
       this.bellTimer -= dt;
@@ -839,6 +861,10 @@ export class AudioEngine {
       ambientRms: this.rms(this.ambientAnalyser),
       sfxRms: this.rms(this.sfxAnalyser),
       bgmStyle: this.bgmStyle,
+      bgmTuneId: this.currentCarol.id,
+      bgmTitle: this.currentCarol.title,
+      bgmPlaylistIndex: this.playlistIndex,
+      bgmPlaylistLength: CAROLS.length,
       layerGains: Object.fromEntries(Object.entries(this.layers).map(([k, v]) => [k, Number(v.value.toFixed(3))])),
     };
   }
