@@ -23,7 +23,7 @@
    git push origin --tags
    ```
 
-3. リポジトリの Settings → Pages → Build and deployment → Source を **GitHub Actions** にする。ワークフロー内の `actions/configure-pages@v5`（`enablement: true`）でも自動有効化を試みるが、権限エラーになった場合はこの画面から手動で設定する。
+3. リポジトリの Settings → Pages → Build and deployment → Source を **GitHub Actions** にする。初回は `actions/configure-pages@v5` の `enablement: true` で自動有効化を試したが、`GITHUB_TOKEN` では Pages サイトを作成できず `Resource not accessible by integration` で失敗したため、この手動設定が必要（自動化する場合は Pages 作成権限のある PAT が必要）。
 4. Actions タブの「Deploy to GitHub Pages」が成功すると <https://nihemak.github.io/ebisu-garden-walk/> で閲覧できる。
 
 ## 更新のしかた
@@ -46,7 +46,7 @@ push 後に Actions が自動で再ビルド・再デプロイする。タグを
 
 ## トラブルシューティング
 
-- **Pages が未有効**: Settings → Pages → Source を「GitHub Actions」に設定して Actions を再実行（`workflow_dispatch`）。`configure-pages` の `enablement` が `Resource not accessible by integration` で失敗する場合も、手動設定で解消する。
+- **Pages が未有効**: <https://github.com/nihemak/ebisu-garden-walk/settings/pages> で Source を「GitHub Actions」に設定してから Actions を再実行（`workflow_dispatch` か再実行ボタン）。`configure-pages` の `enablement` が `Resource not accessible by integration` で失敗する場合も、手動設定で解消する。
 - **404 になる**: Source が「Deploy from a branch」のままになっていないか確認。ブランチ配信（`gh-pages` など）は使っていない。
 - **ワークフローが失敗する**: Actions のログで `npm ci`・`typecheck`・`test`・`build` のどこで落ちたか確認する。ローカルは Node 22.22.3 で `npm run verify` が通っている。
 - **無料枠**: GitHub Pages は公開リポジトリで無料（目安: 容量 1GB、帯域 100GB/月、ビルド 10 回/時間）。本作は配信約 1.6MB・10 ファイルで十分収まる。

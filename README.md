@@ -41,7 +41,7 @@ npm run verify    # 型チェック・単体テスト・ビルド・スモーク
 - **公開 URL**: <https://nihemak.github.io/ebisu-garden-walk/>
 - **仕組み**: `.github/workflows/deploy.yml` が `main` への push（と手動実行）で Node 22 の `npm ci` → `typecheck` → `test` → `build` を実行し、`dist/` を公式の GitHub Pages にデプロイします。`dist/` はコミットしません。
 - **無料枠**: 公開リポジトリの GitHub Pages は無料（目安: 容量 1GB、帯域 100GB/月、ビルド 10 回/時間。本作は配信約 1.6MB・10 ファイル）。
-- **Pages の有効化**: Settings → Pages → Source を「GitHub Actions」に設定します（初回は `actions/configure-pages` の `enablement: true` で自動有効化を試みます）。
+- **Pages の有効化（初回のみ手動）**: [Settings → Pages](https://github.com/nihemak/ebisu-garden-walk/settings/pages) で Build and deployment → Source を「GitHub Actions」に設定します（`GITHUB_TOKEN` では Pages サイトを作成できないため）。
 - **手順・確認・トラブルシューティング**: [`docs/DEPLOY.md`](./docs/DEPLOY.md)
 
 ## 操作

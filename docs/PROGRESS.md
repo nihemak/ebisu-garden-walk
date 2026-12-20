@@ -998,3 +998,4 @@
 - `vite.config.ts` の `base: './'` により、サブパス（`/ebisu-garden-walk/`）配信でも JS・CSS・GLB が相対パスで解決される。`dist/` はコミットしない。
 - 公開 URL: <https://nihemak.github.io/ebisu-garden-walk/>
 - 手順・確認チェックリスト・トラブルシューティングは `docs/DEPLOY.md` に記録した。README に公開 URL とデプロイ節を追記し、ディレクトリ構成・ドキュメント一覧を更新した（あわせて README の古い点光源 18・ウェイポイント 67 の記載を R8 時点の 22・81 に更新）。
+- 初回の Actions（run #1）で `actions/configure-pages@v5` の `enablement: true` が `HttpError: Resource not accessible by integration`（Pages サイト作成権限なし）で失敗した。`GITHUB_TOKEN` では Pages を自動作成できないため、`enablement: true` を外して Settings → Pages → Source を「GitHub Actions」に手動設定する運用に変更した。
