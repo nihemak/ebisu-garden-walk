@@ -990,3 +990,11 @@
 - ヒーロー 7 の平均輝度（63.76）は基準内だが R7 より低いため、実機での見え方に応じて噴水の光量を微調整する余地がある
 - ブリュワリー北東ファサード・北入口ゲート・シャトー・ガーデンホールの意匠は創作の脚色であり、実物の正確な再現ではない
 - R8 完了コミットに annotated tag **`r8`** を付与する（`m0`〜`m4`・`r1`〜`r7` のタグは保持）
+
+## 2026-12-20 公開・デプロイ（GitHub Pages）
+
+- 公開リポジトリ `nihemak/ebisu-garden-walk`（<https://github.com/nihemak/ebisu-garden-walk>）を SSH リモート `origin` として登録し、`main` とタグ `m0`〜`r8` を push した。
+- `.github/workflows/deploy.yml` を追加した。`main` への push と手動実行（`workflow_dispatch`）で Node 22（`.node-version`）の `npm ci` → `typecheck` → `test` → `build` を実行し、`dist/` を公式の GitHub Pages（Actions デプロイ）へ公開する。Playwright を使う `smoke` / `traverse` / `budget` は重いためワークフローには含めず、手元の `npm run verify` のままにした。
+- `vite.config.ts` の `base: './'` により、サブパス（`/ebisu-garden-walk/`）配信でも JS・CSS・GLB が相対パスで解決される。`dist/` はコミットしない。
+- 公開 URL: <https://nihemak.github.io/ebisu-garden-walk/>
+- 手順・確認チェックリスト・トラブルシューティングは `docs/DEPLOY.md` に記録した。README に公開 URL とデプロイ節を追記し、ディレクトリ構成・ドキュメント一覧を更新した（あわせて README の古い点光源 18・ウェイポイント 67 の記載を R8 時点の 22・81 に更新）。
