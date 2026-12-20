@@ -25,22 +25,33 @@ import {
 } from '../src/world/layout';
 
 describe('layout: 高さと順路（R3 ガーデンプレイス直行）', () => {
-  it('R6: 出発点は時計広場（Zone B）の地上で、ツリー・坂道・ケースが一直線の軸にある', () => {
-    expect(floorHeightAt(START.x, START.z)).toBeCloseTo(GARDEN_Y, 5);
-    const info = areaInfoAt(START.x, START.z, GARDEN_Y);
-    expect(info.zone).toBe('B');
-    expect(info.name).toContain('時計広場');
-    expect(START.y).toBeCloseTo(GARDEN_Y, 4);
-    // 新しいツリー・坂道の中心線・センター広場の中心が一直線 z = x + 123.3 に載る
+  it('R7: 出発点は坂道の下側（Zone D）で、ツリー・坂道・ケースが一直線の軸にある', () => {
+    const startFloor = floorHeightAt(START.x, START.z);
+    expect(startFloor).toBeCloseTo(START.y, 4);
+    expect(startFloor).toBeLessThan(GARDEN_Y);
+    expect(startFloor).toBeGreaterThan(B1_Y);
+    const info = areaInfoAt(START.x, START.z, startFloor);
+    expect(info.zone).toBe('D');
+    expect(info.name).toContain('坂道のプロムナード');
+    // 坂道の下側（B1 側の終点から約 5m 上）から北西のツリーを見上げる
+    const end = SLOPE_POINTS[SLOPE_POINTS.length - 1];
+    expect(Math.hypot(START.x - end.x, START.z - end.z)).toBeGreaterThan(4.5);
+    expect(Math.hypot(START.x - end.x, START.z - end.z)).toBeLessThan(5.5);
+    expect(START.yaw).toBe(315);
+    // 新ツリー・坂道の中心線・センター広場の中心が一直線 z = x + 123.3 に載る
     expect(TREE.z - TREE.x).toBeCloseTo(123.3, 2);
+    expect(TREE.x).toBeCloseTo(350.7, 1);
     for (const p of SLOPE_POINTS) expect(p.z - p.x).toBeCloseTo(123.3, 2);
     expect(CENTER_COURT[0].x).toBeGreaterThan(0);
     // 軸の延長上にツリーがあり、坂道の上端から北西へ約 12m の位置
     const s0 = SLOPE_POINTS[0];
     expect(Math.hypot(TREE.x - s0.x, TREE.z - s0.z)).toBeGreaterThan(11);
     expect(Math.hypot(TREE.x - s0.x, TREE.z - s0.z)).toBeLessThan(14);
-    // 坂道は幅 10m（SLOPE_HALF_W = 5.0）
-    expect(SLOPE_HALF_W).toBeCloseTo(5.0, 2);
+    // R7: 坂道は幅 12m（SLOPE_HALF_W = 6.0）・全長 46.4m に延長
+    expect(SLOPE_HALF_W).toBeCloseTo(6.0, 2);
+    const total = SLOPE_POINTS.reduce((acc, p, i) => (i === 0 ? acc : acc + Math.hypot(p.x - SLOPE_POINTS[i - 1].x, p.z - SLOPE_POINTS[i - 1].z)), 0);
+    expect(total).toBeGreaterThan(46);
+    expect(total).toBeLessThan(47);
   });
 
   it('北入口 → 時計広場 → エントランスパビリオンは地上レベルでつながる', () => {

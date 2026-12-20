@@ -287,6 +287,7 @@ export function createWorldTextures(): WorldTextures {
     wineShop: { name: 'CAVE DE VIN', palette: 'wine' },
     toy: { name: 'LITTLE TOY BOX', palette: 'warm' },
     flower2: { name: 'MIMOSA FLORIST', palette: 'green' },
+    atelier: { name: 'ATELIER LUNE', palette: 'cool' },
   };
   const shops: Record<string, THREE.CanvasTexture> = {};
   for (const [k, d] of Object.entries(shopDefs)) {

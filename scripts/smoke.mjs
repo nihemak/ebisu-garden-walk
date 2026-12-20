@@ -170,7 +170,7 @@ async function main() {
     await sleep(350);
     await waitFrames(page, 4);
     let snap = await page.evaluate(() => window.__ew.getSnapshot());
-    check('開始後 screen=playing で時計広場の Zone B にいる（R6 の新スタート）', snap.screen === 'playing' && snap.zone === 'B' && Math.abs(snap.x - 345.0) < 1.5 && Math.abs(snap.z - 468.3) < 1.5, `${snap.zone} (${snap.x.toFixed(2)}, ${snap.z.toFixed(2)})`);
+    check('開始後 screen=playing で坂道の下側（Zone D）にいる（R7 の新スタート）', snap.screen === 'playing' && snap.zone === 'D' && Math.abs(snap.x - 388.5) < 1.5 && Math.abs(snap.z - 511.8) < 1.5, `${snap.zone} (${snap.x.toFixed(2)}, ${snap.z.toFixed(2)})`);
     const hudVisible = await page.locator('#hud').isVisible();
     check('HUD が表示される', hudVisible);
     // アナウンス用の音声キャプションや音声要素は存在しない
@@ -212,7 +212,10 @@ async function main() {
     // 視点（キーボード Q/E）とマウス dragging
     const yawBeforeKey = snap.yaw;
     await page.keyboard.down('KeyE');
-    await sleep(350);
+    // 固定時間待ちではなく、実際に視線が回るまで待つ（低フレームレート対策）
+    await page
+      .waitForFunction((y) => Math.abs(window.__ew.getSnapshot().yaw - y) > 0.15, yawBeforeKey, { timeout: 3000 })
+      .catch(() => {});
     await page.keyboard.up('KeyE');
     snap = await page.evaluate(() => window.__ew.getSnapshot());
     check('E キーで右を向ける（視点操作）', Math.abs(snap.yaw - yawBeforeKey) > 0.15, `Δyaw=${(snap.yaw - yawBeforeKey).toFixed(2)}`);
@@ -495,7 +498,7 @@ async function main() {
       await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
       await sleep(500);
       const restarted = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), lv: window.__ew.getAudioLevels() }));
-      check('「最初から歩く」で時計広場のスタート地点に戻り音が再開する', Math.abs(restarted.snap.x - 345.0) < 1.5 && Math.abs(restarted.snap.z - 468.3) < 1.5 && restarted.snap.zone === 'B' && restarted.lv.masterRms > 0.0005, `pos=(${restarted.snap.x.toFixed(1)}, ${restarted.snap.z.toFixed(1)}) rms=${restarted.lv.masterRms.toFixed(4)}`);
+      check('「最初から歩く」で坂道の下側のスタート地点に戻り音が再開する', Math.abs(restarted.snap.x - 388.5) < 1.5 && Math.abs(restarted.snap.z - 511.8) < 1.5 && restarted.snap.zone === 'D' && restarted.lv.masterRms > 0.0005, `pos=(${restarted.snap.x.toFixed(1)}, ${restarted.snap.z.toFixed(1)}) rms=${restarted.lv.masterRms.toFixed(4)}`);
       await page.keyboard.press('Escape');
       await sleep(350);
       if (await page.locator('#pause-screen').isVisible()) {

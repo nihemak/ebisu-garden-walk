@@ -9,6 +9,7 @@ import {
   GARDEN_PRECINCT,
   GARDEN_Y,
   RAMP,
+  SLOPE_EDGE_LAT,
   SLOPE_HALF_W,
   type Vec2,
 } from './layout';
@@ -645,9 +646,9 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     addEndRib(center);
   };
 
-  // R6: 北西端（坂道側）はガラス妻壁を撤去し、大きな開口アーチにする（空と坂道を見通す）
+  // R6/R7: 北西端（坂道側）はガラス妻壁を撤去し、坂道の幅に合わせた大きな開口アーチにする（空と坂道を見通す）
   {
-    const openHalfNW = 7.95;
+    const openHalfNW = SLOPE_EDGE_LAT; // R7: ±8.95m（R6 の ±7.95m から拡張）
     const leftNW = { x: M_NW.x - qn.x * openHalfNW, z: M_NW.z - qn.z * openHalfNW };
     const rightNW = { x: M_NW.x + qn.x * openHalfNW, z: M_NW.z + qn.z * openHalfNW };
     addEndRib(M_NW);
@@ -713,57 +714,94 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   const bz = CENTER.cz;
   const caseHalf = 3.0;
   const caseTop = B1 + 10.0;
+  // R7: ケース一式を中心まわりに +45°（π/4）回転し、北西の 1 面を坂道の軸に正対させる
+  // （アーケードの長辺・ベンチ・ステップも坂道の軸に沿っているため、ケースも同じ向きに揃う）
+  const CASE_ROT = Math.PI / 4;
+  const caseCos = Math.cos(CASE_ROT);
+  const caseSin = Math.sin(CASE_ROT);
+  const caseXZ = (lx: number, lz: number): { x: number; z: number } => ({
+    x: bx + lx * caseCos + lz * caseSin,
+    z: bz - lx * caseSin + lz * caseCos,
+  });
+  const caseRot = (rotY: number): number => rotY + CASE_ROT;
   const bronze = new THREE.MeshStandardMaterial({ color: '#8a663c', roughness: 0.32, metalness: 0.72, emissive: '#3d2a12', emissiveIntensity: 0.55 });
   const bronzeLight = new THREE.MeshStandardMaterial({ color: '#c39a5c', roughness: 0.3, metalness: 0.68, emissive: '#6a4a1c', emissiveIntensity: 0.6 });
   {
     // 4 本の支柱と上下面のフレーム
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        addBox(scene, { material: bronze, cx: bx + sx * caseHalf, cz: bz + sz * caseHalf, sx: 0.26, sz: 0.26, y0: B1 + 0.2, y1: caseTop + 0.25, name: 'chandelier-case-post' });
+        const post = caseXZ(sx * caseHalf, sz * caseHalf);
+        addBox(scene, { material: bronze, cx: post.x, cz: post.z, sx: 0.26, sz: 0.26, y0: B1 + 0.2, y1: caseTop + 0.25, rotY: CASE_ROT, name: 'chandelier-case-post' });
       }
     }
+    const beamLen = caseHalf * 2 + 0.28;
     for (const y of [B1 + 0.35, B1 + 4.0, B1 + 7.0, caseTop + 0.1]) {
-      addBox(scene, { material: bronze, cx: bx, cz: bz - caseHalf, sx: caseHalf * 2 + 0.28, sy: 0.2, sz: 0.2, y0: y, y1: y + 0.2, name: 'chandelier-case-beam' });
-      addBox(scene, { material: bronze, cx: bx, cz: bz + caseHalf, sx: caseHalf * 2 + 0.28, sy: 0.2, sz: 0.2, y0: y, y1: y + 0.2, name: 'chandelier-case-beam' });
-      addBox(scene, { material: bronze, cx: bx - caseHalf, cz: bz, sx: 0.2, sy: 0.2, sz: caseHalf * 2 + 0.28, y0: y, y1: y + 0.2, name: 'chandelier-case-beam' });
-      addBox(scene, { material: bronze, cx: bx + caseHalf, cz: bz, sx: 0.2, sy: 0.2, sz: caseHalf * 2 + 0.28, y0: y, y1: y + 0.2, name: 'chandelier-case-beam' });
+      for (const [lx, lz, sx, sz] of [
+        [0, -caseHalf, beamLen, 0.2],
+        [0, caseHalf, beamLen, 0.2],
+        [-caseHalf, 0, 0.2, beamLen],
+        [caseHalf, 0, 0.2, beamLen],
+      ] as [number, number, number, number][]) {
+        const beam = caseXZ(lx, lz);
+        addBox(scene, { material: bronze, cx: beam.x, cz: beam.z, sx, sy: 0.2, sz, y0: y, y1: y + 0.2, rotY: caseRot(0), name: 'chandelier-case-beam' });
+      }
     }
     // 上ぶた（真鍮の枠とガラス）
-    addBox(scene, { material: bronze, cx: bx, cz: bz, sx: caseHalf * 2 + 0.5, sy: 0.16, sz: caseHalf * 2 + 0.5, y0: caseTop + 0.25, y1: caseTop + 0.41, name: 'chandelier-case-top' });
-    addPlane(scene, mats.glassTint, caseHalf * 2 - 0.1, caseHalf * 2 - 0.1, bx, caseTop + 0.43, bz, 0, -Math.PI / 2, 'chandelier-case-skylight');
+    addBox(scene, { material: bronze, cx: bx, cz: bz, sx: caseHalf * 2 + 0.5, sy: 0.16, sz: caseHalf * 2 + 0.5, y0: caseTop + 0.25, y1: caseTop + 0.41, rotY: CASE_ROT, name: 'chandelier-case-top' });
+    addPlane(scene, mats.glassTint, caseHalf * 2 - 0.1, caseHalf * 2 - 0.1, bx, caseTop + 0.43, bz, CASE_ROT, -Math.PI / 2, 'chandelier-case-skylight');
     // 4 面のガラス（わずかに青みのある透明ガラス）
     const caseGlass = new THREE.MeshStandardMaterial({ color: '#bcd8ea', roughness: 0.06, metalness: 0.12, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, emissive: '#5d7f97', emissiveIntensity: 0.4 });
-    addPlane(scene, caseGlass, caseHalf * 2 - 0.2, caseTop - B1 - 0.5, bx, (B1 + 0.45 + caseTop + 0.25) / 2, bz - caseHalf, 0, 0, 'chandelier-case-glass-n');
-    addPlane(scene, caseGlass, caseHalf * 2 - 0.2, caseTop - B1 - 0.5, bx, (B1 + 0.45 + caseTop + 0.25) / 2, bz + caseHalf, Math.PI, 0, 'chandelier-case-glass-s');
-    addPlane(scene, caseGlass, caseHalf * 2 - 0.2, caseTop - B1 - 0.5, bx - caseHalf, (B1 + 0.45 + caseTop + 0.25) / 2, bz, -Math.PI / 2, 0, 'chandelier-case-glass-w');
-    addPlane(scene, caseGlass, caseHalf * 2 - 0.2, caseTop - B1 - 0.5, bx + caseHalf, (B1 + 0.45 + caseTop + 0.25) / 2, bz, Math.PI / 2, 0, 'chandelier-case-glass-e');
+    const glassMidY = (B1 + 0.45 + caseTop + 0.25) / 2;
+    for (const [lx, lz, oldRot, nm] of [
+      [0, -caseHalf, 0, 'chandelier-case-glass-n'],
+      [0, caseHalf, Math.PI, 'chandelier-case-glass-s'],
+      [-caseHalf, 0, -Math.PI / 2, 'chandelier-case-glass-w'],
+      [caseHalf, 0, Math.PI / 2, 'chandelier-case-glass-e'],
+    ] as [number, number, number, string][]) {
+      const gp = caseXZ(lx, lz);
+      addPlane(scene, caseGlass, caseHalf * 2 - 0.2, caseTop - B1 - 0.5, gp.x, glassMidY, gp.z, caseRot(oldRot), 0, nm);
+    }
     // ガラス面の細い縦桟（各面 2 本ずつ）
     for (const off of [-1.0, 1.0]) {
       for (const face of [-1, 1]) {
-        addBox(scene, { material: bronzeLight, cx: bx + off, cz: bz + face * caseHalf, sx: 0.08, sy: caseTop - B1 - 0.4, sz: 0.08, y0: B1 + 0.45, y1: caseTop + 0.15, name: 'chandelier-case-mullion' });
-        addBox(scene, { material: bronzeLight, cx: bx + face * caseHalf, cz: bz + off, sx: 0.08, sz: 0.08, y0: B1 + 0.45, y1: caseTop + 0.15, name: 'chandelier-case-mullion' });
+        const m1 = caseXZ(off, face * caseHalf);
+        addBox(scene, { material: bronzeLight, cx: m1.x, cz: m1.z, sx: 0.08, sy: caseTop - B1 - 0.4, sz: 0.08, y0: B1 + 0.45, y1: caseTop + 0.15, rotY: CASE_ROT, name: 'chandelier-case-mullion' });
+        const m2 = caseXZ(face * caseHalf, off);
+        addBox(scene, { material: bronzeLight, cx: m2.x, cz: m2.z, sx: 0.08, sy: caseTop - B1 - 0.4, sz: 0.08, y0: B1 + 0.45, y1: caseTop + 0.15, rotY: CASE_ROT, name: 'chandelier-case-mullion' });
       }
     }
+    // 回転したケース本体（台座 6.85m 角＋余裕）の当たり判定
+    {
+      const collHalf = 3.55;
+      const swN = { x: -axis.z, z: axis.x }; // 南西向き
+      const pad = (sx: number, sz: number): Vec2 => ({
+        x: bx + axis.x * (sx * collHalf) + swN.x * (sz * collHalf),
+        z: bz + axis.z * (sx * collHalf) + swN.z * (sz * collHalf),
+      });
+      collision.addPolygon([pad(-1, -1), pad(1, -1), pad(1, 1), pad(-1, 1)], 'chandelier-case', true);
+    }
   }
-  // R5: シャンデリアケースの段付き台座・真鍮の縁・角の植木鉢と電飾
+  // R5/R7: シャンデリアケースの段付き台座・真鍮の縁・角の植木鉢と電飾（R7 でケースと一緒に 45° 回転）
   {
-    addBox(scene, { material: mats.stoneDark, cx: bx, cz: bz, sx: 6.85, sz: 6.85, y0: B1, y1: B1 + 0.16, name: 'chandelier-case-base-low' });
-    addBox(scene, { material: mats.creamStone, cx: bx, cz: bz, sx: 6.45, sz: 6.45, y0: B1 + 0.16, y1: B1 + 0.3, name: 'chandelier-case-base-high' });
+    addBox(scene, { material: mats.stoneDark, cx: bx, cz: bz, sx: 6.85, sz: 6.85, y0: B1, y1: B1 + 0.16, rotY: CASE_ROT, name: 'chandelier-case-base-low' });
+    addBox(scene, { material: mats.creamStone, cx: bx, cz: bz, sx: 6.45, sz: 6.45, y0: B1 + 0.16, y1: B1 + 0.3, rotY: CASE_ROT, name: 'chandelier-case-base-high' });
     for (const [ox, oz, sw, sd] of [
       [0, -3.19, 6.5, 0.1],
       [0, 3.19, 6.5, 0.1],
       [-3.19, 0, 0.1, 6.5],
       [3.19, 0, 0.1, 6.5],
     ] as [number, number, number, number][]) {
-      addBox(scene, { material: mats.metalBrass, cx: bx + ox, cz: bz + oz, sx: sw, sy: 0.1, sz: sd, y0: B1 + 0.22, y1: B1 + 0.32, name: 'chandelier-case-base-trim' });
+      const tp = caseXZ(ox, oz);
+      addBox(scene, { material: mats.metalBrass, cx: tp.x, cz: tp.z, sx: sw, sy: 0.1, sz: sd, y0: B1 + 0.22, y1: B1 + 0.32, rotY: CASE_ROT, name: 'chandelier-case-base-trim' });
     }
     // ケース周囲の角にテラコッタの植木鉢（クリスタルの白との対比に緑を添える）
     for (const [sx, sz, ang] of [[-4.5, -4.5, 0.3], [4.5, -4.5, 1.4], [4.5, 4.5, 2.5], [-4.5, 4.5, 3.7]] as [number, number, number][]) {
-      props.addPottedPlant(bx + sx, bz + sz, B1, 0.95, ang);
+      const pp = caseXZ(sx, sz);
+      props.addPottedPlant(pp.x, pp.z, B1, 0.95, ang + CASE_ROT);
     }
     // フィリグリーのアーチ頂部にきらめき
     for (let e = 0; e < 4; e++) {
-      const a = (e * Math.PI) / 2;
+      const a = CASE_ROT + (e * Math.PI) / 2;
       for (let k = -2; k <= 2; k++) {
         const t = k * 0.5;
         const px = bx + Math.cos(a) * (3.12 - Math.abs(t) * 0.6) - Math.sin(a) * t;
@@ -798,11 +836,14 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         collision.addBoxCenter(px, pz, 0.5, 0.5, 'menu-stand');
       }
     }
-    // シャンデリアケースの説明板（真鍮の支柱と黒いパネル。北西の案内動線に面する）
+    // シャンデリアケースの説明板（真鍮の支柱と黒いパネル。R7: 回転後も北西の案内動線に正対する位置へ）
     {
-      const px = bx - 1.7;
-      const pz = bz - 4.85;
-      const rotY = Math.atan2(-0.57, -0.82);
+      const swN = { x: -axis.z, z: axis.x };
+      const plaqueS = -4.75;
+      const plaqueLat = 2.25;
+      const px = bx + axis.x * plaqueS + swN.x * plaqueLat;
+      const pz = bz + axis.z * plaqueS + swN.z * plaqueLat;
+      const rotY = Math.atan2(-axis.x, -axis.z); // 法線を北西（坂道側）へ
       for (const off of [-0.85, 0.85]) {
         addBox(scene, { material: mats.metalBrass, cx: px + Math.cos(rotY) * off, cz: pz - Math.sin(rotY) * off, sx: 0.08, sy: 0.08, sz: 0.08, y0: B1, y1: B1 + 1.32, rotY, name: 'case-plaque-post' });
       }
@@ -978,12 +1019,16 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   // 白いフィリグリー（透かし細工）のアーチパネル（Blender 製 GLB。参考映像の白い籠のようなケース演出）
   if (ctx.models?.filigree) {
     const fy = B1 + 0.28;
-    const panels: ModelTransform[] = [
-      { x: bx, y: fy, z: bz - caseHalf - 0.16, rotY: 0, scale: 1 },
-      { x: bx, y: fy, z: bz + caseHalf + 0.16, rotY: Math.PI, scale: 1 },
-      { x: bx + caseHalf + 0.16, y: fy, z: bz, rotY: Math.PI / 2, scale: 1 },
-      { x: bx - caseHalf - 0.16, y: fy, z: bz, rotY: -Math.PI / 2, scale: 1 },
+    const panelDefs: [number, number, number][] = [
+      [0, -caseHalf - 0.16, 0],
+      [0, caseHalf + 0.16, Math.PI],
+      [caseHalf + 0.16, 0, Math.PI / 2],
+      [-caseHalf - 0.16, 0, -Math.PI / 2],
     ];
+    const panels: ModelTransform[] = panelDefs.map(([lx, lz, oldRot]) => {
+      const p = caseXZ(lx, lz);
+      return { x: p.x, y: fy, z: p.z, rotY: caseRot(oldRot), scale: 1 };
+    });
     addModelInstances(scene, ctx.models.filigree, panels, 'chandelier-filigree');
   }
 
@@ -1106,9 +1151,9 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   // 坂道とスロープの開口を囲うコライダー（B1 の壁・開口の仕切り）
   // ============================================================
   {
-    // NW 辺: W → P_b（坂道開口の南西端）と P_a（坂道開口の北東端）→ N（R6: 開口を ±7.95m に拡張）
-    const Pb = { x: M_NW.x - qn.x * 7.95, z: M_NW.z - qn.z * 7.95 };
-    const Pa = { x: M_NW.x + qn.x * 7.95, z: M_NW.z + qn.z * 7.95 };
+    // NW 辺: W → P_b（坂道開口の南西端）と P_a（坂道開口の北東端）→ N（R7: 開口を ±8.95m に拡張）
+    const Pb = { x: M_NW.x - qn.x * SLOPE_EDGE_LAT, z: M_NW.z - qn.z * SLOPE_EDGE_LAT };
+    const Pa = { x: M_NW.x + qn.x * SLOPE_EDGE_LAT, z: M_NW.z + qn.z * SLOPE_EDGE_LAT };
     collision.addWall(COURT_W.x, COURT_W.z, Pb.x, Pb.z, 'court-nw-wall-a');
     collision.addWall(Pa.x, Pa.z, COURT_N.x, COURT_N.z, 'court-nw-wall-b');
     // SE 辺: E → Q2（開口北東端）と Q1（開口南西端）→ S

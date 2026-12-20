@@ -123,11 +123,11 @@ async function main() {
   };
 
   const cameras = [
-    // R6: 時計広場の新スタート（ツリー・坂道・シャンデリアが一直線）から各エリアを確認する 26 視点
-    { name: 'start_clock_axis', x: 345.0, z: 468.3, yaw: 135, pitch: 12 },
+    // R7: 坂道の下側の新スタートから各エリアを確認する 26 視点
+    { name: 'start_slope_axis', x: 388.5, z: 511.8, yaw: 315, pitch: 10 },
     { name: 'north_gate', x: 277.5, z: 466, yaw: 122, pitch: 6 },
-    { name: 'clock_plaza', x: 335, z: 482, yaw: 72, pitch: 4 },
-    { name: 'clock_tree', x: 342.5, z: 488, yaw: 136, pitch: 8 },
+    { name: 'clock_plaza', x: 335, z: 482, yaw: 65, pitch: 4 },
+    { name: 'clock_tree', x: 339.5, z: 486.5, yaw: 42, pitch: 10 },
     { name: 'clock_market', x: 308, z: 494, yaw: 62, pitch: 4 },
     { name: 'sapporo_square', x: 524, z: 420, yaw: 165, pitch: 2 },
     { name: 'center_plaza_arch', x: 393, z: 515.5, yaw: 140, pitch: 21 },

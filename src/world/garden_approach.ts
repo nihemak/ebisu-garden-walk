@@ -23,8 +23,10 @@ import {
   PAVILION_POLY,
   PROMENADE_HALF_W,
   PROMENADE_POINTS,
+  SLOPE_EDGE_LAT,
   SLOPE_HALF_W,
   SLOPE_POINTS,
+  START,
   TREE,
   pointAtS,
   pointInPolygon,
@@ -637,22 +639,48 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   // 広場の舗装（パビリオン前〜ツリー〜坂道入口）。坂道・センター広場の開口部にはみ出さないよう分割する
   {
     const plazaMat = sharedPavingMat(tex.brickPaving, 'brickWarm');
-    // 西側ブロック（坂道の西側。x 298..357 / z 468..558）
-    addPavingPlane(scene, plazaMat, 59, 90, 327.5, G + 0.022, 513, 59 / 4.2, 90 / 4.5, 'clock-plaza-paving-west');
-    // 北側ブロック（坂道開始の北。x 357..398 / z 466..482.5）
-    addPavingPlane(scene, plazaMat, 41, 16.5, 377.5, G + 0.021, 474.25, 41 / 4.2, 16.5 / 4.5, 'clock-plaza-paving-north');
+    // 西側ブロック（坂道の西側。x 298..357 / z 463.5..558。R7 でツリー移設に合わせ北へ 4.5m 延長）
+    addPavingPlane(scene, plazaMat, 59, 94.5, 327.5, G + 0.022, 510.75, 59 / 4.2, 94.5 / 4.5, 'clock-plaza-paving-west');
+    // 北側ブロック（坂道開始の北。x 357..398 / z 463.5..482.5）
+    addPavingPlane(scene, plazaMat, 41, 19, 377.5, G + 0.021, 473.0, 41 / 4.2, 19 / 4.5, 'clock-plaza-paving-north');
   }
-  // ツリーの植栽枡（円形の石枡 + 低い植え込み）
-  const pitOuter = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.12, 36), mats.stoneDark);
-  pitOuter.position.set(TREE.x, G + 0.08, TREE.z);
-  scene.add(pitOuter);
-  const pitInner = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 0.5, 32), mats.stoneLight);
-  pitInner.position.set(TREE.x, G + 0.25, TREE.z);
-  scene.add(pitInner);
-  const pitSoil = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.1, 0.08, 32), mats.foliageLit);
-  pitSoil.position.set(TREE.x, G + 0.5, TREE.z);
-  scene.add(pitSoil);
-  collision.addBoxCenter(TREE.x, TREE.z, 8.8, 8.8, 'tree-planter');
+  // R7: ツリーの台座（コンパクトで背の高い深紅の花鉢型プランター。底半径 3.15m・上端 3.45m・高さ 1.16m）
+  {
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(3.95, 4.08, 0.18, 40), mats.stoneDark);
+    plinth.position.set(TREE.x, G + 0.09, TREE.z);
+    plinth.name = 'tree-pot-plinth';
+    scene.add(plinth);
+    const plinthRim = new THREE.Mesh(new THREE.TorusGeometry(3.99, 0.055, 6, 48), mats.metalBrass);
+    plinthRim.rotation.x = Math.PI / 2;
+    plinthRim.position.set(TREE.x, G + 0.18, TREE.z);
+    scene.add(plinthRim);
+    const potMat = new THREE.MeshStandardMaterial({ color: '#7c1622', roughness: 0.82, metalness: 0.04, emissive: '#3a0910', emissiveIntensity: 0.55, side: THREE.DoubleSide });
+    const potH = 1.16;
+    const potBottomY = G + 0.18;
+    const potTopY = potBottomY + potH; // G + 1.34
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.15, potH, 48, 1, true), potMat);
+    pot.position.set(TREE.x, potBottomY + potH / 2, TREE.z);
+    pot.name = 'tree-red-planter';
+    scene.add(pot);
+    const potLip = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.08, 8, 48), potMat);
+    potLip.rotation.x = Math.PI / 2;
+    potLip.position.set(TREE.x, potTopY, TREE.z);
+    potLip.name = 'tree-red-planter-lip';
+    scene.add(potLip);
+    const potGoldBand = new THREE.Mesh(new THREE.TorusGeometry(3.22, 0.04, 6, 48), mats.metalBrass);
+    potGoldBand.rotation.x = Math.PI / 2;
+    potGoldBand.position.set(TREE.x, potBottomY + 0.2, TREE.z);
+    scene.add(potGoldBand);
+    // 鉢の天面（土壌と低い植え込み）
+    const potSoilDark = new THREE.Mesh(new THREE.CylinderGeometry(3.35, 3.35, 0.03, 40), mats.stoneDark);
+    potSoilDark.position.set(TREE.x, potTopY - 0.005, TREE.z);
+    scene.add(potSoilDark);
+    const potSoil = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 0.05, 40), mats.foliageLit);
+    potSoil.position.set(TREE.x, potTopY + 0.005, TREE.z);
+    potSoil.name = 'tree-pot-soil';
+    scene.add(potSoil);
+    collision.addBoxCenter(TREE.x, TREE.z, 8.8, 8.8, 'tree-planter');
+  }
 
   // クリスマスツリー（Blender 製の高精細もみの木＋暖色イルミネーション＋オーナメント＋赤い台座）
   {
@@ -732,34 +760,27 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       trunk.position.set(TREE.x, G + 1.4, TREE.z);
       scene.add(trunk);
     }
-    // 赤い台座（深紅のスカート＋金の縁取りと飾り）
-    const skirtMat = new THREE.MeshStandardMaterial({ color: '#7c1622', roughness: 0.85, emissive: '#3a0910', emissiveIntensity: 0.55 });
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(4.48, 4.72, 0.72, 40, 1, true), skirtMat);
-    skirt.position.set(TREE.x, treeBase + 0.42, TREE.z);
-    scene.add(skirt);
-    const skirtRim = new THREE.Mesh(new THREE.TorusGeometry(4.7, 0.075, 6, 40), mats.metalBrass);
-    skirtRim.rotation.x = Math.PI / 2;
-    skirtRim.position.set(TREE.x, treeBase + 0.08, TREE.z);
-    scene.add(skirtRim);
+    // R7: 鉢の上端に沿う暖色の電飾（深紅の花鉢に映える金の粒）。根元の雪だまりも鉢の外周へ寄せる
+    const potTopY = G + 0.18 + 1.16; // G + 1.34
     for (let i = 0; i < 72; i++) {
       const a = (i / 72) * Math.PI * 2;
-      ctx.addGold(TREE.x + Math.cos(a) * 4.6, treeBase + 0.55 + Math.sin(i * 2.1) * 0.08, TREE.z + Math.sin(a) * 4.6);
-      if (i % 6 === 0) ctx.addSparkle(TREE.x + Math.cos(a) * 4.64, treeBase + 0.58, TREE.z + Math.sin(a) * 4.64);
+      ctx.addGold(TREE.x + Math.cos(a) * 3.46, potTopY + 0.06 + Math.sin(i * 2.1) * 0.045, TREE.z + Math.sin(a) * 3.46);
+      if (i % 6 === 0) ctx.addSparkle(TREE.x + Math.cos(a) * 3.5, potTopY + 0.09, TREE.z + Math.sin(a) * 3.5);
     }
-    // 根元の雪だまり
+    // 根元の雪だまり（花鉢の台座まわり）
     const snowBand = sharedSnowMat();
     const snowItems: InstanceItem[] = [];
     const rngSnow = createRng(4488);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + rngSnow.range(-0.1, 0.1);
-      const r = rngSnow.range(4.85, 5.55);
+      const r = rngSnow.range(4.15, 4.85);
       snowItems.push({
         x: TREE.x + Math.cos(a) * r,
-        y: treeBase + 0.14,
+        y: treeBase + 0.12,
         z: TREE.z + Math.sin(a) * r,
-        sx: rngSnow.range(0.46, 0.86),
-        sy: rngSnow.range(0.16, 0.30),
-        sz: rngSnow.range(0.46, 0.86),
+        sx: rngSnow.range(0.42, 0.76),
+        sy: rngSnow.range(0.16, 0.28),
+        sz: rngSnow.range(0.42, 0.76),
         rotY: rngSnow.range(0, 3),
       });
     }
@@ -767,7 +788,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
   // R6: ツリー周囲の敷石リング・ギフト・ベンチ・植木鉢（新しいツリー位置 TREE を基準に再配置）
   {
-    // 敷石のリング（外周の円形意匠。北端が時計広場 z=466 に収まるよう外径を 9.4–9.62m に調整）
+    // 敷石のリング（外周の円形意匠。北端が時計広場の北側舗装内に収まるよう外径を 9.4–9.62m に調整）
     const ringSpecs: [number, number, string][] = [
       [5.65, 5.88, '#8a7a64'],
       [7.55, 7.68, '#b08a4a'],
@@ -813,9 +834,9 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     // R6: ベンチ（ツリー中心から約 11.5m・ツリーを向く。軸の帯は避ける）
     const benchSpots: [number, number][] = [
       [361.5, 468.7],
-      [341.5, 476.8],
+      [340.5, 478.0],
       [345.4, 485.0],
-      [364.0, 473.5],
+      [363.0, 473.5],
     ];
     for (const [bx, bz] of benchSpots) {
       const rotY = Math.atan2(TREE.x - bx, TREE.z - bz);
@@ -967,7 +988,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       const sl = sampleSlope(x, z);
       if (sl.distance < 9.9) continue; // 坂道の開口・側帯・入口まわりを避ける
       if (Math.hypot(x - TREE.x, z - TREE.z) < 11.2) continue; // ツリーのリング内は不可
-      if (Math.hypot(x - 345.0, z - 468.3) < 4.0) continue; // スタート地点
+      if (Math.hypot(x - START.x, z - START.z) < 4.0) continue; // スタート地点
       if (pointInPolygon(x, z, BLUE_NOTE_POLY) || pointInPolygon(x, z, CENTER_PLAZA_BLDG) || pointInPolygon(x, z, PAVILION_POLY)) continue; // 建物の内側は不可
       snowItems.push({ x, y: G + 0.1, z, sx: pileRng.range(0.55, 1.5), sy: pileRng.range(0.2, 0.44), sz: pileRng.range(0.5, 1.2), rotY: pileRng.range(0, 3) });
     }
@@ -975,7 +996,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
 
   // ============================================================
-  // R6: 坂道のプロムナード（幅 10m の開けた下り道・両脇の並木・暗緑の柵・側帯・沿道ファサード）
+  // R7: 坂道のプロムナード（幅 12m・全長約 46.4m の開けた下り道・両脇の並木・暗緑の柵・側帯・沿道ファサード）
   // ============================================================
   const slopeLen = SLOPE_POINTS.reduce((acc, p, i) => (i === 0 ? 0 : acc + Math.hypot(p.x - SLOPE_POINTS[i - 1].x, p.z - SLOPE_POINTS[i - 1].z)), 0);
   const slopeY = (s: number, total: number): number => G + (B1_Y - G) * Math.max(0, Math.min(1, s / total));
@@ -986,8 +1007,11 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     const p = pointAtS(SLOPE_POINTS, s);
     return { x: p.x + swN.x * lat, z: p.z + swN.z * lat, y: slopeY(s, slopeLen) };
   };
-  const WALK_HALF = SLOPE_HALF_W; // 5.0
-  const EDGE_LAT = 7.95;
+  const WALK_HALF = SLOPE_HALF_W; // 6.0
+  const EDGE_LAT = SLOPE_EDGE_LAT; // 8.95
+  const FENCE_LAT = SLOPE_HALF_W + 0.1; // 6.1
+  const FACADE_LAT = EDGE_LAT - 0.15; // 8.8（ファサードの正面）
+  const TREE_LAT = 5.0; // 並木の列（柵の内側 1.1m）
 
   // 中央の歩道（赤レンガ＋明るい石帯）と左右の側帯（明るい石舗装）
   {
@@ -1014,17 +1038,19 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   // 中央の赤絨毯（一直線の軸を強調する鉄板のモチーフ）と真鍮の縁取り
   {
     const carpetMat = sharedMat('promenadeCarpet', () => new THREE.MeshStandardMaterial({ color: '#8e191d', roughness: 0.82, metalness: 0.03, emissive: '#3c090c', emissiveIntensity: 0.26 })) as THREE.Material;
-    addRibbon(scene, { material: carpetMat, points: SLOPE_POINTS, halfW: 0.92, y: (s, total) => slopeY(s, total) + 0.018, vScale: 3, uvAcross: 1, name: 'slope-red-carpet' });
+    const CARPET_HALF = 1.05; // R7: 幅 2.1m（R6 の 1.84m から少し広げる）
+    addRibbon(scene, { material: carpetMat, points: SLOPE_POINTS, halfW: CARPET_HALF, y: (s, total) => slopeY(s, total) + 0.018, vScale: 3, uvAcross: 1, name: 'slope-red-carpet' });
     for (const side of [1, -1]) {
-      addRibbon(scene, { material: mats.metalBrass, points: offsetPoints(SLOPE_POINTS, side * 0.96), halfW: 0.028, y: (s, total) => slopeY(s, total) + 0.026, vScale: 3, uvAcross: 1, name: 'slope-carpet-trim' });
+      addRibbon(scene, { material: mats.metalBrass, points: offsetPoints(SLOPE_POINTS, side * (CARPET_HALF + 0.04)), halfW: 0.028, y: (s, total) => slopeY(s, total) + 0.026, vScale: 3, uvAcross: 1, name: 'slope-carpet-trim' });
     }
-    // 時計広場側へ 2.4m 延長（ツリーへ向かう緩やかな導入）
-    const extX = 362.0 - seU.x * 1.2;
-    const extZ = 485.3 - seU.z * 1.2;
-    addBox(scene, { material: carpetMat, cx: extX, cz: extZ, sx: 2.4, sz: 1.84, y0: G + 0.024, y1: G + 0.044, rotY: slopeYaw, name: 'slope-red-carpet-plaza' });
+    // 時計広場側（坂道上端 P0 の北西）へ 2.4m 延長（ツリーへ向かう緩やかな導入）
+    const slopeStart = SLOPE_POINTS[0];
+    const extX = slopeStart.x - seU.x * 1.2;
+    const extZ = slopeStart.z - seU.z * 1.2;
+    addBox(scene, { material: carpetMat, cx: extX, cz: extZ, sx: 2.4, sz: CARPET_HALF * 2, y0: G + 0.024, y1: G + 0.044, rotY: slopeYaw, name: 'slope-red-carpet-plaza' });
     for (const side of [1, -1]) {
-      const ex = extX + swN.x * side * 0.96;
-      const ez = extZ + swN.z * side * 0.96;
+      const ex = extX + swN.x * side * (CARPET_HALF + 0.04);
+      const ez = extZ + swN.z * side * (CARPET_HALF + 0.04);
       addBox(scene, { material: mats.metalBrass, cx: ex, cz: ez, sx: 2.4, sz: 0.04, y0: G + 0.034, y1: G + 0.052, rotY: slopeYaw, name: 'slope-carpet-trim-plaza' });
     }
   }
@@ -1071,27 +1097,29 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       collision.addWall(a2.x, a2.z, b2.x, b2.z, 'slope-edge-wall');
     }
   }
-  // 北東側の下り（s=13.5〜42.4m）は柵の外を植栽帯にして開けた眺めにする（擁壁面は緑のツル植物で覆う）
+  // 北東側の下り（s=13.5〜slopeLen）は柵の外を植栽帯にして開けた眺めにする（擁壁面は緑のツル植物で覆う）
   {
     const greenItems: InstanceItem[] = [];
-    const segN = 16;
+    const segN = 18;
+    const gStart = 14.0;
+    const gEnd = slopeLen - 0.5;
     for (let i = 0; i < segN; i++) {
-      const s = 14.0 + ((42.0 - 14.0) * (i + 0.5)) / segN;
-      const p = slopeXY(s, -7.78);
-      const segLen = (42.0 - 14.0) / segN;
+      const s = gStart + ((gEnd - gStart) * (i + 0.5)) / segN;
+      const p = slopeXY(s, -(EDGE_LAT - 0.17));
+      const segLen = (gEnd - gStart) / segN;
       greenItems.push({ x: p.x, y: p.y + 1.15, z: p.z, sx: segLen * 1.04, sy: 2.1, sz: 0.24, rotY: slopeYaw });
     }
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.foliage, greenItems, 'slope-green-wall');
     const hp: { x: number; z: number }[] = [];
-    for (const s of [13.5, 21.5, 29.5, 36.0, 42.4]) {
-      const p = slopeXY(s, -8.35);
+    for (const s of [13.8, 21.0, 28.2, 35.4, 42.6, slopeLen - 0.4]) {
+      const p = slopeXY(s, -(EDGE_LAT + 0.4));
       hp.push({ x: p.x, z: p.z });
     }
     for (let i = 0; i < hp.length - 1; i++) {
       props.addHedgeLine(hp[i].x, hp[i].z, hp[i + 1].x, hp[i + 1].z, 0.72, 0.6, G, false, true);
     }
   }
-  // 南西側（右）の長い店先ファサード（8 区画）と北東側（左）上端の赤レンガ棟（4 区画）
+  // 南西側（右）の長い店先ファサード（9 区画）と北東側（左）上端の赤レンガ棟（4 区画）
   {
     const facadeStoneMat = sharedMat('promenadeFacadeStone', () => {
       const t = tex.stoneBlock.clone();
@@ -1127,8 +1155,8 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       prefix: string;
     }): void => {
       const { sCenter, bayW, side, baseH, depth, wallMat, shopKey, winKeys, awning, prefix } = o;
-      const frontLat = side * 7.8;
-      const bodyLat = side * (7.8 + depth / 2);
+      const frontLat = side * FACADE_LAT;
+      const bodyLat = side * (FACADE_LAT + depth / 2);
       const c = slopeXY(sCenter, bodyLat);
       const base = slopeY(sCenter, slopeLen) - 0.3;
       const top = base + baseH;
@@ -1138,51 +1166,51 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       addBox(scene, { material: roofFlatMat, cx: c.x, cz: c.z, sx: bayW + 0.06, sz: depth + 0.24, y0: top, y1: top + 0.2, rotY: slopeYaw, name: `${prefix}-facade-roof` });
       addBox(scene, { material: snowMat, cx: c.x, cz: c.z, sx: bayW - 0.1, sz: depth - 0.2, y0: top + 0.2, y1: top + 0.29, rotY: slopeYaw, name: `${prefix}-facade-roof-snow` });
       // 店先（1 階）
-      const sp = slopeXY(sCenter, side * 7.77);
+      const sp = slopeXY(sCenter, side * (FACADE_LAT - 0.03));
       const shopW = bayW * 0.8;
       const shopH = shopW * 0.86;
       addPlane(scene, mats[`shop_${shopKey}`], shopW, shopH, sp.x, base + 0.35 + shopH / 2, sp.z, planeRot, 0, `${prefix}-shopfront`);
       // 木の縦枠とまぐさ
       for (const off of [-(bayW / 2 - 0.12), bayW / 2 - 0.12]) {
-        const fp = slopeXY(sCenter + off, side * 7.74);
+        const fp = slopeXY(sCenter + off, side * (FACADE_LAT - 0.06));
         addBox(scene, { material: mats.woodDark, cx: fp.x, cz: fp.z, sx: 0.16, sz: 0.14, y0: base + 0.05, y1: base + 3.74, rotY: slopeYaw, name: `${prefix}-shop-post` });
       }
-      const lp = slopeXY(sCenter, side * 7.74);
+      const lp = slopeXY(sCenter, side * (FACADE_LAT - 0.06));
       addBox(scene, { material: mats.woodDark, cx: lp.x, cz: lp.z, sx: bayW - 0.1, sz: 0.14, y0: base + 3.72, y1: base + 3.9, rotY: slopeYaw, name: `${prefix}-shop-lintel` });
       // 日除け（暗緑のオーニングと垂れ幕）
       if (awning) {
-        const ap = slopeXY(sCenter, side * 7.46);
+        const ap = slopeXY(sCenter, side * (FACADE_LAT - 0.34));
         addBox(scene, { material: awningGreenMat, cx: ap.x, cz: ap.z, sx: bayW * 0.82, sz: 0.72, y0: base + 3.98, y1: base + 4.06, rotY: slopeYaw, name: `${prefix}-awning` });
-        const vp = slopeXY(sCenter, side * 7.12);
+        const vp = slopeXY(sCenter, side * (FACADE_LAT - 0.68));
         addBox(scene, { material: awningGreenMat, cx: vp.x, cz: vp.z, sx: bayW * 0.82, sz: 0.06, y0: base + 3.82, y1: base + 4.04, rotY: slopeYaw, name: `${prefix}-awning-valance` });
       }
       // 階間のコーニスと最上部のコーニス
-      const cp1 = slopeXY(sCenter, side * 7.72);
+      const cp1 = slopeXY(sCenter, side * (FACADE_LAT - 0.08));
       addBox(scene, { material: facadeSillMat, cx: cp1.x, cz: cp1.z, sx: bayW, sz: 0.22, y0: base + 4.2, y1: base + 4.38, rotY: slopeYaw, name: `${prefix}-cornice-mid` });
-      const cp2 = slopeXY(sCenter, side * 7.7);
+      const cp2 = slopeXY(sCenter, side * (FACADE_LAT - 0.1));
       addBox(scene, { material: facadeSillMat, cx: cp2.x, cz: cp2.z, sx: bayW, sz: 0.26, y0: top - 0.38, y1: top - 0.16, rotY: slopeYaw, name: `${prefix}-cornice-top` });
       // 2 階の縦長窓（2 つ）と窓台・まぐさ
       const winSeps = [-bayW * 0.22, bayW * 0.22];
       for (let wi = 0; wi < 2; wi++) {
-        const wp = slopeXY(sCenter + winSeps[wi], side * 7.76);
+        const wp = slopeXY(sCenter + winSeps[wi], side * (FACADE_LAT - 0.04));
         addPlane(scene, mats[winKeys[wi]], 1.12, 2.25, wp.x, base + 5.6, wp.z, planeRot, 0, `${prefix}-upper-window`);
-        const sillP = slopeXY(sCenter + winSeps[wi], side * 7.72);
+        const sillP = slopeXY(sCenter + winSeps[wi], side * (FACADE_LAT - 0.08));
         addBox(scene, { material: facadeSillMat, cx: sillP.x, cz: sillP.z, sx: 1.34, sz: 0.2, y0: base + 4.38, y1: base + 4.52, rotY: slopeYaw, name: `${prefix}-window-sill` });
         addBox(scene, { material: mats.woodDark, cx: sillP.x, cz: sillP.z, sx: 1.3, sz: 0.16, y0: base + 6.68, y1: base + 6.82, rotY: slopeYaw, name: `${prefix}-window-lintel` });
         for (const off of [-0.62, 0.62]) {
-          const fp2 = slopeXY(sCenter + winSeps[wi] + off, side * 7.73);
+          const fp2 = slopeXY(sCenter + winSeps[wi] + off, side * (FACADE_LAT - 0.07));
           addBox(scene, { material: mats.woodDark, cx: fp2.x, cz: fp2.z, sx: 0.1, sz: 0.16, y0: base + 4.48, y1: base + 6.74, rotY: slopeYaw, name: `${prefix}-window-frame` });
         }
       }
       void frontLat;
     };
 
-    // 南西側（右）: 8 区画の石の店先ファサード（s=1.0〜38.0m）
+    // 南西側（右）: 9 区画の石の店先ファサード（s=1.0〜42.0m・約 4.56m ピッチ）
     const swStart = 1.0;
-    const swEnd = 38.0;
-    const swCount = 8;
+    const swEnd = 42.0;
+    const swCount = 9;
     const swBay = (swEnd - swStart) / swCount;
-    const swShops = ['lumi', 'flower', 'record', 'pan', 'mimosa', 'kasa', 'hinata', 'flower2'];
+    const swShops = ['lumi', 'flower', 'record', 'pan', 'mimosa', 'kasa', 'atelier', 'hinata', 'flower2'];
     const swWins: [string, string][] = [
       ['windowWarm', 'windowWarm2'],
       ['windowWarm2', 'windowCool'],
@@ -1190,6 +1218,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       ['windowCool', 'windowWarm'],
       ['windowWarm2', 'windowWarm'],
       ['windowWarm', 'windowDim'],
+      ['windowCool', 'windowWarm2'],
       ['windowWarm2', 'windowWarm'],
       ['windowWarm', 'windowCool'],
     ];
@@ -1210,7 +1239,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     // 南西側の柱（ピラスター）とオレンジ系の創作サイン
     for (let j = 0; j <= swCount; j++) {
       const sb = swStart + swBay * j;
-      const pp = slopeXY(sb, 7.7);
+      const pp = slopeXY(sb, FACADE_LAT - 0.1);
       const base = slopeY(sb, slopeLen) - 0.25;
       addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.34, sz: 0.24, y0: base, y1: base + 7.2, rotY: slopeYaw, name: 'promenade-sw-pilaster' });
       addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.48, sz: 0.34, y0: base, y1: base + 0.42, rotY: slopeYaw, name: 'promenade-sw-pilaster-base' });
@@ -1219,7 +1248,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     {
       // オレンジ系の創作サイン（南西側の上階・中央付近）
       const signS = swStart + swBay * 2.5;
-      const signP = slopeXY(signS, 7.7);
+      const signP = slopeXY(signS, FACADE_LAT - 0.1);
       const signBase = slopeY(signS, slopeLen) - 0.3;
       const signRot = (3 * Math.PI) / 4;
       addBox(scene, { material: mats.woodDark, cx: signP.x + swN.x * 0.02, cz: signP.z + swN.z * 0.02, sx: 2.9, sy: 0.78, sz: 0.16, y0: signBase + 4.46, y1: signBase + 5.24, rotY: signRot, name: 'promenade-cafe-sign-frame' });
@@ -1253,7 +1282,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     }
     for (let j = 0; j <= neCount; j++) {
       const sb = neStart + neBay * j;
-      const pp = slopeXY(sb, -7.7);
+      const pp = slopeXY(sb, -(FACADE_LAT - 0.1));
       const base = slopeY(Math.min(slopeLen, Math.max(0, sb)), slopeLen) - 0.25;
       addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.34, sz: 0.24, y0: base, y1: base + 6.6, rotY: slopeYaw, name: 'promenade-ne-pilaster' });
       addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.48, sz: 0.34, y0: base, y1: base + 0.42, rotY: slopeYaw, name: 'promenade-ne-pilaster-base' });
@@ -1261,27 +1290,27 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     }
     // ファサードの当たり判定（地上側から建物へ入れない・建物の裏へ回り込まない）
     for (const [side, sA, sB, depth] of [[1, swStart, swEnd, 3.6], [-1, neStart, neEnd, 3.6]] as [number, number, number, number][]) {
-      const backLat = side * (7.8 + depth + 0.05);
+      const backLat = side * (FACADE_LAT + depth + 0.05);
       const b0 = slopeXY(sA, backLat);
       const b1 = slopeXY(sB, backLat);
       collision.addWall(b0.x, b0.z, b1.x, b1.z, 'promenade-facade-back');
-      const e0 = slopeXY(sA, side * 7.95);
+      const e0 = slopeXY(sA, side * EDGE_LAT);
       const e1 = slopeXY(sA, backLat);
       collision.addWall(e0.x, e0.z, e1.x, e1.z, 'promenade-facade-end');
-      const f0 = slopeXY(sB, side * 7.95);
+      const f0 = slopeXY(sB, side * EDGE_LAT);
       const f1 = slopeXY(sB, backLat);
       collision.addWall(f0.x, f0.z, f1.x, f1.z, 'promenade-facade-end');
     }
   }
-  // 暗緑の金属柵（X パネル＋縦桟・柱）を左右の縁 ±5.10m に連続させる
+  // 暗緑の金属柵（X パネル＋縦桟・柱）を左右の縁 ±6.10m に連続させる
   {
     const fenceMat = sharedMat('promenadeFenceMetal', () => new THREE.MeshStandardMaterial({ color: '#173b36', roughness: 0.42, metalness: 0.6, emissive: '#081a17', emissiveIntensity: 0.4 })) as THREE.Material;
     const fenceH = 1.08;
     const s0 = 0.62;
     const s1 = slopeLen - 0.15;
-    const panels = 13;
+    const panels = 15;
     for (const side of [1, -1]) {
-      const lat = side * 5.1;
+      const lat = side * FENCE_LAT;
       const postS: number[] = [];
       for (let i = 0; i <= panels; i++) postS.push(s0 + ((s1 - s0) * i) / panels);
       for (const s of postS) {
@@ -1316,15 +1345,15 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       collision.addWall(fa.x, fa.z, fb.x, fb.z, 'slope-fence');
     }
   }
-  // 坂道の並木（左右 6 本ずつ・道と同じ高さ・柵の内側 ±4.0m）
+  // 坂道の並木（左右 6 本ずつ・道と同じ高さ・柵の内側 ±5.0m。長さに合わせて約 6.8m 間隔に再配分）
   {
-    const treeS = [5.2, 11.4, 17.6, 23.8, 30.0, 36.2];
+    const treeS = [5.4, 12.2, 19.0, 25.8, 32.6, 39.4];
     const heights = [7.8, 8.4, 7.6, 8.2, 7.9, 8.3];
     const pitMat = sharedMat('slopeTreePit', () => new THREE.MeshStandardMaterial({ color: '#3d3a33', roughness: 0.9, metalness: 0.05, emissive: '#18140e', emissiveIntensity: 0.2 })) as THREE.Material;
     for (let i = 0; i < treeS.length; i++) {
       const s = treeS[i];
       for (const side of [1, -1]) {
-        const p = slopeXY(s, side * 4.0);
+        const p = slopeXY(s, side * TREE_LAT);
         const seed = 6200 + i * 10 + (side > 0 ? 1 : 2);
         props.addTree({
           x: p.x,
@@ -1363,16 +1392,16 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       }
     }
   }
-  // 柵際の低いプランター（花付き）と側帯のテラコッタの丸鉢（左右 5 か所ずつ）
+  // 柵際の低いプランター（花付き・樹間の3か所×両側）と側帯のテラコッタの丸鉢（左右 5 か所ずつ）
   {
     const planterBoxMat = sharedMat('slopePlanterBox', () => new THREE.MeshStandardMaterial({ color: '#d8c9ac', roughness: 0.7, metalness: 0.03, emissive: '#463722', emissiveIntensity: 0.25 })) as THREE.Material;
     const flowerItems: InstanceItem[] = [];
     const flowerColors = ['#d6493a', '#f0c14b', '#e8843c', '#f5e9cf', '#c95c7a', '#e0a13a'];
     const boxRng = createRng(6311);
     const snowStripMat = sharedSnowMat();
-    const spots: [number, number][] = [[8.3, 1], [14.5, -1], [20.7, 1], [26.9, -1], [33.1, 1], [39.3, -1]];
+    const spots: [number, number][] = [[8.8, 1], [8.8, -1], [22.4, 1], [22.4, -1], [36.0, 1], [36.0, -1]];
     for (const [s, side] of spots) {
-      const p = slopeXY(s, side * 4.72);
+      const p = slopeXY(s, side * (FENCE_LAT - 0.38));
       addBox(scene, { material: planterBoxMat, cx: p.x, cz: p.z, sx: 1.5, sy: 0.42, sz: 0.56, y0: p.y, y1: p.y + 0.42, rotY: slopeYaw, name: 'slope-planter-box' });
       addBox(scene, { material: mats.foliageLit, cx: p.x, cz: p.z, sx: 1.36, sy: 0.16, sz: 0.44, y0: p.y + 0.4, y1: p.y + 0.56, rotY: slopeYaw, name: 'slope-planter-greens' });
       addBox(scene, { material: snowStripMat, cx: p.x, cz: p.z, sx: 1.2, sy: 0.05, sz: 0.34, y0: p.y + 0.56, y1: p.y + 0.61, rotY: slopeYaw, name: 'slope-planter-snow' });
@@ -1388,11 +1417,11 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     addInstances(scene, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, emissive: '#33200b', emissiveIntensity: 0.5 }), flowerItems, 'slope-planter-flowers');
 
     // 側帯の丸鉢（淡い台座＋テラコッタ鉢）
-    const bowlS = [3.5, 12.5, 21.5, 30.5, 39.5];
+    const bowlS = [3.8, 13.5, 23.2, 32.9, 42.4];
     const pedestalMat = sharedMat('slopeBowlPedestal', () => new THREE.MeshStandardMaterial({ color: '#cfc4ae', roughness: 0.6, metalness: 0.04, emissive: '#3f3322', emissiveIntensity: 0.28 })) as THREE.Material;
     for (const s of bowlS) {
       for (const side of [1, -1]) {
-        const p = slopeXY(s, side * 6.15);
+        const p = slopeXY(s, side * (FENCE_LAT + 1.05));
         addBox(scene, { material: pedestalMat, cx: p.x, cz: p.z, sx: 0.66, sy: 0.17, sz: 0.66, y0: p.y, y1: p.y + 0.17, rotY: slopeYaw, name: 'slope-bowl-pedestal' });
         addBox(scene, { material: mats.tealMetal, cx: p.x, cz: p.z, sx: 0.72, sy: 0.05, sz: 0.72, y0: p.y + 0.02, y1: p.y + 0.07, rotY: slopeYaw, name: 'slope-bowl-pedestal-trim' });
         props.addPottedPlant(p.x, p.z, p.y + 0.17, 0.82, s * 1.7 + (side > 0 ? 0.4 : 1.1));
@@ -1409,14 +1438,14 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
   // 坂道の街灯（側帯・左右交互）とベンチ（柵の内側）
   {
-    const lampSpots: [number, number][] = [[8.0, 1], [17.0, -1], [26.0, 1], [35.0, -1]];
+    const lampSpots: [number, number][] = [[8.0, 1], [18.5, -1], [29.0, 1], [39.5, -1]];
     for (const [s, side] of lampSpots) {
-      const p = slopeXY(s, side * 6.55);
+      const p = slopeXY(s, side * (FENCE_LAT + 1.45));
       props.addLamp({ x: p.x, z: p.z, baseY: p.y, height: 4.2 });
     }
     const benchSpots: [number, number][] = [[15.5, 1], [15.5, -1], [28.5, 1], [28.5, -1]];
     for (const [s, side] of benchSpots) {
-      const p = slopeXY(s, side * 4.55);
+      const p = slopeXY(s, side * (FENCE_LAT - 0.55));
       const rotY = side > 0 ? (3 * Math.PI) / 4 : -Math.PI / 4;
       props.addBench(p.x, p.z, rotY, p.y + 0.02);
       collision.addBoxCenter(p.x, p.z, 1.3, 1.3, 'slope-bench');
@@ -1431,7 +1460,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     const T3 = slopeTangent(seU.x, seU.z);
     const N3 = slopeNormal(seU.x, seU.z);
     const qG = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(L3, T3, N3));
-    for (const [sDist, lat, r] of [[6.0, 1.35, 0.42], [12.6, -1.35, 0.38]] as [number, number, number][]) {
+    for (const [sDist, lat, r] of [[7.0, 1.4, 0.42], [14.0, -1.4, 0.38]] as [number, number, number][]) {
       const p = slopeXY(sDist, lat);
       const cx = p.x + N3.x * 0.02;
       const cy = p.y + N3.y * 0.02;
@@ -1451,8 +1480,8 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       scene.add(ring);
     }
     const grateGeo = new THREE.BoxGeometry(0.14, 0.52, 0.022);
-    for (const lat of [4.82, -4.82]) {
-      for (const sDist of [2.4, 11.2, 17.4, 23.5, 29.7, 36.0]) {
+    for (const lat of [FENCE_LAT - 0.28, -(FENCE_LAT - 0.28)]) {
+      for (const sDist of [2.6, 11.0, 18.5, 25.5, 32.5, 40.5]) {
         const p = slopeXY(sDist, lat);
         const grate = new THREE.Mesh(grateGeo, mats.metalDark);
         grate.position.set(p.x + N3.x * 0.016, p.y + N3.y * 0.016, p.z + N3.z * 0.016);
@@ -1462,7 +1491,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       }
     }
     // 柵わきの PROMENADE サイン（上端・南西側の柵の外側に真鍮枠で掛ける）
-    const sp = slopeXY(2.6, 5.14);
+    const sp = slopeXY(2.6, FENCE_LAT + 0.04);
     const rotYSign = (3 * Math.PI) / 4; // 法線を北東（歩道側）へ
     addBox(scene, { material: mats.metalBrass, cx: sp.x, cz: sp.z, sx: 1.72, sy: 0.46, sz: 0.05, y0: sp.y + 0.86, y1: sp.y + 1.32, rotY: slopeYaw, name: 'slope-sign-frame' });
     addGardenSign(ctx, 'slope', 1.56, 0.38, sp.x - swN.x * 0.05, sp.y + 1.09, sp.z - swN.z * 0.05, rotYSign);
@@ -1479,7 +1508,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     sl.position.set(mp.x, mp.y + 5.0, mp.z);
     scene.add(sl);
     ctx.addPointLight(sl, 230, 160);
-    const bp = slopeXY(36.0, 0);
+    const bp = slopeXY(slopeLen - 8.0, 0);
     const slBot = new THREE.PointLight('#ffe0b6', 115, 28, 1.58);
     slBot.position.set(bp.x, bp.y + 3.6, bp.z);
     scene.add(slBot);
