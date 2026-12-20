@@ -408,3 +408,19 @@
 | 空気感 | 粉雪パーティクル 1,400 粒（幅 40×高さ 22×奥行 40m・サイズ 0.062・不透明度 0.66・カメラ追従で折り返し）。ゾーン E・G では非表示 |
 | 点光源 | `MAX_POINT_LIGHTS` を 18 → **22** に増加。ロビーの既存照明 `ll` は 250→85、`llOutside` は 165→70 に調整（ロビーの形状・内装は R7 のまま） |
 | 検証 | `tests/layout.test.ts` 12 件・`scripts/smoke.mjs` 60 項目・`scripts/traverse.mjs` 81 ウェイポイント・`scripts/budget.mjs` 26 視点。詳細結果は `docs/FINAL_REPORT.md` 第 17 節 |
+
+---
+
+## 16. R8.1 追補（2026-12-20）— ミニマップ／全体マップの座標と描画
+
+- **地図モジュール**: `src/ui/map.ts`（Canvas 2D・オフライン）。外部地図タイル・画像は使わない
+- **地図範囲**: `MAP_BOUNDS = { minX: 266, maxX: 554, minZ: 380, maxZ: 704 }`（約 288m × 324m）。上が北（+X が東で右、+Z が南で下）、縦横比を保って投影する
+- **投影関数**: `createMapProjection(width, height, bounds = MAP_BOUNDS, padding = 12)`（全体マップは padding 18、ミニマップは 6）。`forwardVector(yaw)` は `yaw=0` で北（キャンバス上は `{x:0, y:-1}`）、`yaw=90°` で東（`{x:1, y:0}`）を返す
+- **描画要素**:
+  - 外周: `GARDEN_PRECINCT`（塗り＋金のアウトライン）
+  - 道: `KUSUNOKI_POINTS`（幅 2×`KUSUNOKI_HALF_W`）、`PROMENADE_POINTS`（2×`PROMENADE_HALF_W`）、`PLATANUS_POINTS`（2×`PLATANUS_HALF_W`）、`SLOPE_POINTS`（2×`SLOPE_HALF_W` = 12m・赤絨毯）、`RAMP`（2×`RAMP.halfW`）
+  - 広場・建物: `CLOCK_PLAZA`、`SAPPO_SQUARE`、`CHATEAU_PLAZA`、`CENTER_COURT`（青い斜線で地下の B1）、`PAVILION_POLY`、`CHATEAU_POLY`、`MUSEUM_POLY`、`BRICK_END_POLY`、`GARDEN_HALL`（中心・寸法・回転から矩形）、タワー高層シャフト（36m 角・45° 回転）、`LOBBY`（金の矩形）、`TREE`（星）、`START`（白い小点）
+  - 現在地: プレイヤー座標と `yaw` から金色の矢印・視界の扇形・現在地の輪を描く
+- **全体マップのラベル**: 北入口、パビリオン、時計広場、サッポロ広場、センター広場 B1、タワー1階ロビー、プラタナス通り、シャトー広場、ガーデンホール、写真美術館、BRICK END。左上に `N ↑`、左下に 50m スケールバー
+- **ミニマップ**: 同じ描画関数を `compact: true` で呼ぶ。ラベルは省き、`N↑` のみ。更新間隔は 0.1 秒（写真モードでは非表示）
+- **UI**: ミニマップは HUD 左上。全体マップは `#map-modal`（`#map-canvas`・`#map-current`・「地図を閉じる」ボタン）。開いている間は `screen = 'paused'` として散策と音声を止め、閉じると元の画面へ戻す

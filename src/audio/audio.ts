@@ -84,6 +84,8 @@ export class AudioEngine {
   private paused = false;
   private muted = false;
   private zone: ZoneId | null = null;
+  /** iOS Safari のアンロック（無音バッファ再生）を済ませたか */
+  private primed = false;
 
   private masterGain!: GainNode;
   private bgmBus!: GainNode;
@@ -116,13 +118,88 @@ export class AudioEngine {
     return this.ctx;
   }
 
+  /** 現在の AudioContext の状態（running / suspended / interrupted / closed / none） */
+  get state(): string {
+    return this.ctx ? String(this.ctx.state) : 'none';
+  }
+
+  /** 再生中なのに音声が止まっている（iOS のユーザー操作待ちなど）か */
+  get needsGesture(): boolean {
+    return this.active && !this.paused && !this.muted && this.state !== 'running';
+  }
+
+  /**
+   * 最初のユーザー操作（pointerdown / touchend / click）で同期的に呼ぶ iOS 向けのアンロック。
+   * AudioContext を作成・再開し、無音バッファを 1 回再生して iOS Safari でも確実に音を出せるようにする。
+   */
+  unlock(): void {
+    try {
+      this.applyAudioSession();
+      this.ensureContext();
+      const ctx = this.ctx;
+      if (!ctx) return;
+      if (this.state !== 'running') {
+        void ctx.resume().catch(() => {
+          /* 自動再生制限は無視してゲームは継続 */
+        });
+      }
+      if (!this.primed) {
+        const length = Math.max(1, Math.floor((ctx.sampleRate || 44100) * 0.03));
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate || 44100);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ctx.destination);
+        src.start(0);
+        this.primed = true;
+      }
+      this.applyMaster();
+    } catch {
+      /* AudioContext 非対応・作成失敗でもゲームは継続する */
+    }
+  }
+
+  /** ユーザー操作から音声を再有効化する（停止中の「音声をオンにする」ボタン用） */
+  async unlockAndResume(): Promise<void> {
+    this.unlock();
+    if (this.ctx && this.state !== 'running') {
+      try {
+        await this.ctx.resume();
+      } catch {
+        /* noop */
+      }
+    }
+    this.applyMaster();
+    this.syncSchedule();
+  }
+
+  /** iOS では AudioSession API が使える場合に playback を指定する（サイレントスイッチ対策のベストエフォート） */
+  private applyAudioSession(): void {
+    if (typeof navigator === 'undefined') return;
+    const nav = navigator as Navigator & { audioSession?: { type?: string } };
+    try {
+      if (nav.audioSession && typeof nav.audioSession.type === 'string') {
+        nav.audioSession.type = 'playback';
+      }
+    } catch {
+      /* 読み取り専用・未対応ブラウザでは無視 */
+    }
+  }
+
+  /** 停止・中断からの復帰時に、過去の予約時刻がたまって音が連打されるのを防ぐ */
+  private syncSchedule(): void {
+    if (!this.ctx) return;
+    if (this.nextNoteTime < this.ctx.currentTime - 0.25) {
+      this.nextNoteTime = this.ctx.currentTime + 0.15;
+    }
+  }
+
   /** ユーザー操作（クリック）をきっかけに呼ぶ。AudioContext を再開する */
   async startGame(): Promise<void> {
-    this.ensureContext();
+    this.unlock();
     if (!this.ctx) return;
     this.active = true;
     try {
-      if (this.ctx.state !== 'running') await this.ctx.resume();
+      if (this.state !== 'running') await this.ctx.resume();
     } catch {
       /* 自動再生制限は無視してゲームは継続 */
     }
@@ -147,10 +224,12 @@ export class AudioEngine {
   async resumeIfNeeded(): Promise<void> {
     if (!this.ctx) return;
     try {
-      if (this.ctx.state !== 'running') await this.ctx.resume();
+      if (this.state !== 'running') await this.ctx.resume();
     } catch {
       /* noop */
     }
+    this.syncSchedule();
+    this.applyMaster();
   }
 
   async suspend(): Promise<void> {
@@ -165,10 +244,12 @@ export class AudioEngine {
   async resume(): Promise<void> {
     if (!this.ctx || !this.started) return;
     try {
-      await this.ctx.resume();
+      if (this.state !== 'running') await this.ctx.resume();
     } catch {
       /* noop */
     }
+    this.syncSchedule();
+    this.applyMaster();
   }
 
   restart(): void {
@@ -210,11 +291,21 @@ export class AudioEngine {
 
   private ensureContext(): void {
     if (this.ctx) return;
+    this.applyAudioSession();
     const Ctor: typeof AudioContext | undefined =
       window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return;
     const ctx = new Ctor();
     this.ctx = ctx;
+    ctx.addEventListener('statechange', () => {
+      if (this.state !== 'running') {
+        // iOS の interrupted / suspended から復帰したら次のジェスチャで再アンロックする
+        this.primed = false;
+      } else {
+        this.syncSchedule();
+        this.applyMaster();
+      }
+    });
 
     // バスと解析ノード
     this.masterGain = ctx.createGain();
@@ -709,6 +800,9 @@ export class AudioEngine {
       if (layer.value < 0.001) layer.value = 0;
       layer.gain.gain.setTargetAtTime(layer.value, this.ctx.currentTime, 0.1);
     }
+    // 音声が止まっている間は BGM を予約しない（復帰時の連打防止）
+    this.syncSchedule();
+    if (this.state !== 'running') return;
     // BGM スケジューラ
     this.scheduleBgm();
     // 時計塔の鐘（時計広場にいるとき。穏やかに 22 秒おき）

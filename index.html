@@ -2,7 +2,7 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1220" />
     <link rel="icon" href="data:," />
     <title>恵比寿ガーデンプレイス クリスマスウォーク</title>
@@ -15,6 +15,24 @@
       <!-- 常時表示の最小 HUD -->
       <div id="hud" class="hud hidden" aria-live="polite">
         <div id="area-label" class="area-label"></div>
+        <button id="btn-minimap" class="minimap-wrap" type="button" aria-label="マップを開く">
+          <canvas id="minimap-canvas" aria-hidden="true"></canvas>
+          <span class="minimap-tag" aria-hidden="true">MAP</span>
+        </button>
+        <div class="hud-buttons" role="group" aria-label="操作ボタン">
+          <button id="btn-hud-map" type="button" aria-label="マップを開く（Tab）">地図</button>
+          <button id="btn-hud-photo" type="button" aria-label="写真モード切替（P）" aria-pressed="false">写真</button>
+          <button id="btn-hud-mute" type="button" aria-label="ミュート切替（M）" aria-pressed="false">音 ON</button>
+          <button id="btn-hud-pause" type="button" aria-label="一時停止（Esc）">一時停止</button>
+        </div>
+        <div id="touch-controls" class="touch-controls" aria-hidden="true">
+          <div id="joystick" class="joystick">
+            <div class="joystick-ring" aria-hidden="true"></div>
+            <div id="joystick-knob" class="joystick-knob" aria-hidden="true"></div>
+          </div>
+        </div>
+        <button id="btn-audio-unlock" class="audio-unlock hidden" type="button">音声をオンにする</button>
+        <button id="btn-photo-exit" class="photo-exit hidden" type="button">写真を終了</button>
         <div id="crosshair" class="crosshair" aria-hidden="true"></div>
         <div id="toast" class="toast hidden" role="status"></div>
         <div id="photo-hint" class="photo-hint hidden">写真モード — P / Esc で戻る</div>
@@ -36,7 +54,7 @@
             <button id="btn-settings" type="button">設定</button>
             <button id="btn-credits" type="button">クレジット</button>
           </div>
-          <p class="hint">
+          <p id="title-hint" class="hint">
             クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。
           </p>
           <p class="small-note">
@@ -53,6 +71,7 @@
           <p class="muted">散策を続けますか？</p>
           <div class="panel-actions">
             <button id="btn-resume" class="primary" type="button">散策を続ける</button>
+            <button id="btn-pause-map" type="button">マップ</button>
             <button id="btn-pause-help" type="button">操作説明</button>
             <button id="btn-pause-settings" type="button">設定</button>
             <button id="btn-pause-credits" type="button">クレジット</button>
@@ -87,9 +106,16 @@
             <li><span class="keys"><kbd>マウス</kbd></span> 見回す（Pointer Lock。ドラッグでも可）</li>
             <li><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span> 左右を向く / <span class="keys"><kbd>R</kbd><kbd>F</kbd></span> 上下を見る</li>
             <li><span class="keys"><kbd>Shift</kbd></span> 少し速く歩く / <span class="keys"><kbd>Space</kbd></span> 押している間その場で立ち止まる</li>
-            <li><span class="keys"><kbd>M</kbd></span> ミュート切替</li>
+            <li><span class="keys"><kbd>M</kbd></span> ミュート切替 / <span class="keys"><kbd>Tab</kbd></span> マップを開く・閉じる</li>
             <li><span class="keys"><kbd>P</kbd></span> 写真モード / 写真モード中は <span class="keys"><kbd>1</kbd>〜<kbd>9</kbd><kbd>0</kbd><kbd>-</kbd></span> でヒーロービューに移動</li>
             <li><span class="keys"><kbd>Esc</kbd></span> 一時停止・設定・タイトルへ戻る</li>
+          </ul>
+          <h3>スマホ・タブレット</h3>
+          <ul class="controls-list">
+            <li><span class="keys">左スティック</span> 歩く（倒した量で速さが変わる）</li>
+            <li><span class="keys">画面ドラッグ</span> 見回す</li>
+            <li><span class="keys">ミニマップ</span> タップで全体マップを開く / 右上のボタンで地図・写真・音・一時停止</li>
+            <li>音が出ないときは端末のサイレントスイッチと音量を確認し、「音声をオンにする」をタップしてください</li>
           </ul>
           <p class="muted small">
             順路は強制しません。時計広場から坂道を下ってセンター広場へ向かうもよし、
@@ -172,10 +198,31 @@
           <ul class="credits-list">
             <li>3D 造形・テクスチャ・看板: すべてコードまたは Blender 4.0 の手続き生成（オリジナル GLB アセット 7 種を同梱。R5 の葉カード・窓の室内ディテール・ガラス屋根・石積み・舗装、R6 の坂道の縞状舗装・赤絨毯・X パネル柵・沿道ファサード・大屋根開口・B1 の樹木と飾りツリー、R7 の幅 12m・全長約 46.4m の坂道・赤い花鉢型プランター・45° 回転したシャンデリアケース・ATELIER LUNE の店先、R8 の北入口ゲート・ローズピンクのアーチ・サッポロ広場の噴水と HOT WINE ワゴン・ブリュワリー/シャトー/ガーデンホールのファサード・粉雪もすべて手続き生成。実在のロゴ・広告・店舗名・既存モデルは不使用）</li>
             <li>音: Web Audio API によるオリジナル合成（クリスマスをイメージしたオリジナル BGM・環境音・足音・時計塔の鐘。アナウンス音声・実在曲・既存音源は不使用）</li>
+            <li>地図・スマホ操作: コード生成のオフライン・ベクター地図（外部地図タイル・画像は不使用）とタッチ操作。既存の 3D シーン・音源の権利・プライバシーの扱いは同じ</li>
             <li>ライブラリ: three.js / Vite / TypeScript</li>
           </ul>
           <div class="panel-actions">
             <button class="primary close-modal" type="button" data-close="credits-modal">閉じる</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- マップ -->
+      <section id="map-modal" class="overlay modal hidden" role="dialog" aria-modal="true" aria-labelledby="map-title">
+        <div class="panel map-panel">
+          <div class="map-head">
+            <h2 id="map-title">マップ</h2>
+            <p id="map-current" class="map-current">現在地</p>
+          </div>
+          <div class="map-canvas-wrap">
+            <canvas id="map-canvas" aria-label="恵比寿ガーデンプレイスの地図と現在地"></canvas>
+          </div>
+          <p class="map-legend">
+            上が北。金色の矢印が現在地と向き、星はクリスマスツリー、青い斜線は地下のセンター広場 B1 です。<br />
+            Zone: A 北入口／B 時計広場／C サッポロ広場／D 坂道／E センター広場 B1／F プラタナス通り・シャトー・ガーデンホール／G タワー1階ロビー
+          </p>
+          <div class="panel-actions">
+            <button id="btn-map-close" class="primary" type="button">地図を閉じる</button>
           </div>
         </div>
       </section>

@@ -15,6 +15,9 @@ export interface InputState {
   /** マウス移動量（ピクセル） */
   mouseDX: number;
   mouseDY: number;
+  /** タッチジョイスティックなどのアナログ移動量（右が +X、前が +Y、長さ 0..1） */
+  moveX: number;
+  moveY: number;
 }
 
 export interface PlayerSettings {
@@ -147,32 +150,50 @@ export class PlayerController {
     let mx = 0;
     let mz = 0;
     if (!input.standStill) {
+      // キーボード入力（複数キーは正規化して速さ 1 に揃える）
+      let kx = 0;
+      let kz = 0;
       if (input.forward) {
-        mx += fx;
-        mz += fz;
+        kx += fx;
+        kz += fz;
       }
       if (input.back) {
-        mx -= fx;
-        mz -= fz;
+        kx -= fx;
+        kz -= fz;
       }
       if (input.right) {
-        mx += rx;
-        mz += rz;
+        kx += rx;
+        kz += rz;
       }
       if (input.left) {
-        mx -= rx;
-        mz -= rz;
+        kx -= rx;
+        kz -= rz;
       }
+      const kMag = Math.hypot(kx, kz);
+      if (kMag > 1) {
+        kx /= kMag;
+        kz /= kMag;
+      }
+      // アナログスティック（倒した量に応じて速さを変える）
+      let ax = Math.max(-1, Math.min(1, input.moveX || 0));
+      let ay = Math.max(-1, Math.min(1, input.moveY || 0));
+      const aMagRaw = Math.hypot(ax, ay);
+      if (aMagRaw > 1) {
+        ax /= aMagRaw;
+        ay /= aMagRaw;
+      }
+      mx = kx + rx * ax + fx * ay;
+      mz = kz + rz * ax + fz * ay;
     }
-    const mag = Math.hypot(mx, mz);
+    const rawMag = Math.hypot(mx, mz);
+    const mag = Math.min(1, rawMag);
     const targetSpeed = input.sprint && !input.standStill ? SPRINT_SPEED : WALK_SPEED;
     let tx = 0;
     let tz = 0;
-    if (mag > 0.001) {
-      mx /= mag;
-      mz /= mag;
-      tx = mx * targetSpeed;
-      tz = mz * targetSpeed;
+    if (rawMag > 0.001) {
+      // 方向は正規化し、速さは倒した量（mag）に比例させる
+      tx = (mx / rawMag) * targetSpeed * mag;
+      tz = (mz / rawMag) * targetSpeed * mag;
     }
     // 加速・減速（なめらかな歩き心地）
     const accel = 1 - Math.exp(-11 * clampedDt);

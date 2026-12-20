@@ -1008,3 +1008,63 @@
 - GitHub のプレビューで README が縦に詰まって見える問題に対応し、README を「見どころが伝わる簡潔な案内ページ」へ組み替えた（詳細は `docs/` に集約する方針）。
 - 冒頭の超長文パラグラフと R3〜R8 の長い箇条書きを、短いリード文・6 つの見どころ・版ごとの 1 行表（詳細リンク付き）に置き換えた。ゾーン A〜G の表も 1 行要約に短縮し、操作表・起動と検証・公開（GitHub Pages）・技術メモ・ディレクトリ構成・ドキュメント一覧・扱いのルールを簡潔に再構成した。
 - あわせて古い数値を R8 時点へ更新した（高 456／低 229 コール、三角形最大 726,541、点光源 22、粉雪 1,400 粒、81 ウェイポイント）。相対リンクはすべて実在ファイルを指すことを確認した。
+
+## 2026-12-20 R8.1 スマホ操作・iPhone の音声・ミニマップ／全体マップ（完了）
+
+### 背景と方針
+
+- 公開後にユーザーから「スマホ（iPhone）で開けるが移動ができない」「BGM も鳴らないよう」「マップが観れると今どこにいるかわかりやすそう」との報告と要望があった。
+- 計画を確認し、**ミニマップと全体マップの両方**を用意し、**タッチ端末でも画質の初期値は「高」のまま**とすることをユーザーが選択した。
+- 既存のデスクトップ操作・順路・予算・完全オフラインの契約は維持し、タワー1階ロビーは引き続き R9 に保留する。
+
+### やったこと
+
+- **タッチ操作**（`src/main.ts`・`src/player/controller.ts`・`src/style.css`・`index.html`）:
+  - タッチ端末を `body.touch-mode` で判定し、左下に仮想ジョイスティック（`#joystick`、通常 124px・低い横向きでは 104px）を表示。Touch Events の `identifier` で指を追跡し、倒した量を `moveX` / `moveY` のアナログ値（右 +X・前 +Y、長さ 0..1）として `InputState` に渡す。
+  - キャンバス上の見回し用の指を別の `identifier` で追跡し、ドラッグ量 × 1.9 を視点回転に反映する。スティックと見回しは同時操作できる。
+  - `PlayerController` はキーボード入力（正規化）とアナログ入力を合成し、長さを最大 1 に丸めてから速度に掛けるように変更した。半分倒すと約半分の速さで歩き、斜めでも速くなりすぎない。
+  - タッチ端末では右上に「地図・写真・音・停止」ボタン（高さ 44px 以上）を表示し、デスクトップでは非表示にした。一時停止・写真モード・ミュートはボタンでも操作でき、タッチ端末の写真モードでは「写真を終了」ボタンを残す。
+  - タイトル画面の案内と操作説明にタッチ向けの説明を追加し、`viewport-fit=cover`・セーフエリア・`overscroll-behavior`・`touch-action`・長押し／ピンチズーム抑制を追加した。タッチ端末では左上のエリア表示を主エリア名のみに簡略化する。
+- **iPhone の音声・BGM**（`src/audio/audio.ts`・`src/main.ts`）:
+  - `AudioEngine.unlock()` を追加し、最初の `pointerdown` / `touchstart`（capture）と開始ボタンのクリックで同期的に `AudioContext` を作成・再開し、30ms の無音バッファを 1 回再生して iOS Safari をアンロックするようにした。
+  - `navigator.audioSession` が使える環境では `type = 'playback'` を設定する（ベストエフォート）。
+  - `statechange`・`visibilitychange`・`focus`・`pageshow` で再開を試み、`syncSchedule()` で復帰時の BGM の予約時刻を現在時刻に合わせて連打を防ぐようにした。`running` でない間は BGM を予約しない。
+  - 再生中なのに `AudioContext` が `running` でない場合に HUD へ「音声をオンにする」ボタンを表示し、`unlockAndResume()` で再有効化できるようにした。操作説明にサイレントスイッチと音量の確認を追記した。
+  - 既存の BGM・環境音・足音・鐘の音色と音量バランスは変更していない。
+- **ミニマップと全体マップ**（`src/ui/map.ts`・`src/main.ts`・`index.html`・`src/style.css`）:
+  - `layout.ts` の座標定数だけから Canvas 2D で描くオフラインのベクター地図を新設した（`MAP_BOUNDS = { minX: 266, maxX: 554, minZ: 380, maxZ: 704 }`、上が北、縦横比を保持）。
+  - 外周・くすのき通り・プロムナード・プラタナス通り・坂道（幅 12m・赤絨毯）・スロープ・時計広場・サッポロ広場・シャトー広場・センター広場 B1（青い斜線）・パビリオン・シャトー・写真美術館・BRICK END・ガーデンホール・タワー・ロビー・ツリー（星）・スタート地点を描き、現在地を金色の矢印（向きに合わせて回転）と視界の扇形で示す。
+  - ミニマップ（ラベル省略・`compact`）を HUD 左上に常時表示し、プレイ中に 0.1 秒ごとに更新する（写真モードでは非表示）。タップ／クリックで全体マップを開く。
+  - 全体マップは現在地のエリア名・サブ名・Zone、日本語ラベル、`N ↑`、50m スケールバーを表示する。ミニマップ・タッチの「地図」ボタン・デスクトップの `Tab` キー・一時停止メニューの「マップ」から開き、開いている間は散策と音声を一時停止し、閉じると元の画面へ戻る。
+- **検証・ドキュメント**（`tests/interaction.test.ts`・`scripts/mobile-smoke.mjs`・`package.json`・`README.md`・`docs/*`・`index.html`）:
+  - 単体テストを 5 件追加（アナログ移動の速度比例・向き・正規化、地図投影、`forwardVector`）。
+  - `scripts/mobile-smoke.mjs`（`npm run smoke:mobile`、26 項目）を追加し、`npm run verify` を `smoke` の次に `smoke:mobile` を通るよう変更した。証跡は `artifacts/mobile-smoke-report.json` と `artifacts/shots/mobile_*.png`。
+  - `window.__ew.getSnapshot()` に `touchMode` / `mapOpen` / `audioState` を追加した。
+  - `docs/MOBILE_MAP.md` を新規作成し、`SPEC.md` 第 27 章・`docs/MAP.md` 第 16 節・`docs/ROUTE.md` 第 12 節・`docs/RESEARCH.md` 第 15 章・`docs/FINAL_REPORT.md` 第 18 節・`README.md`・`index.html` を更新した。
+
+### 検証中に見つけて直した不具合
+
+- **iOS エミュレーションでのタッチ座標**: 当初 Pointer Events でスティックと見回しを実装したが、検証環境では CDP のタッチイベントから生成される pointer イベントの座標が 0 になり、見回しが効かなかった。iOS Safari でも確実に座標が取れる Touch Events（`changedTouches` / `identifier`）へ切り替え、スティックと見回しの両方を検証できるようにした。
+- **デスクトップの HUD ボタン**: デスクトップでも右上ボタンを表示すると Pointer Lock 中にクリックできず紛らわしいため、`.hud-buttons` は `body.touch-mode` のときだけ表示するようにした（デスクトップは `Esc`・`P`・`M`・`Tab` と一時停止メニュー）。
+- **地図ラベルの重なり**: 全体マップの中央で「時計広場」「坂道」「センター広場 B1」「タワー1階ロビー」のラベルが重なったため、ラベルの配置を調整し「坂道」ラベルを外した。モバイルではキャンバスを縦長比率にして余白を減らした。
+- **タッチ端末のエリア表示**: 右上ボタンと重なって「坂道のプロムナ…」と切れていたため、タッチ端末では主エリア名のみを表示し、ボタンのラベルを「停止」に短縮して余白を確保した。
+- **音声アンロックの順序**: `AudioEngine.startGame()` 内で `unlock()` を先に呼んでから `active = true` にするよう整理し、一時停止・非表示・フォーカス復帰時に `syncSchedule()` で予約時刻を補正するようにした。
+
+### 最終検証結果（R8.1）
+
+- `npm run verify`: **成功（exit 0）**、所要 **約 5 分 33 秒**。ログ: `artifacts/verify-mobile-map.log`
+  - `typecheck`: 成功
+  - `test`（vitest）: **17 / 17 成功**（既存 12 件＋ `tests/interaction.test.ts` 5 件）
+  - `build`: 成功（dist **1.52MB・10 ファイル**）
+  - `smoke`: **60 / 60 成功**（夜の明るさ・音・設定・終了/再開・エラー 0）
+  - `smoke:mobile`: **26 / 26 成功**（タッチモード・タイトル案内・HUD／スティック／ミニマップ表示・タップ開始で `AudioContext` が `running` になり BGM が鳴ること・スティック前進・画面ドラッグ見回し・ミニマップから全体マップを開いて現在地表示・停止/再開・写真モードと終了ボタン・ミュート・横向き 844×390 の配置・エラー／外部リクエスト 0）
+  - `traverse`: **8 / 8 成功**（**81 / 81 ウェイポイント・123 秒**、必須ゾーン A〜G、訪問エリア 13 種、エラー 0）
+  - `budget`: 高 **456 コール／726,541 三角形**、中 **456／726,541**、低 **229／347,699**（いずれも north_gate、R8 から変化なし）、テクスチャ概算 **30.41MB**、点光源 **22**、金色ポイント 36,782、きらめき 6,457、赤 274、エラー 0
+- 証跡: `artifacts/verify-mobile-map.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`、`artifacts/shots/mobile_title.png`・`mobile_playing.png`・`mobile_map.png`・`mobile_photo.png`・`mobile_landscape.png`
+
+### 残る作業・申し送り
+
+- **iPhone 実機確認**: 公開サイトを iPhone Safari で開き、タップ開始 → 左スティック移動・画面ドラッグ見回し → BGM が鳴ることを確認する。音が出ない場合はサイレントスイッチと音量を確認し、「音声をオンにする」をタップする（`docs/MOBILE_MAP.md` 第 6 節）。iOS Safari の Audio Session・画面ロック後の復帰は実機での確認が必要。
+- **タワー1階ロビー（R9）**: 引き続き R9 で再建する。
+- 地図のラベルは狭い画面で近接するため、必要に応じて実機で微調整する。地図は簡略化されたベクター地図で実物の正確な平面図ではない。
+- タッチ端末でも画質の初期値は「高」のまま。実機性能に応じて設定から中／低へ下げられる。

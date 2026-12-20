@@ -10,6 +10,7 @@ import { createWorld, type TimeOfDay, type World } from './world/world';
 import { loadHeroModels } from './world/models';
 import { HERO_VIEWS, START, EYE_HEIGHT, type ZoneId } from './world/layout';
 import { estimateTextureMemoryMB } from './world/textures';
+import { drawGardenMap, drawMinimap } from './ui/map';
 
 type Quality = 'high' | 'medium' | 'low';
 
@@ -101,6 +102,22 @@ async function boot(): Promise<void> {
   const helpModal = $<HTMLElement>('help-modal');
   const settingsModal = $<HTMLElement>('settings-modal');
   const creditsModal = $<HTMLElement>('credits-modal');
+  const mapModal = $<HTMLElement>('map-modal');
+  const mapCanvas = $<HTMLCanvasElement>('map-canvas');
+  const mapCurrent = $<HTMLParagraphElement>('map-current');
+  const minimapCanvas = $<HTMLCanvasElement>('minimap-canvas');
+  const btnMinimap = $<HTMLButtonElement>('btn-minimap');
+  const btnHudMap = $<HTMLButtonElement>('btn-hud-map');
+  const btnHudPause = $<HTMLButtonElement>('btn-hud-pause');
+  const btnHudPhoto = $<HTMLButtonElement>('btn-hud-photo');
+  const btnHudMute = $<HTMLButtonElement>('btn-hud-mute');
+  const btnPauseMap = $<HTMLButtonElement>('btn-pause-map');
+  const btnMapClose = $<HTMLButtonElement>('btn-map-close');
+  const btnAudioUnlock = $<HTMLButtonElement>('btn-audio-unlock');
+  const btnPhotoExit = $<HTMLButtonElement>('btn-photo-exit');
+  const titleHint = $<HTMLParagraphElement>('title-hint');
+  const joystick = $<HTMLDivElement>('joystick');
+  const joystickKnob = $<HTMLDivElement>('joystick-knob');
 
   let settings = loadSettings();
   let screen: 'title' | 'playing' | 'paused' | 'ended' = 'title';
@@ -116,6 +133,20 @@ async function boot(): Promise<void> {
   let debugCam: { x: number; y: number; z: number; yaw: number; pitch: number; fov?: number } | null = null;
   let elapsed = 0;
   let lastTime = performance.now();
+  let mapOpen = false;
+  let mapReturnScreen: 'playing' | 'paused' | null = null;
+  let touchMode = false;
+  const touchMove = { x: 0, y: 0 };
+  let joystickTouchId: number | null = null;
+  let lookTouchId: number | null = null;
+  let lastLookX = 0;
+  let lastLookY = 0;
+  let lastTouchAt = -1e9;
+  let minimapTimer = 0;
+  let audioUiTimer = 0;
+  let lastAreaName = '';
+  let lastZone: ZoneId | null = null;
+  const TOUCH_LOOK_SCALE = 1.9;
 
   // ---------- レンダラー・シーン ----------
   const renderer = new THREE.WebGLRenderer({
@@ -371,6 +402,44 @@ async function boot(): Promise<void> {
     muteBox.checked = settings.muted;
   }
 
+  // ---------- タッチ端末の判定と UI 文言 ----------
+  function detectTouchMode(): boolean {
+    try {
+      const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      const noHover = typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches;
+      const hasTouch = (navigator.maxTouchPoints ?? 0) > 0 || 'ontouchstart' in window;
+      return coarse || (hasTouch && noHover) || (hasTouch && 'ontouchstart' in window && navigator.maxTouchPoints > 0);
+    } catch {
+      return false;
+    }
+  }
+
+  function updatePhotoUi(): void {
+    btnHudPhoto.textContent = photoMode ? '写真終了' : '写真';
+    btnHudPhoto.setAttribute('aria-pressed', String(photoMode));
+    photoHint.textContent = touchMode ? '写真モード — 写真を終了で戻る' : '写真モード — P / Esc で戻る';
+    btnPhotoExit.classList.toggle('hidden', !(photoMode && touchMode));
+  }
+
+  function applyTouchMode(): void {
+    document.body.classList.toggle('touch-mode', touchMode);
+    titleHint.textContent = touchMode
+      ? 'タップで開始します。左スティックで歩き、画面ドラッグで見回します。右上のボタンで地図・写真・音・一時停止。'
+      : 'クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。';
+    lastAreaName = '';
+    updateHudButtons();
+    updatePhotoUi();
+  }
+
+  function enableTouchMode(): void {
+    if (touchMode) return;
+    touchMode = true;
+    applyTouchMode();
+  }
+
+  touchMode = detectTouchMode();
+  applyTouchMode();
+
   // ---------- 入力 ----------
   const keys = new Set<string>();
   const input: InputState = {
@@ -386,6 +455,8 @@ async function boot(): Promise<void> {
     standStill: false,
     mouseDX: 0,
     mouseDY: 0,
+    moveX: 0,
+    moveY: 0,
   };
 
   function syncInput(): void {
@@ -399,13 +470,18 @@ async function boot(): Promise<void> {
     input.turnRight = keys.has('KeyE');
     input.lookUp = keys.has('KeyR');
     input.lookDown = keys.has('KeyF');
+    input.moveX = touchMove.x;
+    input.moveY = touchMove.y;
   }
 
   function clearInput(): void {
     keys.clear();
+    resetJoystick();
     syncInput();
     input.mouseDX = 0;
     input.mouseDY = 0;
+    lookTouchId = null;
+    dragging = false;
   }
 
   function requestPointerLock(): void {
@@ -457,6 +533,8 @@ async function boot(): Promise<void> {
   });
   canvas.addEventListener('mousedown', (e) => {
     if (screen !== 'playing') return;
+    // タッチの直後にブラウザが合成する mousedown は無視する
+    if (performance.now() - lastTouchAt < 800) return;
     if (!pointerLocked) {
       if (!hasLockedOnce) {
         requestPointerLock();
@@ -470,7 +548,161 @@ async function boot(): Promise<void> {
     dragging = false;
   });
 
+  // ---------- タッチ操作（左スティック・画面ドラッグ・音声アンロック） ----------
+  function resetJoystick(): void {
+    joystickTouchId = null;
+    touchMove.x = 0;
+    touchMove.y = 0;
+    joystick.classList.remove('active');
+    joystickKnob.style.transform = 'translate(-50%, -50%)';
+    syncInput();
+  }
+
+  function updateJoystickFromTouch(t: Touch): void {
+    const rect = joystick.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = t.clientX - cx;
+    let dy = t.clientY - cy;
+    const maxR = Math.max(1, rect.width * 0.34);
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    touchMove.x = dx / maxR;
+    touchMove.y = -dy / maxR;
+    joystickKnob.style.transform = `translate(-50%, -50%) translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    syncInput();
+  }
+
+  function findTouch(list: TouchList, id: number): Touch | null {
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].identifier === id) return list[i];
+    }
+    return null;
+  }
+
+  // 左スティック（Touch Events。iOS Safari の座標が確実に取れる）
+  joystick.addEventListener(
+    'touchstart',
+    (e) => {
+      if (screen !== 'playing') return;
+      lastTouchAt = performance.now();
+      enableTouchMode();
+      if (joystickTouchId !== null) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      joystickTouchId = t.identifier;
+      joystick.classList.add('active');
+      updateJoystickFromTouch(t);
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    { passive: false },
+  );
+  joystick.addEventListener(
+    'touchmove',
+    (e) => {
+      if (joystickTouchId === null) return;
+      const t = findTouch(e.changedTouches, joystickTouchId);
+      if (t) updateJoystickFromTouch(t);
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  const endJoystickTouch = (e: TouchEvent): void => {
+    if (joystickTouchId === null) return;
+    if (findTouch(e.changedTouches, joystickTouchId)) resetJoystick();
+    e.preventDefault();
+  };
+  joystick.addEventListener('touchend', endJoystickTouch, { passive: false });
+  joystick.addEventListener('touchcancel', endJoystickTouch, { passive: false });
+  joystick.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // 画面ドラッグで見回す（見回し用の指とスティックの指を別々に追跡する）
+  canvas.addEventListener(
+    'touchstart',
+    (e) => {
+      if (screen !== 'playing') return;
+      lastTouchAt = performance.now();
+      enableTouchMode();
+      if (lookTouchId === null) {
+        const t = e.changedTouches[0];
+        if (t) {
+          lookTouchId = t.identifier;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  canvas.addEventListener(
+    'touchmove',
+    (e) => {
+      if (screen === 'playing' && lookTouchId !== null) {
+        const t = findTouch(e.changedTouches, lookTouchId);
+        if (t) {
+          const dx = t.clientX - lastLookX;
+          const dy = t.clientY - lastLookY;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+          input.mouseDX += dx * TOUCH_LOOK_SCALE;
+          input.mouseDY += dy * TOUCH_LOOK_SCALE;
+        }
+      }
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  const endTouchLook = (e: TouchEvent): void => {
+    if (lookTouchId === null) return;
+    if (findTouch(e.changedTouches, lookTouchId)) lookTouchId = null;
+    e.preventDefault();
+  };
+  canvas.addEventListener('touchend', endTouchLook, { passive: false });
+  canvas.addEventListener('touchcancel', endTouchLook, { passive: false });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // 最初のユーザー操作で iOS 向けの音声アンロックを同期的に実行する
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType === 'touch') {
+        lastTouchAt = performance.now();
+        enableTouchMode();
+      }
+      audio.unlock();
+    },
+    { capture: true, passive: true },
+  );
+  window.addEventListener(
+    'touchstart',
+    () => {
+      enableTouchMode();
+      audio.unlock();
+    },
+    { capture: true, passive: true },
+  );
+
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' || e.code === 'Tab') {
+      if (!mapModal.classList.contains('hidden')) {
+        if (e.code === 'Escape' || e.code === 'Tab') {
+          closeMap();
+          e.preventDefault();
+        }
+        return;
+      }
+      if (e.code === 'Tab' && screen === 'playing' && helpModal.classList.contains('hidden') && settingsModal.classList.contains('hidden') && creditsModal.classList.contains('hidden')) {
+        e.preventDefault();
+        openMap();
+        return;
+      }
+    }
     if (e.code === 'Escape') {
       if (!helpModal.classList.contains('hidden')) {
         hideModal(helpModal);
@@ -550,6 +782,7 @@ async function boot(): Promise<void> {
     } else {
       hide(photoHint);
     }
+    updatePhotoUi();
   }
 
   function showToast(text: string, ms = 2600): void {
@@ -568,7 +801,71 @@ async function boot(): Promise<void> {
     applyAudioSettings();
     saveSettings(settings);
     updateSettingsUi();
-    showToast(settings.muted ? 'ミュートしました（M で解除）' : 'ミュートを解除しました');
+    updateHudButtons();
+    showToast(settings.muted ? 'ミュートしました（音ボタン / M で解除）' : 'ミュートを解除しました');
+  }
+
+  function updateHudButtons(): void {
+    btnHudMute.textContent = settings.muted ? '音 OFF' : '音 ON';
+    btnHudMute.setAttribute('aria-pressed', String(settings.muted));
+    btnHudPause.textContent = touchMode ? '停止' : '一時停止';
+    btnHudPause.setAttribute('aria-label', touchMode ? '一時停止' : '一時停止（Esc）');
+    updatePhotoUi();
+  }
+
+  function updateAudioUi(): void {
+    const showPrompt = audio.needsGesture && (screen === 'playing' || screen === 'paused');
+    btnAudioUnlock.classList.toggle('hidden', !showPrompt);
+  }
+
+  // ---------- マップ ----------
+  function updateMapOverlay(): void {
+    const snap = controller.snapshot();
+    const areaText = snap.area.sub ? `${snap.area.name} — ${snap.area.sub}` : snap.area.name;
+    mapCurrent.textContent = `現在地: ${areaText}（Zone ${snap.zone}）`;
+    drawGardenMap(mapCanvas, { x: snap.x, z: snap.z, yaw: snap.yaw, zone: snap.zone });
+  }
+
+  function openMap(): void {
+    if (mapOpen) return;
+    if (screen !== 'playing' && screen !== 'paused') return;
+    mapReturnScreen = screen;
+    mapOpen = true;
+    if (screen === 'playing') {
+      screen = 'paused';
+      clearInput();
+      audio.setPaused(true);
+      if (document.pointerLockElement === canvas) {
+        try {
+          document.exitPointerLock();
+        } catch {
+          /* noop */
+        }
+      }
+      if (photoMode) setPhotoMode(false);
+      updateAudioUi();
+    }
+    show(mapModal);
+    // モーダルを表示してレイアウトが確定してから描画する
+    window.requestAnimationFrame(() => {
+      if (mapOpen) updateMapOverlay();
+    });
+  }
+
+  function closeMap(): void {
+    if (!mapOpen) return;
+    mapOpen = false;
+    hide(mapModal);
+    const ret = mapReturnScreen;
+    mapReturnScreen = null;
+    if (ret === 'playing') {
+      screen = 'playing';
+      audio.setPaused(false);
+      void audio.resumeIfNeeded();
+      requestPointerLock();
+      minimapTimer = 1;
+      updateAudioUi();
+    }
   }
 
   function heroIndexFromKey(code: string): number | null {
@@ -592,10 +889,14 @@ async function boot(): Promise<void> {
   }
 
   async function startGame(fresh = false): Promise<void> {
+    audio.unlock();
     if (fresh) {
       controller.reset(START.x, START.z, START.yaw, START.pitch);
       audio.restart();
     }
+    mapOpen = false;
+    mapReturnScreen = null;
+    hide(mapModal);
     hide(titleScreen);
     hide(pauseScreen);
     hide(endScreen);
@@ -614,7 +915,11 @@ async function boot(): Promise<void> {
     audio.setPaused(false);
     await audio.startGame();
     audio.setZone(controller.snapshot().zone);
+    updateHudButtons();
+    updateAudioUi();
+    minimapTimer = 1;
     requestPointerLock();
+    if (touchMode) showToast('左スティックで歩く・画面ドラッグで見回す', 3200);
   }
 
   function pauseGame(): void {
@@ -631,14 +936,18 @@ async function boot(): Promise<void> {
       }
     }
     if (photoMode) setPhotoMode(false);
+    updateAudioUi();
   }
 
   async function resumeGame(): Promise<void> {
     if (screen !== 'paused') return;
+    audio.unlock();
     hide(pauseScreen);
     screen = 'playing';
     audio.setPaused(false);
     await audio.resumeIfNeeded();
+    updateAudioUi();
+    minimapTimer = 1;
     requestPointerLock();
   }
 
@@ -647,11 +956,15 @@ async function boot(): Promise<void> {
     clearInput();
     audio.stopGame();
     if (photoMode) setPhotoMode(false);
+    mapOpen = false;
+    mapReturnScreen = null;
+    hide(mapModal);
     hide(pauseScreen);
     hide(endScreen);
     hide(hud);
     show(titleScreen);
     controller.reset(START.x, START.z, START.yaw, START.pitch);
+    updateAudioUi();
     if (document.pointerLockElement === canvas) {
       try {
         document.exitPointerLock();
@@ -666,9 +979,13 @@ async function boot(): Promise<void> {
     clearInput();
     audio.stopGame();
     if (photoMode) setPhotoMode(false);
+    mapOpen = false;
+    mapReturnScreen = null;
+    hide(mapModal);
     hide(pauseScreen);
     hide(hud);
     show(endScreen);
+    updateAudioUi();
     if (document.pointerLockElement === canvas) {
       try {
         document.exitPointerLock();
@@ -679,12 +996,14 @@ async function boot(): Promise<void> {
   }
 
   $<HTMLButtonElement>('btn-start').addEventListener('click', () => {
+    audio.unlock();
     void startGame(true);
   });
   $<HTMLButtonElement>('btn-help').addEventListener('click', () => openModal(helpModal));
   $<HTMLButtonElement>('btn-settings').addEventListener('click', () => openModal(settingsModal));
   $<HTMLButtonElement>('btn-credits').addEventListener('click', () => openModal(creditsModal));
   $<HTMLButtonElement>('btn-resume').addEventListener('click', () => void resumeGame());
+  $<HTMLButtonElement>('btn-pause-map').addEventListener('click', () => openMap());
   $<HTMLButtonElement>('btn-pause-help').addEventListener('click', () => openModal(helpModal));
   $<HTMLButtonElement>('btn-pause-settings').addEventListener('click', () => openModal(settingsModal));
   $<HTMLButtonElement>('btn-pause-credits').addEventListener('click', () => openModal(creditsModal));
@@ -692,6 +1011,27 @@ async function boot(): Promise<void> {
   $<HTMLButtonElement>('btn-end').addEventListener('click', () => endGame());
   $<HTMLButtonElement>('btn-restart').addEventListener('click', () => void startGame(true));
   $<HTMLButtonElement>('btn-end-title').addEventListener('click', () => goToTitle());
+  // HUD のボタン（タッチ・マウス共用）
+  btnMinimap.addEventListener('click', () => openMap());
+  btnHudMap.addEventListener('click', () => openMap());
+  btnHudPause.addEventListener('click', () => {
+    if (screen === 'playing') pauseGame();
+  });
+  btnHudPhoto.addEventListener('click', () => {
+    if (screen !== 'playing') return;
+    setPhotoMode(!photoMode);
+  });
+  btnPhotoExit.addEventListener('click', () => {
+    if (photoMode) setPhotoMode(false);
+  });
+  btnHudMute.addEventListener('click', () => {
+    if (screen === 'title' || screen === 'ended') return;
+    toggleMute();
+  });
+  btnMapClose.addEventListener('click', () => closeMap());
+  btnAudioUnlock.addEventListener('click', () => {
+    void audio.unlockAndResume().then(() => updateAudioUi());
+  });
 
   // ---------- 設定 UI ----------
   const setFov = $<HTMLInputElement>('set-fov');
@@ -762,19 +1102,30 @@ async function boot(): Promise<void> {
     applyAudioSettings();
     saveSettings(settings);
     updateSettingsUi();
+    updateHudButtons();
   });
 
   // ---------- タブ切替・可視状態 ----------
+  const resumeAudioFromBackground = (): void => {
+    if (!audio.isStarted) return;
+    if (screen === 'playing' || screen === 'paused') {
+      void audio.resume().then(() => updateAudioUi());
+    }
+  };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       void audio.suspend();
-    } else if (audio.isStarted) {
-      void audio.resume();
+    } else {
+      resumeAudioFromBackground();
     }
   });
+  window.addEventListener('focus', resumeAudioFromBackground);
+  window.addEventListener('pageshow', resumeAudioFromBackground);
 
   // ---------- 初期化 ----------
   updateSettingsUi();
+  updateHudButtons();
+  updateAudioUi();
   applyRendererSize();
   applyQuality();
   applyFov();
@@ -782,7 +1133,17 @@ async function boot(): Promise<void> {
 
   // 描写支援（検証・写真撮影用の読み取り/補助 API）
   interface DebugApi {
-    getSnapshot(): PlayerSnapshot & { screen: string; photoMode: boolean; pointerLocked: boolean; fov: number; timeOfDay: TimeOfDay; quality: Quality };
+    getSnapshot(): PlayerSnapshot & {
+      screen: string;
+      photoMode: boolean;
+      pointerLocked: boolean;
+      fov: number;
+      timeOfDay: TimeOfDay;
+      quality: Quality;
+      touchMode: boolean;
+      mapOpen: boolean;
+      audioState: string;
+    };
     getHeroViews(): typeof HERO_VIEWS;
     jumpHero(index: number): void;
     teleport(x: number, z: number, yawDeg?: number, pitchDeg?: number): void;
@@ -818,7 +1179,18 @@ async function boot(): Promise<void> {
   const debugApi: DebugApi = {
     getSnapshot() {
       const snap = controller.snapshot();
-      return { ...snap, screen, photoMode, pointerLocked, fov: camera.fov, timeOfDay: settings.timeOfDay, quality: settings.quality };
+      return {
+        ...snap,
+        screen,
+        photoMode,
+        pointerLocked,
+        fov: camera.fov,
+        timeOfDay: settings.timeOfDay,
+        quality: settings.quality,
+        touchMode,
+        mapOpen,
+        audioState: audio.state,
+      };
     },
     getHeroViews: () => HERO_VIEWS,
     jumpHero: (index) => jumpToHero(index),
@@ -968,12 +1340,10 @@ async function boot(): Promise<void> {
   camera.position.set(attract.x, attract.y, attract.z);
   camera.rotation.set((attract.pitch * Math.PI) / 180, (-attract.yaw * Math.PI) / 180, 0, 'YXZ');
 
-  let lastAreaName = '';
-  let lastZone: ZoneId | null = null;
   let frames = 0;
 
   function updateHud(snap: PlayerSnapshot): void {
-    const label = snap.area.sub ? `${snap.area.name} — ${snap.area.sub}` : snap.area.name;
+    const label = touchMode ? snap.area.name : snap.area.sub ? `${snap.area.name} — ${snap.area.sub}` : snap.area.name;
     if (label !== lastAreaName) {
       lastAreaName = label;
       areaLabel.textContent = label;
@@ -992,6 +1362,11 @@ async function boot(): Promise<void> {
 
     world.update(dt, elapsed);
     audio.update(dt);
+    audioUiTimer += rawDt;
+    if (audioUiTimer >= 0.4) {
+      audioUiTimer = 0;
+      updateAudioUi();
+    }
 
     if (screen === 'playing') {
       controller.update(dt * playerTimeScale, input, { sensitivity: settings.sensitivity, fov: settings.fov });
@@ -1012,6 +1387,13 @@ async function boot(): Promise<void> {
         camera.updateProjectionMatrix();
       }
       updateHud(snap);
+      if (!photoMode) {
+        minimapTimer += rawDt;
+        if (minimapTimer >= 0.1) {
+          minimapTimer = 0;
+          drawMinimap(minimapCanvas, { x: snap.x, z: snap.z, yaw: snap.yaw, zone: snap.zone });
+        }
+      }
     } else if (screen === 'paused') {
       // 一時停止中はカメラを保持
     } else {

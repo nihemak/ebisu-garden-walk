@@ -11,10 +11,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:mobile": "node scripts/mobile-smoke.mjs",
     "traverse": "node scripts/traverse.mjs",
     "budget": "node scripts/budget.mjs",
     "build:models": "blender --background --python scripts/blender/build_assets.py",
-    "verify": "npm run typecheck && npm run test && npm run build && npm run smoke && npm run traverse && npm run budget"
+    "verify": "npm run typecheck && npm run test && npm run build && npm run smoke && npm run smoke:mobile && npm run traverse && npm run budget"
   },
   "dependencies": {
     "three": "^0.187.0"
