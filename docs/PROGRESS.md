@@ -998,4 +998,7 @@
 - `vite.config.ts` の `base: './'` により、サブパス（`/ebisu-garden-walk/`）配信でも JS・CSS・GLB が相対パスで解決される。`dist/` はコミットしない。
 - 公開 URL: <https://nihemak.github.io/ebisu-garden-walk/>
 - 手順・確認チェックリスト・トラブルシューティングは `docs/DEPLOY.md` に記録した。README に公開 URL とデプロイ節を追記し、ディレクトリ構成・ドキュメント一覧を更新した（あわせて README の古い点光源 18・ウェイポイント 67 の記載を R8 時点の 22・81 に更新）。
-- 初回の Actions（run #1）で `actions/configure-pages@v5` の `enablement: true` が `HttpError: Resource not accessible by integration`（Pages サイト作成権限なし）で失敗した。`GITHUB_TOKEN` では Pages を自動作成できないため、`enablement: true` を外して Settings → Pages → Source を「GitHub Actions」に手動設定する運用に変更した。
+- 初回の Actions（run #1）で `actions/configure-pages` の `enablement: true` が `HttpError: Resource not accessible by integration`（Pages サイト作成権限なし）で失敗した。`GITHUB_TOKEN` では Pages を自動作成できないため、`enablement: true` を外して Settings → Pages → Source を「GitHub Actions」に手動設定する運用に変更した。
+- ユーザーが Settings → Pages → Source を「GitHub Actions」に設定したあと、空コミットで再実行して Actions が成功し、<https://nihemak.github.io/ebisu-garden-walk/> が公開された（HTTP 200）。
+- ワークフローの各アクションを最新メジャー（`actions/checkout@v7`・`actions/setup-node@v7`・`actions/configure-pages@v6`・`actions/upload-pages-artifact@v5`・`actions/deploy-pages@v5`）へ更新し、Node 20 非推奨の警告を解消した（再実行も成功・約 59 秒）。
+- 公開 URL をヘッドレス Chromium で確認: タイトル画面・散策開始・HUD・前進が動作し、リクエスト 10 件（HTML・JS・CSS・GLB 7 種）はすべて同一オリジン、外部リクエスト 0・失敗リクエスト 0・コンソール/ページエラー 0。
