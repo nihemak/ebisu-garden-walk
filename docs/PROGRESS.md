@@ -1002,3 +1002,9 @@
 - ユーザーが Settings → Pages → Source を「GitHub Actions」に設定したあと、空コミットで再実行して Actions が成功し、<https://nihemak.github.io/ebisu-garden-walk/> が公開された（HTTP 200）。
 - ワークフローの各アクションを最新メジャー（`actions/checkout@v7`・`actions/setup-node@v7`・`actions/configure-pages@v6`・`actions/upload-pages-artifact@v5`・`actions/deploy-pages@v5`）へ更新し、Node 20 非推奨の警告を解消した（再実行も成功・約 59 秒）。
 - 公開 URL をヘッドレス Chromium で確認: タイトル画面・散策開始・HUD・前進が動作し、リクエスト 10 件（HTML・JS・CSS・GLB 7 種）はすべて同一オリジン、外部リクエスト 0・失敗リクエスト 0・コンソール/ページエラー 0。
+
+## 2026-12-20 README の整理（GitHub プレビューの詰まり解消）
+
+- GitHub のプレビューで README が縦に詰まって見える問題に対応し、README を「見どころが伝わる簡潔な案内ページ」へ組み替えた（詳細は `docs/` に集約する方針）。
+- 冒頭の超長文パラグラフと R3〜R8 の長い箇条書きを、短いリード文・6 つの見どころ・版ごとの 1 行表（詳細リンク付き）に置き換えた。ゾーン A〜G の表も 1 行要約に短縮し、操作表・起動と検証・公開（GitHub Pages）・技術メモ・ディレクトリ構成・ドキュメント一覧・扱いのルールを簡潔に再構成した。
+- あわせて古い数値を R8 時点へ更新した（高 456／低 229 コール、三角形最大 726,541、点光源 22、粉雪 1,400 粒、81 ウェイポイント）。相対リンクはすべて実在ファイルを指すことを確認した。
