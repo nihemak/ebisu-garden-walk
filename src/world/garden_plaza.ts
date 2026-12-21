@@ -42,6 +42,96 @@ function archY(t: number): number {
   return SPRING + VAULT_RISE * Math.sqrt(k);
 }
 
+/**
+ * R8.6: 大屋根用のガラスシェーダー。
+ * 透明な青緑のガラス本体に、フレネル反射・夜の街の映り込み・汚れ・雨筋・霜・弱いスペキュラを重ねる。
+ * premultipliedAlpha で「背景を trans の割合で透過しつつ、反射は加算する」ガラスの見え方にする。
+ */
+function createVaultGlassMaterial(
+  env: THREE.Texture,
+  map: THREE.Texture,
+  tint: string,
+  reflect = 1.0,
+  opacity = 0.3,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: map },
+      uEnv: { value: env },
+      uTint: { value: new THREE.Color(tint) },
+      uReflect: { value: reflect },
+      uOpacity: { value: opacity },
+    },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    premultipliedAlpha: true,
+    vertexShader: `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec2 vUv;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      uniform sampler2D uEnv;
+      uniform vec3 uTint;
+      uniform float uReflect;
+      uniform float uOpacity;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec2 vUv;
+      const float PI = 3.14159265359;
+      vec2 equirectUv(vec3 dir) {
+        float u = atan(dir.z, dir.x) / (2.0 * PI) + 0.5;
+        float v = asin(clamp(dir.y, -1.0, 1.0)) / PI + 0.5;
+        return vec2(u, v);
+      }
+      // 反射をわずかにぼかす（ガラスの粗さ・油膜・雨筋の広がりを表現）
+      vec3 sampleEnv(vec3 dir) {
+        vec2 uv = equirectUv(dir);
+        vec3 c = texture2D(uEnv, uv).rgb * 0.4;
+        c += texture2D(uEnv, uv + vec2(0.010, 0.004)).rgb * 0.15;
+        c += texture2D(uEnv, uv + vec2(-0.010, 0.004)).rgb * 0.15;
+        c += texture2D(uEnv, uv + vec2(0.004, -0.010)).rgb * 0.15;
+        c += texture2D(uEnv, uv + vec2(-0.004, -0.010)).rgb * 0.15;
+        return c;
+      }
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        if (!gl_FrontFacing) N = -N;
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 dirtTex = texture2D(uMap, vUv).rgb;
+        float lum = dot(dirtTex, vec3(0.299, 0.587, 0.114));
+        float dirt = clamp(1.0 - lum, 0.0, 1.0);
+        float frost = smoothstep(0.86, 0.98, lum);
+        // ガラスの微妙な反り・雨筋で映り込みを少し揺らす
+        float rip = sin(vUv.x * 43.0 + vUv.y * 17.0) * 0.006 + sin(vUv.x * 19.0 - vUv.y * 31.0) * 0.004;
+        vec3 n2 = normalize(N + vec3(rip, rip * 0.6, rip * 0.3));
+        vec3 R = reflect(-V, n2);
+        R.y = max(R.y, 0.06);
+        vec3 env = sampleEnv(R);
+        float cosT = clamp(dot(N, V), 0.0, 1.0);
+        float fres = 0.035 + 0.965 * pow(1.0 - cosT, 5.0);
+        vec3 body = uTint * mix(0.65, 1.25, lum);
+        float trans = clamp(uOpacity + dirt * 0.12 + fres * 0.14, 0.12, 0.62);
+        vec3 refl = env * (0.42 + 0.9 * fres) * mix(1.0, 0.82, dirt) * uReflect;
+        refl += vec3(0.22, 0.27, 0.32) * frost * 0.55;
+        vec3 H = normalize(V + normalize(vec3(-0.35, 0.85, 0.38)));
+        refl += vec3(0.52, 0.64, 0.82) * pow(max(dot(n2, H), 0.0), 160.0) * 0.45;
+        vec3 col = body * trans + refl;
+        gl_FragColor = vec4(col, trans);
+      }
+    `,
+  });
+}
+
 /** Zone F3: ガーデンプレイス全体の舗装（坂道・センター広場の開口部付き）とセンター広場 B1・大屋根・シャンデリア */
 export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   const { scene, collision, mats, tex } = ctx;
@@ -118,7 +208,29 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     floorTex.wrapT = THREE.RepeatWrapping;
     floorTex.repeat.set(0.42, 0.42);
     floorTex.needsUpdate = true;
-    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, color: '#f0e3c9', roughness: 0.55, metalness: 0.08, emissive: '#5c452b', emissiveIntensity: 0.25 });
+    const floorNormal = tex.stonePavingNormal.clone();
+    floorNormal.wrapS = THREE.RepeatWrapping;
+    floorNormal.wrapT = THREE.RepeatWrapping;
+    floorNormal.repeat.set(0.42, 0.42);
+    floorNormal.needsUpdate = true;
+    const floorRough = tex.stonePavingRoughness.clone();
+    floorRough.wrapS = THREE.RepeatWrapping;
+    floorRough.wrapT = THREE.RepeatWrapping;
+    floorRough.repeat.set(0.42, 0.42);
+    floorRough.needsUpdate = true;
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: floorTex,
+      normalMap: floorNormal,
+      roughnessMap: floorRough,
+      color: '#d9c8ac',
+      roughness: 1.0,
+      metalness: 0.08,
+      normalScale: new THREE.Vector2(0.72, 0.72),
+      envMap: tex.nightEnv,
+      envMapIntensity: 0.5,
+      emissive: '#4b3a26',
+      emissiveIntensity: 0.08,
+    });
     const floor = new THREE.Mesh(geo, floorMat);
     floor.position.y = B1 + 0.02;
     floor.name = 'center-court-floor';
@@ -444,18 +556,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const glassMat = new THREE.MeshStandardMaterial({
-      map: tex.vaultGlass,
-      color: '#aecbd9',
-      roughness: 0.07,
-      metalness: 0.26,
-      transparent: true,
-      opacity: 0.32,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      emissive: '#2a5069',
-      emissiveIntensity: 0.28,
-    });
+    const glassMat = createVaultGlassMaterial(tex.nightEnv, tex.vaultGlass, '#2b5662', 1.0, 0.3);
     const vault = new THREE.Mesh(geo, glassMat);
     vault.name = 'center-plaza-vault-glass';
     scene.add(vault);
@@ -569,17 +670,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   }
 
   // ガラスの妻壁（北西端と南東端）: 中央に坂道 / スロープの入口開口を空けたアーチ壁
-  const glassEndMat = new THREE.MeshStandardMaterial({
-    color: '#7fa9b0',
-    roughness: 0.08,
-    metalness: 0.2,
-    transparent: true,
-    opacity: 0.25,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    emissive: '#3a6d77',
-    emissiveIntensity: 0.36,
-  });
+  const glassEndMat = createVaultGlassMaterial(tex.nightEnv, tex.vaultGlass, '#315d68', 0.9, 0.26);
   const addEndRib = (center: Vec2): void => {
     const wdir = { x: qn.x, z: qn.z };
     const segGeo = new THREE.BoxGeometry(1, 0.34, 0.5);
@@ -610,12 +701,17 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     const addPiece = (t0: number, t1: number, bottomAt: (t: number) => number): void => {
       const steps = 18;
       const pos: number[] = [];
+      const uvs: number[] = [];
       const idx: number[] = [];
       for (let i = 0; i <= steps; i++) {
         const t = t0 + ((t1 - t0) * i) / steps;
         const x = center.x + wdir.x * t;
         const z = center.z + wdir.z * t;
-        pos.push(x, bottomAt(t), z, x, archY(t), z);
+        const yb = bottomAt(t);
+        const yt = archY(t);
+        pos.push(x, yb, z, x, yt, z);
+        const u = ((t + HALF_W) / (2 * HALF_W)) * 3;
+        uvs.push(u, Math.max(0, Math.min(1, (yb - SPRING) / VAULT_RISE)), u, Math.max(0, Math.min(1, (yt - SPRING) / VAULT_RISE)));
       }
       for (let i = 0; i < steps; i++) {
         const a = i * 2;
@@ -623,6 +719,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setIndex(idx);
       geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, glassEndMat);

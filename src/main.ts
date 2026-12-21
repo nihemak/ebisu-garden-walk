@@ -225,7 +225,7 @@ async function boot(): Promise<void> {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // 夜の街と館内が暗くつぶれないよう、露出をやや明るめに設定する
-  renderer.toneMappingExposure = 1.27;
+  renderer.toneMappingExposure = 1.18;
   renderer.setClearColor('#050912', 1);
   // ポストプロセス（ブルーム）で複数パスを描くため、描画統計はフレームごとに手動リセットする
   renderer.info.autoReset = false;

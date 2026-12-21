@@ -13,6 +13,14 @@ import {
   makeShopFrontTexture,
   makeVaultGlassTexture,
   makePromenadePavingTexture,
+  makePromenadePavingNormal,
+  makePromenadePavingRoughness,
+  makeStonePavingTexture,
+  makeStonePavingNormal,
+  makeStonePavingRoughness,
+  makeCarpetTexture,
+  makeCarpetNormal,
+  makeNightEnvironmentTexture,
 } from './textures';
 
 export interface WorldTextures {
@@ -24,6 +32,13 @@ export interface WorldTextures {
   stoneBlock: THREE.CanvasTexture;
   vaultGlass: THREE.CanvasTexture;
   promenadePaving: THREE.CanvasTexture;
+  promenadePavingNormal: THREE.CanvasTexture;
+  promenadePavingRoughness: THREE.CanvasTexture;
+  stonePavingNormal: THREE.CanvasTexture;
+  stonePavingRoughness: THREE.CanvasTexture;
+  carpet: THREE.CanvasTexture;
+  carpetNormal: THREE.CanvasTexture;
+  nightEnv: THREE.CanvasTexture;
   windowWarm: THREE.CanvasTexture;
   windowWarm2: THREE.CanvasTexture;
   windowCool: THREE.CanvasTexture;
@@ -64,45 +79,8 @@ export function createWorldTextures(): WorldTextures {
   // 赤レンガ調の扇状（ファン）コブル舗装（R2: 動画のガーデンプレイス舗装に合わせて刷新）
   const brickPaving = makeFanCobbleTexture();
   const brickWall = makeBrickTexture(['#7d4634', '#8f523c', '#6f3d2e', '#955a42'], '#40342e', 31, 'wall');
-  // R5: 石畳に石ごとの色むら・汚れ・霜の粒を加える
-  const stonePaving = makeCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#332f2a';
-    ctx.fillRect(0, 0, w, h);
-    const n = 4;
-    const s = w / n;
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        const k = (i * 7 + j * 13) % 11;
-        const v = 0.88 + k * 0.011;
-        const warm = (i + j) % 3 === 0 ? 1.05 : 1.0;
-        const cool = (i * 3 + j) % 5 === 0 ? 0.94 : 1.0;
-        ctx.fillStyle = `rgb(${Math.round(166 * v * warm * cool)},${Math.round(152 * v)},${Math.round(128 * v * cool)})`;
-        ctx.fillRect(i * s + 2, j * s + 2, s - 4, s - 4);
-        // 石の上端のハイライトと下端の影
-        ctx.fillStyle = 'rgba(255,245,225,0.07)';
-        ctx.fillRect(i * s + 2, j * s + 2, s - 4, 2);
-        ctx.fillStyle = 'rgba(20,16,12,0.10)';
-        ctx.fillRect(i * s + 2, j * s + s - 4, s - 4, 2);
-        // 石目のにじみ（小さな染み）
-        if ((i * 5 + j * 3) % 4 === 0) {
-          ctx.fillStyle = 'rgba(46,36,26,0.10)';
-          ctx.beginPath();
-          ctx.ellipse(i * s + s * (0.3 + 0.2 * ((k % 3) / 2)), j * s + s * 0.62, s * 0.28, s * 0.16, 0.4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-    // 汚れと霜の粒
-    for (let q = 0; q < 500; q++) {
-      const r = (q * 37) % 100;
-      if (r < 55) ctx.fillStyle = 'rgba(18,14,10,0.10)';
-      else if (r < 88) ctx.fillStyle = 'rgba(255,246,228,0.05)';
-      else ctx.fillStyle = 'rgba(222,234,248,0.16)';
-      const x = ((q * 73) % 256);
-      const y = ((q * 151 + 17) % 256);
-      ctx.fillRect(x, y, 2, 2);
-    }
-  });
+  // R8.6: 石畳は専用のカラーテクスチャに（法線・粗さマップは下で別途生成）
+  const stonePaving = makeStonePavingTexture();
   const stoneBlock = makeStoneBlockTexture();
   const vaultGlass = makeVaultGlassTexture();
   vaultGlass.wrapS = THREE.RepeatWrapping;
@@ -112,6 +90,17 @@ export function createWorldTextures(): WorldTextures {
   promenadePaving.wrapS = THREE.RepeatWrapping;
   promenadePaving.wrapT = THREE.RepeatWrapping;
   promenadePaving.needsUpdate = true;
+  const promenadePavingNormal = makePromenadePavingNormal();
+  const promenadePavingRoughness = makePromenadePavingRoughness();
+  const stonePavingNormal = makeStonePavingNormal();
+  const stonePavingRoughness = makeStonePavingRoughness();
+  const carpet = makeCarpetTexture();
+  const carpetNormal = makeCarpetNormal();
+  const nightEnv = makeNightEnvironmentTexture();
+  nightEnv.mapping = THREE.EquirectangularReflectionMapping;
+  nightEnv.wrapS = THREE.RepeatWrapping;
+  nightEnv.wrapT = THREE.ClampToEdgeWrapping;
+  nightEnv.needsUpdate = true;
   const windowWarm = makeInteriorWindowTexture('warm');
   const windowWarm2 = makeInteriorWindowTexture('warm2');
   const windowCool = makeInteriorWindowTexture('cool');
@@ -304,6 +293,13 @@ export function createWorldTextures(): WorldTextures {
     stoneBlock,
     vaultGlass,
     promenadePaving,
+    promenadePavingNormal,
+    promenadePavingRoughness,
+    stonePavingNormal,
+    stonePavingRoughness,
+    carpet,
+    carpetNormal,
+    nightEnv,
     windowWarm,
     windowWarm2,
     windowCool,
@@ -352,9 +348,9 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     stone: get('stone', () => stdDS('#b7aa93', 0.88)),
     stoneDark: get('stoneDark', () => stdDS('#5d564b', 0.9)),
     stoneLight: get('stoneLight', () => stdDS('#d6cbb5', 0.82)),
-    metalDark: get('metalDark', () => stdDS('#242b34', 0.45, 0.7)),
-    metalLight: get('metalLight', () => stdDS('#8d949c', 0.35, 0.75)),
-    metalBrass: get('metalBrass', () => stdDS('#b08a4a', 0.4, 0.65)),
+    metalDark: get('metalDark', () => stdDS('#242b34', 0.4, 0.78, { envMap: tex.nightEnv, envMapIntensity: 0.45 })),
+    metalLight: get('metalLight', () => stdDS('#8d949c', 0.3, 0.82, { envMap: tex.nightEnv, envMapIntensity: 0.7 })),
+    metalBrass: get('metalBrass', () => stdDS('#b98f4b', 0.28, 0.82, { envMap: tex.nightEnv, envMapIntensity: 0.9 })),
     wood: get('wood', () => stdDS('#6a4527', 0.85)),
     woodDark: get('woodDark', () => stdDS('#3a2a1c', 0.9)),
     roofDark: get('roofDark', () => stdDS('#2b2f38', 0.7)),
@@ -367,10 +363,10 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     pinkStone: get('pinkStone', () => stdDS('#b25c67', 0.84, 0.02, { emissive: '#4b1e29', emissiveIntensity: 0.28 })),
     brick: get('brick', () => stdDS('#854531', 0.93)),
     brickDark: get('brickDark', () => stdDS('#5f3025', 0.95)),
-    glassTint: get('glassTint', () => new THREE.MeshStandardMaterial({ color: '#9cc4dd', roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })),
+    glassTint: get('glassTint', () => new THREE.MeshStandardMaterial({ color: '#9cc4dd', roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, envMap: tex.nightEnv, envMapIntensity: 0.7 })),
     glassDark: get('glassDark', () => new THREE.MeshStandardMaterial({ color: '#182331', roughness: 0.2, metalness: 0.4, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })),
-    glassRoof: get('glassRoof', () => new THREE.MeshStandardMaterial({ color: '#a9c9e8', roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide, emissive: '#2a4666', emissiveIntensity: 0.5 })),
-    tealMetal: get('tealMetal', () => stdDS('#1c525d', 0.5, 0.38, { emissive: '#0f2e36', emissiveIntensity: 0.55 })),
+    glassRoof: get('glassRoof', () => new THREE.MeshStandardMaterial({ color: '#a9c9e8', roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide, emissive: '#2a4666', emissiveIntensity: 0.5, envMap: tex.nightEnv, envMapIntensity: 0.9 })),
+    tealMetal: get('tealMetal', () => stdDS('#1c525d', 0.42, 0.45, { emissive: '#0f2e36', emissiveIntensity: 0.45, envMap: tex.nightEnv, envMapIntensity: 0.4 })),
     // 動画を参考にした創作ポスター・路線図の自己発光パネル（低画質では非表示）
     // 発光・灯り（MeshBasic で夜を照らす）
     glowWarm: get('glowWarm', () => basic('#ffd08a')),
@@ -384,7 +380,7 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     // テクスチャ素材
     brickPaving: get('brickPaving', () => new THREE.MeshStandardMaterial({ map: tex.brickPaving, roughness: 0.9 })),
     brickWall: get('brickWall', () => new THREE.MeshStandardMaterial({ map: tex.brickWall, roughness: 0.92, side: THREE.DoubleSide })),
-    stonePaving: get('stonePaving', () => new THREE.MeshStandardMaterial({ map: tex.stonePaving, roughness: 0.86 })),
+    stonePaving: get('stonePaving', () => new THREE.MeshStandardMaterial({ map: tex.stonePaving, normalMap: tex.stonePavingNormal, roughnessMap: tex.stonePavingRoughness, roughness: 1.0, metalness: 0.06, normalScale: new THREE.Vector2(0.7, 0.7), envMap: tex.nightEnv, envMapIntensity: 0.35 })),
     windowWarm: get('windowWarm', () => new THREE.MeshBasicMaterial({ map: tex.windowWarm })),
     windowWarm2: get('windowWarm2', () => new THREE.MeshBasicMaterial({ map: tex.windowWarm2 })),
     windowCool: get('windowCool', () => new THREE.MeshBasicMaterial({ map: tex.windowCool })),

@@ -1309,3 +1309,54 @@
 - **自動送りの実時間確認**: 数分待つ必要があるため自動テストでは実時間で通していない。必要なら曲の終わりを短くしたテストや手動確認で補う。
 - **タワー1階ロビー（R9）**: 引き続き R9 で再建する。
 - パブリックドメイン曲の権利判断は一般的な情報にもとづくもので法的助言ではない（`docs/BGM_REFERENCE.md`）。
+
+## 2026-12-21 R8.6 質感試作A（坂道＋大屋根の PBR 化・専用ガラスシェーダー・露出調整）（完了・試作）
+
+### 背景と方針
+
+- 「クリスマスツリー・坂道・大屋根を1000%フォトリアルにする方法」の相談を受け、小さく試す第一歩として、形状は変えずにガラス・路面・絨毯・照明の質感だけを変える試作Aを実施した（所要目安 2〜4 時間、ユーザー了承済み）。
+- 対象は坂道の歩道・側帯・赤絨毯、センター広場 B1 の床、大屋根のガラス（曲面・妻壁）、真鍮/金属の映り込み、露出。ツリー・並木・建物・順路・当たり判定・UI・音は変更しない。
+
+### やったこと
+
+- **テクスチャ**（`src/world/textures.ts`）:
+  - リニアデータ用の `makeLinearTexture()`、高さマップから接空間法線を作る `makeNormalMapFromHeight()`、タイリングを考慮した汚れむらの `fillWrappedBlob()` を追加した。
+  - 夜の街の環境マップ `makeNightEnvironmentTexture()`（1024×512・正距円筒）を追加した。
+  - `makePromenadePavingTexture()` を刷新し、`makePromenadePavingNormal()`・`makePromenadePavingRoughness()` を追加した。
+  - 石畳の `makeStonePavingTexture()`・`makeStonePavingNormal()`・`makeStonePavingRoughness()` を追加し、`materials.ts` のインライン生成を置き換えた。
+  - `makeCarpetTexture()`・`makeCarpetNormal()`、大屋根ガラスの `makeVaultGlassTexture()`（512×512 に高解像度化）を刷新した。
+- **大屋根のガラス**（`src/world/garden_plaza.ts`）:
+  - 半透明の `MeshStandardMaterial` を、フレネル反射・夜の環境マップのぼかし反射・反り/雨筋の揺らぎ・汚れ/雨筋による透明度変化・霜の加算・弱いスペキュラを持つ `ShaderMaterial`（`createVaultGlassMaterial()`）に置き換えた。
+  - `premultipliedAlpha: true` で背景透過と反射加算を両立。曲面ガラスと妻壁ガラスの両方に適用し、妻壁ジオメトリに UV を追加した。
+- **床・舗装・絨毯・金属**（`src/world/garden_plaza.ts`・`garden_approach.ts`・`materials.ts`）:
+  - B1 床と坂道の歩道・側帯に色・法線・粗さマップと環境マップを設定し、自己発光を下げた。
+  - 赤絨毯を `MeshPhysicalMaterial`（深紅の織り目テクスチャ・法線・控えめな `sheen`）に変更し、自己発光を下げた。
+  - `metalBrass`・`metalLight`・`metalDark`・`tealMetal`・`glassRoof`・共用 `stonePaving` に環境マップ（と法線・粗さ）を追加した。
+- **露出**（`src/main.ts`）: ACES の露出を 1.27 → 1.18 に下げた。ブルーム設定は維持。
+- **ドキュメント・比較画像**: `docs/R8_6_REFERENCE.md` を新規作成し、`SPEC.md` 第 32 章・`README.md`・`docs/RESEARCH.md` 第 20 章・`docs/R8_5_REFERENCE.md`・`docs/FINAL_REPORT.md` 第 23 節を更新した。比較用の並置画像は `artifacts/shots/r86-before-after-hero04.png`・`r86-before-after-hero05.png`（artifacts は gitignore 対象）に保存した。
+
+### 検証中に見つけて直した点
+
+- 赤絨毯が最初の試作で `sheen` と明るい色指定により淡いピンクに飛んだため、`sheen` を 0.16 に下げ、テクスチャの地色を深紅（`#5b0e14`）にし、色・発光を調整して深い赤に戻した。
+- 坂道の舗装・石畳・絨毯のテクスチャに異方性フィルタ（anisotropy 8）を設定し、斜め視点でのぼけを抑えた。
+- ガラスの環境マップの街灯りが大きく映り込んで帯状に見えたため、環境マップの街灯りを小さく弱め、ガラス側で 5 タップのぼかしサンプリングを行った。
+- 露出を下げて自己発光を抑えた結果、ヒーロービュー4・5の平均輝度は 151.9→139.4、169.8→128.1 になり、屋内基準（ビュー5 ≥85）・全ビュー 25〜210 を満たすことを確認した。
+
+### 最終検証結果（R8.6 質感試作）
+
+- `npm run verify`: **成功（exit 0）**、所要 **約 6 分 30 秒**。ログ: `artifacts/verify-r8_6.log`
+  - `typecheck`: 成功
+  - `test`（vitest）: **30 / 30 成功**
+  - `build`: 成功（dist **1.56MB・10 ファイル**）
+  - `smoke`: **76 / 76 成功**（ヒーロービュー4 mean=139.4、5 mean=128.1、屋内・屋外の明るさ基準、既定 ON、v3 設定保存、エラー 0 など）
+  - `smoke:mobile`: **33 / 33 成功**
+  - `traverse`: **8 / 8 成功**（**81 / 81 ウェイポイント・128.3 秒**、必須ゾーン A〜G、訪問エリア 13 種、エラー 0）
+  - `budget`: 高 **454 コール／726,001 三角形**、中 **454／726,001**、低 **227／347,159**（いずれも north_gate）、テクスチャ概算 **41.08MB**（≤128MB）、点光源 **22**、エラー 0
+- 比較画像: `artifacts/shots/r86-before-after-hero04.png`・`r86-before-after-hero05.png`
+
+### 残る作業・申し送り
+
+- **実機確認**: PC・iPhone で、赤絨毯の深紅、石畳の目地・濡れ、ガラスの映り込み・汚れ・雨筋、露出 1.18 の明るさを見比べて、試作Aを採用するか判断する。
+- 採用なら次は試作B（ツリー単体のハイポリ化・針葉の透過・電球/オーナメントの質感）または試作C（3点セットのハイエンド化）へ進む。不採用ならこのコミットを戻すだけで R8.5 の質感に戻せる。
+- 夕方用の環境マップ、スクリーンスペース反射、ボリューメトリック光、TAA などは未導入。
+- タワー1階ロビー（R9）は引き続き保留。

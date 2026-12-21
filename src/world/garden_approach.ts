@@ -1125,13 +1125,45 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.needsUpdate = true;
-    const walkMat = new THREE.MeshStandardMaterial({ map: t, color: '#f2e8dc', roughness: 0.54, metalness: 0.06, emissive: '#3a2418', emissiveIntensity: 0.18 });
+    const walkMat = new THREE.MeshStandardMaterial({
+      map: t,
+      normalMap: tex.promenadePavingNormal,
+      roughnessMap: tex.promenadePavingRoughness,
+      color: '#c9b29c',
+      roughness: 1.0,
+      metalness: 0.07,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      envMap: tex.nightEnv,
+      envMapIntensity: 0.45,
+      emissive: '#2b1a11',
+      emissiveIntensity: 0.08,
+    });
     addRibbon(scene, { material: walkMat, points: SLOPE_POINTS, halfW: WALK_HALF, y: (s, total) => slopeY(s, total), vScale: 4.5, uvAcross: 2.4, name: 'slope-walkway' });
     const sideTex = tex.stonePaving.clone();
     sideTex.wrapS = THREE.RepeatWrapping;
     sideTex.wrapT = THREE.RepeatWrapping;
     sideTex.needsUpdate = true;
-    const sideMat = new THREE.MeshStandardMaterial({ map: sideTex, color: '#d8ccb8', roughness: 0.6, metalness: 0.05, emissive: '#3a2d1f', emissiveIntensity: 0.2 });
+    const sideNormal = tex.stonePavingNormal.clone();
+    sideNormal.wrapS = THREE.RepeatWrapping;
+    sideNormal.wrapT = THREE.RepeatWrapping;
+    sideNormal.needsUpdate = true;
+    const sideRough = tex.stonePavingRoughness.clone();
+    sideRough.wrapS = THREE.RepeatWrapping;
+    sideRough.wrapT = THREE.RepeatWrapping;
+    sideRough.needsUpdate = true;
+    const sideMat = new THREE.MeshStandardMaterial({
+      map: sideTex,
+      normalMap: sideNormal,
+      roughnessMap: sideRough,
+      color: '#c8b8a2',
+      roughness: 1.0,
+      metalness: 0.06,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      envMap: tex.nightEnv,
+      envMapIntensity: 0.42,
+      emissive: '#2b2116',
+      emissiveIntensity: 0.08,
+    });
     for (const side of [1, -1]) {
       // 歩道の帯と少し重ねて隙間（背景の青い線）が出ないようにする
       const inner = WALK_HALF - 0.04;
@@ -1143,7 +1175,23 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
   // 中央の赤絨毯（一直線の軸を強調する鉄板のモチーフ）と真鍮の縁取り
   {
-    const carpetMat = sharedMat('promenadeCarpet', () => new THREE.MeshStandardMaterial({ color: '#8e191d', roughness: 0.82, metalness: 0.03, emissive: '#3c090c', emissiveIntensity: 0.26 })) as THREE.Material;
+    const carpetMat = sharedMat('promenadeCarpet', () =>
+      new THREE.MeshPhysicalMaterial({
+        map: tex.carpet,
+        normalMap: tex.carpetNormal,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        color: '#e2c2ba',
+        roughness: 0.94,
+        metalness: 0.0,
+        sheen: 0.16,
+        sheenRoughness: 0.9,
+        sheenColor: new THREE.Color('#c65c50'),
+        envMap: tex.nightEnv,
+        envMapIntensity: 0.08,
+        emissive: '#2a0609',
+        emissiveIntensity: 0.05,
+      }),
+    ) as THREE.Material;
     const CARPET_HALF = 1.05; // R7: 幅 2.1m（R6 の 1.84m から少し広げる）
     addRibbon(scene, { material: carpetMat, points: SLOPE_POINTS, halfW: CARPET_HALF, y: (s, total) => slopeY(s, total) + 0.018, vScale: 3, uvAcross: 1, name: 'slope-red-carpet' });
     for (const side of [1, -1]) {
@@ -1410,7 +1458,17 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
   // 暗緑の金属柵（X パネル＋縦桟・柱）を左右の縁 ±6.10m に連続させる
   {
-    const fenceMat = sharedMat('promenadeFenceMetal', () => new THREE.MeshStandardMaterial({ color: '#173b36', roughness: 0.42, metalness: 0.6, emissive: '#081a17', emissiveIntensity: 0.4 })) as THREE.Material;
+    const fenceMat = sharedMat('promenadeFenceMetal', () =>
+      new THREE.MeshStandardMaterial({
+        color: '#173b36',
+        roughness: 0.36,
+        metalness: 0.66,
+        envMap: tex.nightEnv,
+        envMapIntensity: 0.5,
+        emissive: '#081a17',
+        emissiveIntensity: 0.3,
+      }),
+    ) as THREE.Material;
     const fenceH = 1.08;
     const s0 = 0.62;
     const s1 = slopeLen - 0.15;
