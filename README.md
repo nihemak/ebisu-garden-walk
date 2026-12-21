@@ -166,6 +166,8 @@ npm run verify    # 型チェック・単体テスト・ビルド・スモーク
 - [`docs/R8_8_REFERENCE.md`](./docs/R8_8_REFERENCE.md) — 試作C（光・空気・ポスト処理、夕方の環境マップ、プラタナスと店先の高解像度化）
 - [`docs/R8_9_REFERENCE.md`](./docs/R8_9_REFERENCE.md) — BGMのオーケストラ風・エモいアレンジ（残響・弦・ピアノ・ハープ・合唱・ティンパニ）
 - [`docs/R8_10_REFERENCE.md`](./docs/R8_10_REFERENCE.md) — BGMのメロディ優先リバランス（伴奏・残響・帯域の調整）
+- [`docs/EXTERIOR_REFERENCE.md`](./docs/EXTERIOR_REFERENCE.md) — 外観参考資料の収集方法・カバレッジ・外観カルテ・出典一覧（Step 0）
+- [`docs/EXTERIOR_GAP_ANALYSIS.md`](./docs/EXTERIOR_GAP_ANALYSIS.md) — 現状の3Dと参考画像の差分・優先順位・改修バッチ案（Step 0）
 
 ### 調査・実装メモ・その他
 
