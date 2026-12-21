@@ -289,9 +289,160 @@ def export_asset(name, builder, materials):
 
 
 # ============================================================
-# 1. もみの木（R5: 枝・葉カード・UV テクスチャで植物らしいシルエットに）
+# 1. もみの木 高詳細版（R8.7 試作B: 枝・小枝・針葉カードを増やし、
+#    時計広場のメインツリー用に木らしい密度とシルエットを作る）
 # ============================================================
 def build_conifer():
+    clear_scene()
+    rng = random.Random(5101)
+    b = Builder()
+    H = 11.25
+
+    def spine(t):
+        t = max(0.0, min(1.0, t))
+        return Vector((0.11 * math.sin(t * 6.1), 0.085 * math.cos(t * 7.6), H * 0.945 * t))
+
+    def trunk_at(z):
+        return spine(z / (H * 0.945))
+
+    # 幹: 細かめの輪郭・根元の踏ん張り
+    prev = Vector((0, 0, 0))
+    nseg = 24
+    for k in range(1, nseg + 1):
+        t = k / nseg
+        p = spine(t)
+        r0 = 0.46 * (1 - 0.94 * (k - 1) / nseg) + 0.04
+        r1 = 0.46 * (1 - 0.94 * k / nseg) + 0.04
+        if k <= 2:
+            r0 += 0.05 * (3 - k) / 2.0
+        sides = 14 if k <= 8 else (10 if k <= 16 else 8)
+        add_cylinder_between(b, 'bark', prev, p, r0, r1, sides=sides, caps=(k == 1 or k == nseg))
+        prev = p
+    # 根張り
+    for k in range(7):
+        a = k * 2 * math.pi / 7 + 0.25
+        r_root = rng.uniform(0.62, 0.86)
+        add_cylinder_between(
+            b, 'bark',
+            Vector((0.05 * math.cos(a), 0.05 * math.sin(a), rng.uniform(0.42, 0.62))),
+            Vector((math.cos(a) * r_root, math.sin(a) * r_root, 0.02)),
+            0.14, 0.055, sides=7,
+        )
+        add_icosphere(b, 'bark', Vector((math.cos(a) * 0.34, math.sin(a) * 0.34, 0.23)), (0.24, 0.24, 0.17), subdiv=0)
+
+    def add_twig_cards(base, tip, t, twig_scale, light_bias):
+        d = tip - base
+        tw = d.length
+        if tw < 1e-4:
+            return
+        axis = d.normalized()
+        positions = (0.42, 0.72, 0.96) if rng.random() < 0.68 else (0.58, 0.97)
+        for k, u in enumerate(positions):
+            bpos = base.lerp(tip, u)
+            c_axis = (axis + Vector((rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), 0.18 + 0.06 * k))).normalized()
+            hc = (tw * rng.uniform(0.86, 1.14) + 0.22) * twig_scale * (1.0 - 0.12 * k)
+            wc = hc * rng.uniform(0.52, 0.64)
+            c = bpos + c_axis * (hc * 0.36) + Vector((0, 0, 0.025))
+            nroll = 3 if rng.random() < 0.35 else 2
+            rolls = (0.0, math.pi / 2, math.pi / 3) if nroll == 3 else (0.0, math.pi / 2)
+            for rr in rolls:
+                mat = 'fir_card_light' if rng.random() < (light_bias + 0.06 * k) else 'fir_card_dark'
+                add_card(
+                    b, mat,
+                    c + Vector((rng.uniform(-0.06, 0.06), rng.uniform(-0.06, 0.06), rng.uniform(-0.03, 0.05))),
+                    wc * rng.uniform(0.92, 1.06), hc * rng.uniform(0.94, 1.08),
+                    c_axis, rr + rng.uniform(-0.20, 0.20),
+                )
+
+    tiers = 16
+    for i in range(tiers):
+        t = i / (tiers - 1)
+        zf = 1.05 + i * (9.15 / (tiers - 1))
+        R = 3.95 * (1 - t) ** 0.88 + 0.24
+        nbr = max(7, round(14 - 6 * t))
+        base_ang = i * 2.37
+        for j in range(nbr):
+            ang = base_ang + j * 2 * math.pi / nbr + rng.uniform(-0.15, 0.15)
+            L = R * rng.uniform(0.80, 1.10)
+            droop = (-0.52 * (1 - t) + 0.22 * t) * rng.uniform(0.72, 1.25)
+            p0 = trunk_at(zf + rng.uniform(-0.10, 0.10))
+            dirv = Vector((math.cos(ang), math.sin(ang), 0))
+            p1 = p0 + dirv * (L * 0.50) + Vector((0, 0, droop * 0.62))
+            p2 = p0 + dirv * L + Vector((0, 0, droop))
+            rb0 = 0.044 * (1 - 0.55 * t) + 0.015
+            rb1 = 0.024 * (1 - 0.5 * t) + 0.007
+            add_cylinder_between(b, 'bark', p0, p1, rb0, rb1, sides=6 if i < 13 else 5)
+            add_cylinder_between(b, 'bark', p1, p2, rb1, 0.005, sides=5 if i < 13 else 4)
+            # 内側を埋める大きめの葉カード（暗め）
+            for kc, u in enumerate((0.28, 0.50, 0.70)):
+                cpos = p0.lerp(p2, u + rng.uniform(-0.035, 0.035))
+                c_axis = Vector((math.cos(ang) * (0.28 + 0.10 * kc), math.sin(ang) * (0.28 + 0.10 * kc), 0.92)).normalized()
+                hc = L * rng.uniform(0.42, 0.62) * (1.0 - 0.10 * kc)
+                mat = 'fir_card_dark' if rng.random() < 0.78 else 'fir_card_light'
+                add_card(b, mat, cpos + c_axis * (hc * 0.16) + Vector((0, 0, 0.05)), hc * rng.uniform(0.52, 0.64), hc, c_axis, rng.uniform(0, math.pi))
+                if kc == 1:
+                    add_card(b, mat, cpos + c_axis * (hc * 0.10) + Vector((0, 0, 0.08)), hc * 0.52, hc, c_axis, math.pi / 2 + rng.uniform(-0.2, 0.2))
+            # 側枝（2〜3 本）
+            nsec = 3 if t < 0.38 else (2 if t < 0.72 else 1)
+            for s_ in range(nsec):
+                u = 0.26 + (s_ + rng.uniform(0.25, 0.80)) * (0.66 / max(1, nsec))
+                u = min(0.93, u)
+                b0 = p0.lerp(p2, u)
+                sgn = rng.choice((-1, 1))
+                phi = ang + sgn * rng.uniform(0.52, 1.08)
+                L2 = L * rng.uniform(0.24, 0.36) * (1.0 - 0.22 * u)
+                b1 = b0 + Vector((math.cos(phi) * L2, math.sin(phi) * L2, rng.uniform(-0.16, 0.04) - 0.04 * (1 - t)))
+                add_cylinder_between(b, 'bark', b0, b1, 0.016 * (1 - 0.4 * u) + 0.006, 0.0035, sides=4)
+                add_twig_cards(b0, b1, t, 0.92, 0.24 + 0.28 * u + 0.10 * t)
+                if rng.random() < 0.45:
+                    # 側枝の先をさらに 2 又に
+                    for _ in range(2):
+                        a3 = phi + rng.choice((-1, 1)) * rng.uniform(0.35, 0.75)
+                        c0 = b0.lerp(b1, rng.uniform(0.45, 0.8))
+                        L3 = L2 * rng.uniform(0.45, 0.65)
+                        c1 = c0 + Vector((math.cos(a3) * L3, math.sin(a3) * L3, rng.uniform(-0.10, 0.03)))
+                        add_cylinder_between(b, 'bark', c0, c1, 0.009, 0.0025, sides=4)
+                        add_twig_cards(c0, c1, t, 0.78, 0.34 + 0.25 * u + 0.12 * t)
+            # 主枝の小枝（4〜5 本）
+            twig_n = 5 if t < 0.52 else 4
+            for tw_ in range(twig_n):
+                u = 0.24 + (tw_ + rng.uniform(0.15, 0.85)) * (0.74 / twig_n)
+                u = min(0.96, u)
+                base = p0.lerp(p2, u)
+                sgn = rng.choice((-1, 1))
+                phi = ang + sgn * rng.uniform(0.60, 1.25)
+                tw_len = L * rng.uniform(0.16, 0.28) * (1.0 - 0.24 * u)
+                tip_pt = base + Vector((math.cos(phi) * tw_len, math.sin(phi) * tw_len, -0.055 * rng.uniform(0.35, 1.0) + 0.03 * t))
+                add_cylinder_between(b, 'bark', base, tip_pt, 0.012 * (1 - 0.35 * u) + 0.0045, 0.0025, sides=4)
+                add_twig_cards(base, tip_pt, t, 0.82, 0.26 + 0.26 * u + 0.10 * t)
+    # 天辺の若枝（軸を上にした葉カード）
+    for k in range(18):
+        a = k * 2 * math.pi / 18 + rng.uniform(-0.22, 0.22)
+        z = 10.55 + (k % 4) * 0.17
+        base = Vector((math.cos(a) * 0.10, math.sin(a) * 0.10, z))
+        tip = Vector((math.cos(a) * rng.uniform(0.30, 0.48), math.sin(a) * rng.uniform(0.30, 0.48), z + rng.uniform(0.55, 0.80)))
+        add_cylinder_between(b, 'bark', base, tip, 0.012, 0.003, sides=4)
+        add_twig_cards(base, tip, 1.0, 0.60, 0.56)
+    apex_center = Vector((0, 0, 11.18))
+    for k in range(4):
+        a = k * math.pi / 4
+        axis = Vector((math.cos(a) * 0.18, math.sin(a) * 0.18, 1.0)).normalized()
+        add_card(b, 'fir_card_light' if k % 2 == 0 else 'fir_card_dark', apex_center + axis * 0.34, 0.34, 0.78, axis, a)
+    add_card(b, 'fir_card_light', Vector((0, 0, 11.22)), 0.35, 0.80, Vector((0, 0, 1)), 0.0)
+    add_card(b, 'fir_card_light', Vector((0, 0, 11.22)), 0.35, 0.80, Vector((0, 0, 1)), math.pi / 2)
+
+    mats = {
+        'bark': make_material('bark', (0.24, 0.18, 0.12), rough=0.95),
+        'fir_card_dark': make_material('fir_card_dark', (0.9, 0.95, 0.88), rough=0.9, double_sided=True),
+        'fir_card_light': make_material('fir_card_light', (0.95, 1.0, 0.92), rough=0.88, double_sided=True),
+    }
+    export_asset('conifer_tree', b, mats)
+
+
+# ============================================================
+# 1b. もみの木 低詳細版（R8.7: B1 の飾りツリー用に旧来モデルを残す）
+# ============================================================
+def build_conifer_low():
     clear_scene()
     rng = random.Random(4101)
     b = Builder()
@@ -380,7 +531,7 @@ def build_conifer():
         'fir_card_dark': make_material('fir_card_dark', (0.9, 0.95, 0.88), rough=0.9, double_sided=True),
         'fir_card_light': make_material('fir_card_light', (0.95, 1.0, 0.92), rough=0.88, double_sided=True),
     }
-    export_asset('conifer_tree', b, mats)
+    export_asset('conifer_tree_low', b, mats)
 
 
 # ============================================================
@@ -681,6 +832,7 @@ def build_filigree():
 def main():
     clear_scene()
     build_conifer()
+    build_conifer_low()
     build_platanus()
     build_platanus_low()
     build_bench()

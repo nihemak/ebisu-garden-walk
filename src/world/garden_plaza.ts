@@ -1004,7 +1004,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     // 飾りツリー（高さ約 4.6m・赤い台座と白い柵・オーナメント・星）: 坂道を降りて右側の入口付近
     {
       const w = at(-18.5, 12.8);
-      const conifer = ctx.models?.conifer;
+      const conifer = ctx.models?.coniferLow ?? ctx.models?.conifer;
       const treeH = 4.6;
       const scale = treeH / 11.4;
       const redMat = sharedMat('courtDecorTreeRed', () => new THREE.MeshStandardMaterial({ color: '#8c1d22', roughness: 0.85, emissive: '#3a0a0e', emissiveIntensity: 0.5, side: THREE.DoubleSide })) as THREE.Material;

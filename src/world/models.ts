@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createRng } from './rng';
 import { makeFirCardTexture, makePlatanusCardTexture, makeShrubCardTexture } from './textures';
 import coniferUrl from '../assets/models/conifer_tree.glb?url';
+import coniferLowUrl from '../assets/models/conifer_tree_low.glb?url';
 import platanusUrl from '../assets/models/platanus_gold.glb?url';
 import platanusLowUrl from '../assets/models/platanus_gold_low.glb?url';
 import benchUrl from '../assets/models/bench.glb?url';
@@ -21,6 +22,7 @@ export interface ModelAsset {
 
 export interface HeroModels {
   conifer: ModelAsset;
+  coniferLow: ModelAsset;
   platanus: ModelAsset;
   platanusLow: ModelAsset;
   bench: ModelAsset;
@@ -70,8 +72,9 @@ const MATERIAL_TUNES: Record<string, MaterialTune> = {
   leaves_amber: { color: '#a26c18', roughness: 0.8, metalness: 0.02, emissive: '#462909', emissiveIntensity: 0.16 },
   leaves_deep: { color: '#3d2a0a', roughness: 0.88, metalness: 0.0, emissive: '#150c02', emissiveIntensity: 0.08 },
   // R5: 葉カード（透過テクスチャ + アルファテスト）
-  fir_card_dark: { color: '#8fa48a', roughness: 0.9, metalness: 0.0, emissive: '#0a1a0e', emissiveIntensity: 0.24, mapKey: 'fir', alphaTest: 0.38, wind: true },
-  fir_card_light: { color: '#e6eed8', roughness: 0.88, metalness: 0.0, emissive: '#122416', emissiveIntensity: 0.3, mapKey: 'fir', alphaTest: 0.38, wind: true },
+  // R8.7 試作B: 1024px の針葉カードに合わせ、深い緑〜若枝の明るい緑のコントラストを出す
+  fir_card_dark: { color: '#526f50', roughness: 0.86, metalness: 0.0, emissive: '#08170c', emissiveIntensity: 0.14, mapKey: 'fir', alphaTest: 0.34, wind: true },
+  fir_card_light: { color: '#90a67e', roughness: 0.82, metalness: 0.0, emissive: '#102014', emissiveIntensity: 0.17, mapKey: 'fir', alphaTest: 0.34, wind: true },
   leaf_card_gold: { color: '#e6c27a', roughness: 0.82, metalness: 0.0, emissive: '#3f2408', emissiveIntensity: 0.22, mapKey: 'platanus', alphaTest: 0.4, wind: true },
   leaf_card_amber: { color: '#f0d49c', roughness: 0.8, metalness: 0.0, emissive: '#4a2d0c', emissiveIntensity: 0.26, mapKey: 'platanus', alphaTest: 0.4, wind: true },
   leaf_card_deep: { color: '#8c7652', roughness: 0.86, metalness: 0.0, emissive: '#231607', emissiveIntensity: 0.14, mapKey: 'platanus', alphaTest: 0.4, wind: true },
@@ -156,8 +159,9 @@ export async function loadHeroModels(): Promise<HeroModels> {
     platanus: makePlatanusCardTexture(),
     shrub: makeShrubCardTexture(),
   };
-  const [conifer, platanus, platanusLow, bench, lamp, pottedPlant, filigree] = await Promise.all([
+  const [conifer, coniferLow, platanus, platanusLow, bench, lamp, pottedPlant, filigree] = await Promise.all([
     loadAsset(coniferUrl, 'conifer_tree', cards),
+    loadAsset(coniferLowUrl, 'conifer_tree_low', cards),
     loadAsset(platanusUrl, 'platanus_gold', cards),
     loadAsset(platanusLowUrl, 'platanus_gold_low', cards),
     loadAsset(benchUrl, 'bench', cards),
@@ -165,7 +169,7 @@ export async function loadHeroModels(): Promise<HeroModels> {
     loadAsset(pottedPlantUrl, 'potted_plant', cards),
     loadAsset(filigreeUrl, 'chandelier_filigree', cards),
   ]);
-  return { conifer, platanus, platanusLow, bench, lamp, pottedPlant, filigree };
+  return { conifer, coniferLow, platanus, platanusLow, bench, lamp, pottedPlant, filigree };
 }
 
 function makeMatrix(t: ModelTransform, out = new THREE.Matrix4()): THREE.Matrix4 {

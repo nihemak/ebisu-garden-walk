@@ -597,20 +597,23 @@ export function makeInteriorWindowTexture(variant: 'warm' | 'warm2' | 'cool' | '
   );
 }
 
-/** もみの木の枝葉カード（針葉の枝先を描いた透過テクスチャ。背景は透明） */
+/** もみの木の枝葉カード（針葉の枝先を描いた透過テクスチャ。背景は透明）
+ *  R8.7 試作B: 1024×1024 に高解像度化し、枝を増やして針葉の密度・色の陰影・若枝を細かく描く。
+ *  描画は 512×512 の論理座標で行い、ctx.scale(2,2) で 2 倍の解像度に描く。 */
 export function makeFirCardTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(
-    512,
-    512,
+    1024,
+    1024,
     (ctx, w, h) => {
       const rng = createRng(8101);
       ctx.clearRect(0, 0, w, h);
-      const cx = w / 2;
-      const grassDark = ['#15301d', '#1b3b25', '#21452a', '#183722'];
-      const grassMid = ['#2b5732', '#33633a', '#2a5630', '#3a6b3c'];
-      const grassLight = ['#4d7a45', '#5a8a4d', '#456f3e', '#679356'];
+      ctx.scale(2, 2);
+      const S = 512; // 論理サイズ
+      const cx = S / 2;
+      const grassDark = ['#0f2717', '#14301c', '#193820', '#0d2314', '#1c3d24'];
+      const grassMid = ['#264c2c', '#2c5832', '#336137', '#214529', '#3a693b'];
+      const grassLight = ['#4a7840', '#578648', '#659350', '#3d6a37', '#76a05c'];
       ctx.lineCap = 'round';
-      // 背後の暗い針葉（奥行き）
       const drawNeedle = (x: number, y: number, angle: number, len: number, color: string, lw: number, alpha = 1) => {
         ctx.globalAlpha = alpha;
         ctx.strokeStyle = color;
@@ -621,72 +624,84 @@ export function makeFirCardTexture(): THREE.CanvasTexture {
         ctx.stroke();
         ctx.globalAlpha = 1;
       };
-      // 中央の枝（下から上へ）
-      const stemTop = { x: cx + 6, y: 42 };
-      const stemBottom = { x: cx - 4, y: h - 18 };
-      ctx.strokeStyle = '#3a2c1c';
-      ctx.lineWidth = 7;
+      const pickNeedleColor = (): string => {
+        const r = rng.next();
+        if (r < 0.42) return rng.pick(grassDark);
+        if (r < 0.82) return rng.pick(grassMid);
+        return rng.pick(grassLight);
+      };
+      // 背後の暗い針葉の影（カードの隙間を埋めて奥行きを出す）
+      for (let i = 0; i < 90; i++) {
+        const bx = cx + rng.range(-180, 180);
+        const by = rng.range(70, 490);
+        const a = -Math.PI / 2 + rng.range(-1.35, 1.35);
+        drawNeedle(bx, by, a, rng.range(45, 120), rng.pick(grassDark), rng.range(5, 11), rng.range(0.35, 0.55));
+      }
+      // 中央の枝（下から上へ。少し節のある曲線）
+      const stemTop = { x: cx + 6, y: 38 };
+      const stemBottom = { x: cx - 4, y: S - 14 };
+      ctx.strokeStyle = '#3a2b1b';
+      ctx.lineWidth = 6.5;
       ctx.beginPath();
       ctx.moveTo(stemBottom.x, stemBottom.y);
-      ctx.quadraticCurveTo(cx + 2, h * 0.5, stemTop.x, stemTop.y);
+      ctx.quadraticCurveTo(cx + 2, S * 0.5, stemTop.x, stemTop.y);
       ctx.stroke();
-      // 針葉の房を下から上へ（中央の枝に沿って）
-      for (let i = 0; i < 70; i++) {
-        const t = i / 69;
+      // 中央の枝に沿う針葉（下から上へ、暗→中間→明の順で重ねる）
+      for (let i = 0; i < 130; i++) {
+        const t = i / 129;
         const y = stemBottom.y + (stemTop.y - stemBottom.y) * t;
         const x = cx + Math.sin(t * 2.2) * 4;
-        const spread = 92 * (1 - t * 0.72) + 12;
+        const spread = 84 * (1 - t * 0.72) + 10;
         for (const side of [-1, 1]) {
-          const ang = -Math.PI / 2 + side * rng.range(0.55, 1.15);
-          const len = rng.range(22, 46) * (1 - t * 0.25) + 6;
-          const col = rng.chance(0.35) ? rng.pick(grassDark) : rng.chance(0.55) ? rng.pick(grassMid) : rng.pick(grassLight);
-          const sx = x + side * rng.range(2, spread * 0.25);
-          drawNeedle(sx, y + rng.range(-5, 5), ang, len, col, rng.range(2.2, 4.2), 0.95);
-          if (rng.chance(0.6)) drawNeedle(sx, y, ang + side * 0.5, len * 0.7, rng.pick(grassMid), 2.4, 0.9);
+          const ang = -Math.PI / 2 + side * rng.range(0.52, 1.18);
+          const len = rng.range(14, 34) * (1 - t * 0.25) + 5;
+          const col = pickNeedleColor();
+          const sx = x + side * rng.range(1.5, spread * 0.24);
+          drawNeedle(sx, y + rng.range(-4, 4), ang, len, col, rng.range(1.2, 2.5), 0.95);
+          if (rng.chance(0.55)) drawNeedle(sx, y, ang + side * 0.45, len * 0.68, rng.pick(grassMid), 1.4, 0.9);
         }
       }
       // 左右に伸びる小枝と針葉のスプレー
-      const nBranch = 9;
+      const nBranch = 12;
       for (let b = 0; b < nBranch; b++) {
-        const t = (b + 0.6) / (nBranch + 0.4); // 0..1 bottom→top
-        const y = stemBottom.y - 10 + (stemTop.y - stemBottom.y + 10) * t;
+        const t = (b + 0.55) / (nBranch + 0.35);
+        const y = stemBottom.y - 8 + (stemTop.y - stemBottom.y + 8) * t;
         const bx = cx + Math.sin(t * 2.2) * 4;
         for (const side of [-1, 1]) {
-          const len = (1 - t * 0.7) * 185 + 28;
-          const ang = -Math.PI / 2 + side * rng.range(0.95, 1.28);
+          const len = (1 - t * 0.68) * 176 + 26;
+          const ang = -Math.PI / 2 + side * rng.range(0.90, 1.26);
           const ex = bx + Math.cos(ang) * len;
-          const ey = y + Math.sin(ang) * len + rng.range(-8, 8);
-          const mx = (bx + ex) / 2 + side * rng.range(-8, 8);
-          const my = (y + ey) / 2 + rng.range(-12, 12);
+          const ey = y + Math.sin(ang) * len + rng.range(-7, 7);
+          const mx = (bx + ex) / 2 + side * rng.range(-7, 7);
+          const my = (y + ey) / 2 + rng.range(-11, 11);
           // 小枝の軸
-          ctx.strokeStyle = '#40301f';
-          ctx.globalAlpha = 0.85;
-          ctx.lineWidth = 4.2 * (1 - t * 0.45);
+          ctx.strokeStyle = '#3f2f1e';
+          ctx.globalAlpha = 0.9;
+          ctx.lineWidth = 3.4 * (1 - t * 0.45);
           ctx.beginPath();
           ctx.moveTo(bx, y);
           ctx.quadraticCurveTo(mx, my, ex, ey);
           ctx.stroke();
           ctx.globalAlpha = 1;
-          // 小枝に沿って針葉のクラスタを描く
-          const clusters = Math.round(26 * (1 - t * 0.35)) + 10;
+          // 小枝に沿って針葉のクラスタを密に描く
+          const clusters = Math.round(34 * (1 - t * 0.35)) + 16;
           for (let k = 0; k < clusters; k++) {
-            const u = (k + rng.range(0, 0.8)) / clusters;
+            const u = (k + rng.range(0, 0.85)) / clusters;
             const px = bx + (ex - bx) * u + Math.sin(u * Math.PI) * (mx - (bx + ex) / 2) * 0.5;
             const py = y + (ey - y) * u + Math.sin(u * Math.PI) * (my - (y + ey) / 2) * 0.5;
-            const r = (1 - u * 0.35) * (0.9 - t * 0.3);
-            const tuftColor = rng.chance(0.3) ? rng.pick(grassDark) : rng.chance(0.55) ? rng.pick(grassMid) : rng.pick(grassLight);
-            // 小枝の向きに直交する針葉の束
+            const r = (1 - u * 0.32) * (0.95 - t * 0.28);
             const baseAng = Math.atan2(ey - y, ex - bx);
-            for (let q = 0; q < 5; q++) {
-              const na = baseAng + rng.range(-1.15, 1.15);
-              const nl = rng.range(7, 15) * r;
-              drawNeedle(px, py, na, nl, tuftColor, rng.range(1.8, 3.0), 0.95);
+            const tuftColor = pickNeedleColor();
+            for (let q = 0; q < 6; q++) {
+              const na = baseAng + rng.range(-1.18, 1.18);
+              const nl = rng.range(6, 14) * r;
+              drawNeedle(px, py, na, nl, tuftColor, rng.range(0.9, 1.8), 0.95);
             }
-            // 明るい先端の芽
-            if (rng.chance(0.18)) {
-              ctx.fillStyle = '#8eae62';
+            // 明るい先端の芽・若枝
+            if (rng.chance(0.16)) {
+              ctx.fillStyle = rng.chance(0.5) ? '#8eae62' : '#a7bd72';
               ctx.beginPath();
-              ctx.ellipse(px + Math.cos(baseAng) * 4, py + Math.sin(baseAng) * 4, 4.5, 2.4, baseAng, 0, Math.PI * 2);
+              ctx.ellipse(px + Math.cos(baseAng) * 3.5, py + Math.sin(baseAng) * 3.5, 3.6, 1.9, baseAng, 0, Math.PI * 2);
               ctx.fill();
             }
           }
@@ -695,14 +710,21 @@ export function makeFirCardTexture(): THREE.CanvasTexture {
       // 先端の芽（頂部）
       ctx.fillStyle = '#678f4d';
       ctx.beginPath();
-      ctx.ellipse(cx + 6, 38, 9, 20, 0.1, 0, Math.PI * 2);
+      ctx.ellipse(cx + 6, 36, 8, 19, 0.1, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#93b06b';
+      ctx.fillStyle = '#a4bf7a';
       ctx.beginPath();
-      ctx.ellipse(cx + 8, 32, 4, 12, 0.1, 0, Math.PI * 2);
+      ctx.ellipse(cx + 8, 30, 3.6, 11, 0.1, 0, Math.PI * 2);
       ctx.fill();
+      // 霜・雪のきらめき（ごく控えめ）
+      for (let i = 0; i < 55; i++) {
+        ctx.fillStyle = `rgba(225,238,250,${rng.range(0.25, 0.55)})`;
+        ctx.beginPath();
+        ctx.arc(cx + rng.range(-190, 190), rng.range(45, 480), rng.range(0.6, 1.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
     },
-    { wrap: false, anisotropy: 4 },
+    { wrap: false, anisotropy: 8 },
   );
 }
 

@@ -822,23 +822,37 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       const rngOrn = createRng(4499);
       const palette = ['#d33a2c', '#e34b38', '#b0251e', '#e7b75c', '#f1d59a', '#fff2d8', '#9b1d19'];
       const ornamentItems: InstanceItem[] = [];
+      const ornamentCapItems: InstanceItem[] = [];
       const leafSample = sampleAssetVertices(
         treeModel,
         ['fir_card_dark', 'fir_card_light'],
         treeTr,
-        520,
+        640,
         4498,
         { radialCenter: { x: TREE.x, z: TREE.z }, radialOffset: 0.16, yOffset: 0.0, minY: treeBase + 1.4, maxY: treeBase + 10.65, uvEllipse: true },
       );
-      for (let k = 0; k < 260; k++) {
+      for (let k = 0; k < 320; k++) {
         const x = leafSample[k * 6];
         const y = leafSample[k * 6 + 1];
         const z = leafSample[k * 6 + 2];
-        const size = rngOrn.range(0.10, 0.19);
+        const size = rngOrn.range(0.09, 0.21);
         ornamentItems.push({ x, y, z, sx: size, sy: size, sz: size, color: rngOrn.pick(palette) });
+        // 真鍮の吊りキャップ（球の上端に小さく載せる）
+        ornamentCapItems.push({ x, y: y + size * 0.58, z, sx: size * 0.55, sy: size * 0.36, sz: size * 0.55, rotY: rngOrn.range(0, Math.PI) });
       }
-      const ornamentMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, metalness: 0.42, emissive: '#3a160c', emissiveIntensity: 0.8 });
+      const ornamentMat = new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        roughness: 0.16,
+        metalness: 0.55,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.1,
+        envMap: tex.nightEnv,
+        envMapIntensity: 0.8,
+        emissive: '#3a160c',
+        emissiveIntensity: 0.38,
+      });
       addInstances(scene, new THREE.SphereGeometry(0.5, 12, 10), ornamentMat, ornamentItems, 'christmas-tree-ornaments');
+      addInstances(scene, new THREE.CylinderGeometry(0.5, 0.58, 0.4, 8), mats.metalBrass, ornamentCapItems, 'christmas-tree-ornament-caps');
       // 天辺の星（立体の八芒星＋発光ハロー）
       const starMat = new THREE.MeshBasicMaterial({ color: '#fff1c2' });
       starMat.color.multiplyScalar(1.22);
