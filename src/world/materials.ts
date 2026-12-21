@@ -21,6 +21,7 @@ import {
   makeCarpetTexture,
   makeCarpetNormal,
   makeNightEnvironmentTexture,
+  makeDuskEnvironmentTexture,
 } from './textures';
 
 export interface WorldTextures {
@@ -39,6 +40,7 @@ export interface WorldTextures {
   carpet: THREE.CanvasTexture;
   carpetNormal: THREE.CanvasTexture;
   nightEnv: THREE.CanvasTexture;
+  duskEnv: THREE.CanvasTexture;
   windowWarm: THREE.CanvasTexture;
   windowWarm2: THREE.CanvasTexture;
   windowCool: THREE.CanvasTexture;
@@ -101,6 +103,11 @@ export function createWorldTextures(): WorldTextures {
   nightEnv.wrapS = THREE.RepeatWrapping;
   nightEnv.wrapT = THREE.ClampToEdgeWrapping;
   nightEnv.needsUpdate = true;
+  const duskEnv = makeDuskEnvironmentTexture();
+  duskEnv.mapping = THREE.EquirectangularReflectionMapping;
+  duskEnv.wrapS = THREE.RepeatWrapping;
+  duskEnv.wrapT = THREE.ClampToEdgeWrapping;
+  duskEnv.needsUpdate = true;
   const windowWarm = makeInteriorWindowTexture('warm');
   const windowWarm2 = makeInteriorWindowTexture('warm2');
   const windowCool = makeInteriorWindowTexture('cool');
@@ -300,6 +307,7 @@ export function createWorldTextures(): WorldTextures {
     carpet,
     carpetNormal,
     nightEnv,
+    duskEnv,
     windowWarm,
     windowWarm2,
     windowCool,

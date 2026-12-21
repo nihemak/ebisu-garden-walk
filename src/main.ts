@@ -345,9 +345,46 @@ async function boot(): Promise<void> {
         baseTexture: { value: null },
         bloomTexture: { value: bloomComposer.renderTarget2.texture },
         bloomIntensity: { value: 1.0 },
+        uTime: { value: 0.0 },
+        uGrain: { value: 0.016 },
+        uVignette: { value: 0.085 },
+        uGrade: { value: 1.0 },
       },
       vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform sampler2D baseTexture; uniform sampler2D bloomTexture; uniform float bloomIntensity; varying vec2 vUv; void main() { vec4 base = texture2D(baseTexture, vUv); vec4 bloom = texture2D(bloomTexture, vUv); gl_FragColor = vec4(base.rgb + bloom.rgb * bloomIntensity, base.a); }`,
+      fragmentShader: `
+        uniform sampler2D baseTexture;
+        uniform sampler2D bloomTexture;
+        uniform float bloomIntensity;
+        uniform float uTime;
+        uniform float uGrain;
+        uniform float uVignette;
+        uniform float uGrade;
+        varying vec2 vUv;
+        float grainHash(vec2 p) {
+          return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453123);
+        }
+        void main() {
+          vec4 base = texture2D(baseTexture, vUv);
+          vec4 bloom = texture2D(bloomTexture, vUv);
+          vec3 c = base.rgb + bloom.rgb * bloomIntensity;
+          // R8.8: 写真らしい寒暖の分離（暗部はわずかに青、明部は暖色）と軽いコントラスト
+          float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          float warm = smoothstep(0.04, 0.85, lum);
+          vec3 grade = mix(vec3(0.95, 0.98, 1.04), vec3(1.04, 1.0, 0.95), warm);
+          c *= mix(vec3(1.0), grade, uGrade);
+          c = max(vec3(0.0), (c - 0.01) * (1.0 + 0.045 * uGrade) + 0.01);
+          float satLum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = mix(vec3(satLum), c, 1.0 + 0.03 * uGrade);
+          // 弱いビネット
+          vec2 vp = vUv * 2.0 - 1.0;
+          c *= 1.0 - dot(vp, vp) * uVignette;
+          // フィルムグレイン（暗部にやや強く出す）
+          float g = grainHash(gl_FragCoord.xy + vec2(uTime * 41.0, uTime * 23.0)) - 0.5;
+          float grainWeight = 0.55 + 0.45 * (1.0 - smoothstep(0.0, 1.0, lum));
+          c += vec3(g * uGrain * grainWeight);
+          gl_FragColor = vec4(max(vec3(0.0), c), base.a);
+        }
+      `,
     }),
     'baseTexture',
   );
@@ -1937,6 +1974,7 @@ async function boot(): Promise<void> {
       if (snowfall.visible) updateSnow(rawDt, elapsed, camera.position.x, camera.position.y, camera.position.z);
       renderer.info.reset();
       if (bloomEnabled) {
+        mixPass.uniforms.uTime.value = elapsed;
         // 1) 発光レイヤーだけを黒背景で描いてブルームを抽出
         const savedBg = scene.background;
         const savedFog = scene.fog;

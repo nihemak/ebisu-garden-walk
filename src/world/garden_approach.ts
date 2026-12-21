@@ -1133,6 +1133,34 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   const FACADE_LAT = EDGE_LAT - 0.15; // 8.8（ファサードの正面）
   const TREE_LAT = 5.0; // 並木の列（柵の内側 1.1m）
 
+  // R8.8: 坂道の傾斜に沿った接地影デカール。共有マテリアルでマージされる（1 ドローコール）。
+  const slopeK = (G - B1_Y) / slopeLen;
+  const slopeN3 = new THREE.Vector3(slopeK * seU.x, 1, slopeK * seU.z).normalize();
+  const slopeT3 = new THREE.Vector3(seU.x, -slopeK, seU.z).normalize();
+  const slopeL3 = new THREE.Vector3(-seU.z, 0, seU.x).normalize();
+  const slopeShadowMat = sharedMat(`slopeContactShadow:${tex.glow.uuid}`, () =>
+    new THREE.MeshBasicMaterial({
+      map: tex.glow,
+      color: '#000000',
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  ) as THREE.Material;
+  const addSlopeShadow = (sCenter: number, lat: number, w: number, d: number): void => {
+    const p = slopeXY(sCenter, lat);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), slopeShadowMat);
+    mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(slopeL3, slopeT3, slopeN3));
+    mesh.position.set(p.x + slopeN3.x * 0.024, p.y + slopeN3.y * 0.024, p.z + slopeN3.z * 0.024);
+    mesh.renderOrder = 1;
+    mesh.name = 'slope-contact-shadow';
+    scene.add(mesh);
+  };
+
   // 中央の歩道（赤レンガ＋明るい石帯）と左右の側帯（明るい石舗装）
   {
     const t = tex.promenadePaving.clone();
@@ -1553,6 +1581,8 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
         const soilCap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.02, 16), mats.foliageLit);
         soilCap.position.set(p.x, p.y + 0.205, p.z);
         scene.add(soilCap);
+        // R8.8: 樹冠下の柔らかい接地影（坂道の傾斜に沿わせる）
+        addSlopeShadow(s, side * TREE_LAT, 4.3, 4.7);
         // 根元の地面スポット（4 灯）
         for (let k = 0; k < 4; k++) {
           const a = Math.PI / 4 + (k * Math.PI) / 2;
@@ -1583,6 +1613,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       addBox(scene, { material: planterBoxMat, cx: p.x, cz: p.z, sx: 1.5, sy: 0.42, sz: 0.56, y0: p.y, y1: p.y + 0.42, rotY: slopeYaw, name: 'slope-planter-box' });
       addBox(scene, { material: mats.foliageLit, cx: p.x, cz: p.z, sx: 1.36, sy: 0.16, sz: 0.44, y0: p.y + 0.4, y1: p.y + 0.56, rotY: slopeYaw, name: 'slope-planter-greens' });
       addBox(scene, { material: snowStripMat, cx: p.x, cz: p.z, sx: 1.2, sy: 0.05, sz: 0.34, y0: p.y + 0.56, y1: p.y + 0.61, rotY: slopeYaw, name: 'slope-planter-snow' });
+      addSlopeShadow(s, side * (FENCE_LAT - 0.38), 1.2, 2.2);
       for (let k = 0; k < 8; k++) {
         const along = (k / 7 - 0.5) * 1.25;
         const off = boxRng.range(-0.14, 0.14);
@@ -1617,15 +1648,69 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   // 坂道の街灯（側帯・左右交互）とベンチ（柵の内側）
   {
     const lampSpots: [number, number][] = [[8.0, 1], [18.5, -1], [29.0, 1], [39.5, -1]];
+    // R8.8: 街灯の下にごく薄い加算合成の光の筋（ボリューム感）。低画質では非表示。
+    const shaftMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color('#ffd39a') },
+        uOpacity: { value: 0.32 },
+      },
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying float vFade;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vFade = uv.y;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying float vFade;
+        void main() {
+          vec3 N = normalize(vWorldNormal);
+          if (!gl_FrontFacing) N = -N;
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float edge = 0.35 + 0.65 * pow(max(dot(N, V), 0.0), 1.4);
+          float fade = pow(clamp(vFade, 0.0, 1.0), 1.45) * smoothstep(0.0, 0.18, vFade);
+          gl_FragColor = vec4(uColor, fade * edge * uOpacity);
+        }
+      `,
+    });
+    shaftMat.userData.lowHide = true;
+    const shaftGeo = new THREE.ConeGeometry(2.15, 4.1, 24, 1, true);
+    const shaftPos = shaftGeo.getAttribute('position');
+    const shaftUv = shaftGeo.getAttribute('uv');
+    for (let i = 0; i < shaftPos.count; i++) {
+      shaftUv.setY(i, Math.max(0, Math.min(1, (shaftPos.getY(i) + 2.05) / 4.1)));
+    }
+    shaftUv.needsUpdate = true;
     for (const [s, side] of lampSpots) {
       const p = slopeXY(s, side * (FENCE_LAT + 1.45));
       props.addLamp({ x: p.x, z: p.z, baseY: p.y, height: 4.2 });
+      const globeY = p.y + 4.32;
+      const mesh = new THREE.Mesh(shaftGeo, shaftMat);
+      mesh.position.set(p.x, globeY - 2.05 - 0.08, p.z);
+      mesh.renderOrder = 2;
+      mesh.name = 'slope-light-shaft';
+      scene.add(mesh);
     }
     const benchSpots: [number, number][] = [[15.5, 1], [15.5, -1], [28.5, 1], [28.5, -1]];
     for (const [s, side] of benchSpots) {
       const p = slopeXY(s, side * (FENCE_LAT - 0.55));
       const rotY = side > 0 ? (3 * Math.PI) / 4 : -Math.PI / 4;
       props.addBench(p.x, p.z, rotY, p.y + 0.02);
+      addSlopeShadow(s, side * (FENCE_LAT - 0.55), 1.55, 2.5);
       collision.addBoxCenter(p.x, p.z, 1.3, 1.3, 'slope-bench');
     }
   }

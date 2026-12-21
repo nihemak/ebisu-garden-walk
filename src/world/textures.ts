@@ -291,16 +291,18 @@ export function makeFacadeTexture(opts: {
   });
 }
 
-/** 店先の窓（創作の店名・暖色の室内） */
+/** 店先の窓（創作の店名・暖色の室内）。R8.8: 2倍解像度（1024×512）にして室内の棚・商品・ガラス表現を追加 */
 export function makeShopFrontTexture(opts: {
   name: string;
   palette?: 'warm' | 'cool' | 'green' | 'wine';
   sub?: string;
   width?: number;
   height?: number;
+  resolutionScale?: number;
 }): THREE.CanvasTexture {
-  const w = opts.width ?? 512;
-  const h = opts.height ?? 256;
+  const scale = opts.resolutionScale ?? 2;
+  const lw = opts.width ?? 512;
+  const lh = opts.height ?? 256;
   const palettes = {
     warm: { wall: '#2a1e16', glow: '#ffca86', glow2: '#ffe3b3', wood: '#5a3b25', accent: '#e8b56d' },
     cool: { wall: '#191f29', glow: '#f4e6c8', glow2: '#dbe8f5', wood: '#2b3440', accent: '#a8c8e8' },
@@ -309,9 +311,12 @@ export function makeShopFrontTexture(opts: {
   } as const;
   const pal = palettes[opts.palette ?? 'warm'];
   return makeCanvasTexture(
-    w,
-    h,
+    lw * scale,
+    lh * scale,
     (ctx) => {
+      const w = lw;
+      const h = lh;
+      ctx.scale(scale, scale);
       const rng = createRng(hashString(opts.name) ^ 0x5eed);
       // 外壁・枠
       ctx.fillStyle = pal.wall;
@@ -320,6 +325,8 @@ export function makeShopFrontTexture(opts: {
       ctx.fillRect(0, 0, w, 42);
       ctx.fillStyle = pal.accent;
       ctx.fillRect(0, 40, w, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.055)';
+      ctx.fillRect(0, 0, w, 2);
       // 店名サイン
       ctx.fillStyle = '#fff3dc';
       ctx.textAlign = 'center';
@@ -331,57 +338,114 @@ export function makeShopFrontTexture(opts: {
       const wy = 58;
       const ww = w - 32;
       const wh = h - 78;
-      const grad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+      const grad = ctx.createLinearGradient(0, wy, 0, wy + wh);
       grad.addColorStop(0, pal.glow2);
       grad.addColorStop(0.55, pal.glow);
       grad.addColorStop(1, pal.wood);
       ctx.fillStyle = grad;
       ctx.fillRect(wx, wy, ww, wh);
-      // 室内の棚・商品・灯り（抽象）
-      ctx.fillStyle = 'rgba(40,24,12,0.32)';
-      for (let i = 0; i < 3; i++) {
-        const sy = wy + wh * (0.35 + i * 0.2);
-        ctx.fillRect(wx + 10, sy, ww - 20, 5);
+      // 天井の照明と奥の壁の陰影（室内の奥行き）
+      const ceil = ctx.createLinearGradient(0, wy, 0, wy + wh * 0.35);
+      ceil.addColorStop(0, 'rgba(255,250,230,0.45)');
+      ceil.addColorStop(1, 'rgba(255,250,230,0)');
+      ctx.fillStyle = ceil;
+      ctx.fillRect(wx, wy, ww, wh * 0.35);
+      ctx.fillStyle = 'rgba(35,22,12,0.16)';
+      ctx.fillRect(wx, wy + wh * 0.78, ww, wh * 0.22);
+      // カーテン風の縦の陰影（左右）
+      for (const side of [0.04, 0.92]) {
+        for (let k = 0; k < 4; k++) {
+          ctx.fillStyle = k % 2 === 0 ? 'rgba(70,42,24,0.12)' : 'rgba(255,240,210,0.08)';
+          ctx.fillRect(wx + ww * (side + k * 0.018), wy + 6, ww * 0.016, wh - 12);
+        }
       }
-      for (let i = 0; i < 14; i++) {
-        const x = wx + rng.range(18, ww - 26);
-        const y = wy + wh * rng.range(0.28, 0.78);
-        ctx.fillStyle = rng.pick(['rgba(70,36,18,0.55)', 'rgba(20,30,40,0.45)', 'rgba(120,60,30,0.45)', 'rgba(250,240,220,0.5)']);
-        ctx.fillRect(x, y, rng.range(8, 22), rng.range(10, 26));
-      }
-      // 吊り下げランプ
+      // 棚・商品・灯り（抽象）
+      ctx.fillStyle = 'rgba(40,24,12,0.34)';
       for (let i = 0; i < 4; i++) {
-        const lx = wx + ww * (0.15 + i * 0.23);
-        ctx.fillStyle = 'rgba(255,245,220,0.95)';
-        ctx.beginPath();
-        ctx.arc(lx, wy + 22, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,225,170,0.004)';
+        const sy = wy + wh * (0.28 + i * 0.16);
+        ctx.fillRect(wx + 10, sy, ww - 20, 4.5);
+        ctx.fillStyle = 'rgba(255,238,205,0.16)';
+        ctx.fillRect(wx + 10, sy, ww - 20, 1);
+        ctx.fillStyle = 'rgba(40,24,12,0.34)';
       }
-      // 窓枠
-      ctx.strokeStyle = 'rgba(18,14,10,0.9)';
+      // 棚の商品（瓶・箱・本・布）
+      const goodsPalette = ['rgba(70,36,18,0.6)', 'rgba(20,30,40,0.5)', 'rgba(120,60,30,0.5)', 'rgba(250,240,220,0.58)', 'rgba(90,120,85,0.45)', 'rgba(150,42,38,0.5)'];
+      for (let i = 0; i < 42; i++) {
+        const shelf = i % 4;
+        const x = wx + 18 + rng.range(0, ww - 42);
+        const y = wy + wh * (0.28 + shelf * 0.16) - rng.range(10, 19);
+        const cw = rng.range(5, 15);
+        const ch = rng.range(8, 22);
+        ctx.fillStyle = rng.pick(goodsPalette);
+        if (rng.chance(0.28)) {
+          // 瓶・ランプ風（角丸のシルエット）
+          ctx.beginPath();
+          ctx.roundRect(x, y, cw * 0.62, ch, [2]);
+          ctx.fill();
+        } else {
+          ctx.fillRect(x, y, cw, ch);
+        }
+        if (rng.chance(0.3)) {
+          ctx.fillStyle = 'rgba(255,244,220,0.22)';
+          ctx.fillRect(x + 1, y + 1, Math.max(1, cw * 0.25), Math.max(1, ch * 0.35));
+        }
+      }
+      // 吊り下げランプ（暖色の光と小さなハロー）
+      for (let i = 0; i < 5; i++) {
+        const lx = wx + ww * (0.12 + i * 0.19);
+        const ly = wy + 20 + (i % 2) * 4;
+        const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, 26);
+        halo.addColorStop(0, 'rgba(255,244,214,0.55)');
+        halo.addColorStop(0.35, 'rgba(255,220,160,0.18)');
+        halo.addColorStop(1, 'rgba(255,220,160,0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(lx - 26, ly - 26, 52, 52);
+        ctx.strokeStyle = 'rgba(40,28,18,0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(lx, wy);
+        ctx.lineTo(lx, ly - 5);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,248,226,0.98)';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 窓枠（太い外枠・縦桟・欄間）
+      ctx.strokeStyle = 'rgba(18,14,10,0.92)';
       ctx.lineWidth = 8;
       ctx.strokeRect(wx, wy, ww, wh);
-      ctx.lineWidth = 5;
-      for (let k = 1; k < 3; k++) {
+      ctx.lineWidth = 4.5;
+      for (let k = 1; k < 4; k++) {
         ctx.beginPath();
-        ctx.moveTo(wx + (ww * k) / 3, wy);
-        ctx.lineTo(wx + (ww * k) / 3, wy + wh);
+        ctx.moveTo(wx + (ww * k) / 4, wy);
+        ctx.lineTo(wx + (ww * k) / 4, wy + wh);
         ctx.stroke();
       }
-      // ガラスの映り込み
-      ctx.globalAlpha = 0.14;
-      ctx.fillStyle = '#ffffff';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(wx + ww * 0.62, wy);
-      ctx.lineTo(wx + ww * 0.78, wy);
-      ctx.lineTo(wx + ww * 0.5, wy + wh);
-      ctx.lineTo(wx + ww * 0.34, wy + wh);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(wx, wy + wh * 0.24);
+      ctx.lineTo(wx + ww, wy + wh * 0.24);
+      ctx.stroke();
+      // 窓枠の縁の明るい反射（面取り風）
+      ctx.strokeStyle = 'rgba(255,240,205,0.24)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(wx + 4, wy + 4, ww - 8, wh - 8);
+      // ガラスの映り込み（斜めの帯を2本）
+      for (const [x0, x1, alpha] of [[0.58, 0.74, 0.16], [0.30, 0.38, 0.08]] as [number, number, number][]) {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(wx + ww * x0, wy);
+        ctx.lineTo(wx + ww * (x0 + 0.14), wy);
+        ctx.lineTo(wx + ww * (x1), wy + wh);
+        ctx.lineTo(wx + ww * (x1 - 0.16), wy + wh);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
     },
-    { wrap: false },
+    { wrap: false, anisotropy: 8 },
   );
 }
 
@@ -728,23 +792,25 @@ export function makeFirCardTexture(): THREE.CanvasTexture {
   );
 }
 
-/** プラタナスの葉クラスタカード（金色〜琥珀の掌状葉を重ねた透過テクスチャ） */
+/** プラタナスの葉クラスタカード（金色〜琥珀の掌状葉を重ねた透過テクスチャ）
+ *  R8.8: 1024×1024 に高解像度化し、奥の暗い葉・中間色・手前の明るい葉のレイヤーを増やした。 */
 export function makePlatanusCardTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(
-    512,
-    512,
+    1024,
+    1024,
     (ctx, w, h) => {
       const rng = createRng(8202);
       ctx.clearRect(0, 0, w, h);
-      const colors = ['#c9932d', '#d4a33d', '#b68122', '#e0b34d', '#a9741c', '#d9a841', '#c58f2a'];
-      const veinColors = ['#e6c273', '#efd38e', '#d7ae58'];
+      ctx.scale(2, 2);
+      const S = 512;
+      const colors = ['#c9932d', '#d4a33d', '#b68122', '#e0b34d', '#a9741c', '#d9a841', '#c58f2a', '#d6a03a'];
+      const veinColors = ['#e6c273', '#efd38e', '#d7ae58', '#f4dfa2'];
       // 掌状の葉 1 枚
-      const drawLeaf = (x: number, y: number, size: number, rot: number, color: string) => {
+      const drawLeaf = (x: number, y: number, size: number, rot: number, color: string, shade = 0) => {
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(rot);
         ctx.fillStyle = color;
-        // 5 裂の掌状葉（中心から放射状に裂片）
         ctx.beginPath();
         const lobes = 5;
         for (let i = 0; i < lobes; i++) {
@@ -760,10 +826,18 @@ export function makePlatanusCardTexture(): THREE.CanvasTexture {
         }
         ctx.closePath();
         ctx.fill();
+        // 葉の縁の明るい反射・影
+        if (shade > 0) {
+          ctx.globalAlpha = 0.16;
+          ctx.strokeStyle = '#ffefbf';
+          ctx.lineWidth = Math.max(1.2, size * 0.035);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
         // 葉脈
         ctx.strokeStyle = rng.pick(veinColors);
-        ctx.globalAlpha = 0.45;
-        ctx.lineWidth = Math.max(1.2, size * 0.022);
+        ctx.globalAlpha = 0.48;
+        ctx.lineWidth = Math.max(1.0, size * 0.02);
         for (let i = 0; i < lobes; i++) {
           const a = -Math.PI / 2 + (i - 2) * 0.58;
           const len = size * (i === 2 ? 0.92 : i === 1 || i === 3 ? 0.78 : 0.54);
@@ -772,60 +846,83 @@ export function makePlatanusCardTexture(): THREE.CanvasTexture {
           ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
           ctx.stroke();
         }
-        ctx.globalAlpha = 0.28;
+        ctx.globalAlpha = 0.26;
         ctx.strokeStyle = '#6e4a11';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(0, 0, size * 0.7, -2.6, 0.5);
         ctx.stroke();
         ctx.restore();
       };
-      // 細い枝
+      // 葉の塊の奥に暗い影を置く
+      const shadowGrad = ctx.createRadialGradient(S * 0.5, S * 0.52, 20, S * 0.5, S * 0.52, S * 0.44);
+      shadowGrad.addColorStop(0, 'rgba(62,38,7,0.24)');
+      shadowGrad.addColorStop(0.7, 'rgba(62,38,7,0.1)');
+      shadowGrad.addColorStop(1, 'rgba(62,38,7,0)');
+      ctx.fillStyle = shadowGrad;
+      ctx.beginPath();
+      ctx.ellipse(S * 0.5, S * 0.52, S * 0.44, S * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 細い枝（曲がりと節のある小枝）
       ctx.strokeStyle = '#5e4528';
       ctx.lineCap = 'round';
       const twigs: [number, number, number, number][] = [
-        [w * 0.5, h * 0.92, w * 0.5, h * 0.25],
-        [w * 0.5, h * 0.62, w * 0.2, h * 0.3],
-        [w * 0.5, h * 0.58, w * 0.76, h * 0.22],
-        [w * 0.5, h * 0.8, w * 0.24, h * 0.62],
-        [w * 0.5, h * 0.75, w * 0.8, h * 0.56],
+        [S * 0.5, S * 0.93, S * 0.5, S * 0.22],
+        [S * 0.5, S * 0.7, S * 0.16, S * 0.34],
+        [S * 0.5, S * 0.64, S * 0.82, S * 0.24],
+        [S * 0.5, S * 0.82, S * 0.2, S * 0.62],
+        [S * 0.5, S * 0.78, S * 0.84, S * 0.56],
+        [S * 0.5, S * 0.5, S * 0.26, S * 0.22],
+        [S * 0.5, S * 0.46, S * 0.74, S * 0.18],
       ];
       for (const [x0, y0, x1, y1] of twigs) {
-        ctx.lineWidth = 5;
+        const mx = (x0 + x1) / 2 + rng.range(-10, 10);
+        const my = (y0 + y1) / 2 + rng.range(-10, 10);
+        ctx.lineWidth = 4.2;
         ctx.beginPath();
         ctx.moveTo(x0, y0);
-        ctx.quadraticCurveTo((x0 + x1) / 2 + rng.range(-10, 10), (y0 + y1) / 2 + rng.range(-10, 10), x1, y1);
+        ctx.quadraticCurveTo(mx, my, x1, y1);
         ctx.stroke();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#755732';
+        ctx.beginPath();
+        ctx.moveTo(x0 + 2, y0);
+        ctx.quadraticCurveTo(mx + 2, my, x1 + 2, y1);
+        ctx.stroke();
+        ctx.strokeStyle = '#5e4528';
       }
-      // 葉をクラスタ状に重ねる（中心〜周辺。四隅は透明にしてカードらしく）
-      const leaves: { x: number; y: number; size: number; rot: number }[] = [];
-      for (let i = 0; i < 64; i++) {
+      // 葉をクラスタ状に重ねる（奥の暗い葉 → 中間 → 手前の明るい葉）
+      const leaves: { x: number; y: number; size: number; rot: number; layer: number }[] = [];
+      for (let i = 0; i < 140; i++) {
         const a = rng.range(0, Math.PI * 2);
         const rr = Math.sqrt(rng.next()) * 0.43;
-        const px = w * (0.5 + Math.cos(a) * rr);
-        const py = h * (0.5 + Math.sin(a) * rr * 0.94);
-        const size = rng.range(38, 66) * (1 - rr * 0.35);
-        leaves.push({ x: px, y: py, size, rot: rng.range(-Math.PI, Math.PI) });
+        const px = S * (0.5 + Math.cos(a) * rr);
+        const py = S * (0.52 + Math.sin(a) * rr * 0.93);
+        const size = rng.range(27, 48) * (1 - rr * 0.28);
+        const layer = rr > 0.31 ? 2 : rr > 0.17 ? 1 : 0;
+        leaves.push({ x: px, y: py, size, rot: rng.range(-Math.PI, Math.PI), layer });
       }
-      // 奥の暗い葉→手前の明るい葉の順に重ねる
-      leaves.sort((a, b) => b.size - a.size);
-      for (let i = 0; i < leaves.length; i++) {
-        const L = leaves[i];
-        const col = i < 14 ? rng.pick(['#9c6a19', '#8c5d15', '#ab7922']) : rng.pick(colors);
-        drawLeaf(L.x, L.y, L.size, L.rot, col);
+      leaves.sort((a, b) => a.layer - b.layer || b.size - a.size);
+      for (const L of leaves) {
+        const col =
+          L.layer === 0
+            ? rng.pick(['#9c6a19', '#8c5d15', '#ab7922', '#7f5514'])
+            : L.layer === 1
+              ? rng.pick(colors)
+              : rng.pick(['#d6a13a', '#e0b34d', '#cf982f', '#e8bb58', '#c58f2a']);
+        drawLeaf(L.x, L.y, L.size, L.rot, col, L.layer === 2 ? 1 : 0);
       }
       // 小さな明るい葉（きらめき）
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 18; i++) {
         const a = rng.range(0, 6.28);
         const rr = rng.range(0.05, 0.36);
-        drawLeaf(w * (0.5 + Math.cos(a) * rr), h * (0.5 + Math.sin(a) * rr), rng.range(22, 34), rng.range(-3, 3), rng.pick(['#e7c164', '#f0d183', '#d5aa45']));
+        drawLeaf(S * (0.5 + Math.cos(a) * rr), S * (0.52 + Math.sin(a) * rr), rng.range(16, 27), rng.range(-3, 3), rng.pick(['#e7c164', '#f0d183', '#d5aa45', '#f4dfa2']), 1);
       }
     },
-    { wrap: false, anisotropy: 4 },
+    { wrap: false, anisotropy: 8 },
   );
 }
 
-/** 植木鉢・低木用の葉カード（緑の葉を枝に沿って重ねた透過テクスチャ） */
 export function makeShrubCardTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(
     256,
@@ -1300,6 +1397,82 @@ export function makeNightEnvironmentTexture(): THREE.CanvasTexture {
         const r = rng.range(1.5, 5.2);
         const warm = rng.chance(0.8);
         ctx.fillStyle = warm ? `rgba(255,${Math.round(rng.range(190, 230))},${Math.round(rng.range(110, 170))},${rng.range(0.45, 0.9)})` : `rgba(190,215,255,${rng.range(0.35, 0.7)})`;
+        ctx.beginPath();
+        ctx.arc(gx, gy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+    { anisotropy: 3 },
+  );
+}
+
+/** R8.8: 夕方用の環境マップ（暖色の地平線と青い上空。ガラス・石畳・真鍮の映り込みを時間帯に合わせる） */
+export function makeDuskEnvironmentTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    1024,
+    512,
+    (ctx, w, h) => {
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#17264c');
+      sky.addColorStop(0.24, '#33477a');
+      sky.addColorStop(0.42, '#8a6a78');
+      sky.addColorStop(0.5, '#e39a62');
+      sky.addColorStop(0.56, '#8a5a48');
+      sky.addColorStop(0.72, '#2a2022');
+      sky.addColorStop(1, '#0c0b10');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // 夕方の街並みシルエットと窓明かり
+      const rng = createRng(8602);
+      let x = 0;
+      while (x < w) {
+        const bw = rng.range(18, 52);
+        const bh = rng.range(26, 92);
+        const top = h * 0.5 - bh;
+        ctx.fillStyle = `rgba(${Math.round(rng.range(16, 24))},${Math.round(rng.range(16, 24))},${Math.round(rng.range(22, 32))},0.92)`;
+        ctx.fillRect(x, top, bw + 1, bh + 10);
+        const winCount = Math.floor(rng.range(2, 8));
+        for (let k = 0; k < winCount; k++) {
+          const wx = x + rng.range(3, Math.max(4, bw - 4));
+          const wy = top + rng.range(4, Math.max(5, bh - 4));
+          ctx.fillStyle = rng.chance(0.62) ? 'rgba(255,205,130,0.85)' : 'rgba(190,214,255,0.55)';
+          ctx.fillRect(wx, wy, rng.range(1.5, 3.5), rng.range(2, 4));
+        }
+        x += bw + rng.range(1, 8);
+      }
+
+      // 夕方の暖色の光の帯（やや控えめ）
+      const glows: [number, number, number, string][] = [
+        [0.08, 0.5, 60, 'rgba(255,180,100,0.28)'],
+        [0.24, 0.49, 48, 'rgba(255,200,130,0.22)'],
+        [0.4, 0.51, 72, 'rgba(255,165,90,0.24)'],
+        [0.56, 0.5, 56, 'rgba(255,205,140,0.26)'],
+        [0.71, 0.5, 66, 'rgba(255,170,95,0.22)'],
+        [0.86, 0.49, 50, 'rgba(255,198,120,0.25)'],
+        [0.96, 0.5, 58, 'rgba(255,168,88,0.22)'],
+        [0.6, 0.18, 120, 'rgba(150,185,255,0.16)'],
+      ];
+      for (const [fx, fy, r, color] of glows) {
+        const gx = fx * w;
+        const gy = fy * h;
+        for (const ox of [-w, 0, w]) {
+          const g = ctx.createRadialGradient(gx + ox, gy, 0, gx + ox, gy, r);
+          g.addColorStop(0, color);
+          g.addColorStop(0.35, color.replace(/0\.\d+\)$/, '0.16)'));
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(gx + ox - r, gy - r, r * 2, r * 2);
+        }
+      }
+      // 夕方の電飾・街灯の粒
+      for (let i = 0; i < 220; i++) {
+        const gx = rng.range(0, w);
+        const gy = h * 0.44 + rng.range(-56, 44);
+        const r = rng.range(1.5, 5.0);
+        ctx.fillStyle = rng.chance(0.82)
+          ? `rgba(255,${Math.round(rng.range(195, 235))},${Math.round(rng.range(120, 180))},${rng.range(0.4, 0.85)})`
+          : `rgba(195,215,255,${rng.range(0.3, 0.65)})`;
         ctx.beginPath();
         ctx.arc(gx, gy, r, 0, Math.PI * 2);
         ctx.fill();

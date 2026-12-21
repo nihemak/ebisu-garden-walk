@@ -166,6 +166,30 @@ export function createWorld(scene: THREE.Scene, models: HeroModels): World {
   // ---------- 静的なメッシュをマテリアル単位で統合し、ドローコールを削減 ----------
   mergeStaticMeshes(scene);
 
+  // ---------- R8.8: 時間帯で環境マップ（夜／夕方）を切り替える対象を集める ----------
+  const envMaterials: { envMap: THREE.Texture | null; needsUpdate: boolean }[] = [];
+  const envShaders: THREE.ShaderMaterial[] = [];
+  {
+    const seen = new Set<THREE.Material>();
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const raw = obj.material;
+      const list = Array.isArray(raw) ? raw : [raw];
+      for (const mat of list) {
+        if (!mat || seen.has(mat)) continue;
+        seen.add(mat);
+        if (mat instanceof THREE.ShaderMaterial) {
+          const uEnv = mat.uniforms?.uEnv as { value?: THREE.Texture } | undefined;
+          if (uEnv && uEnv.value === tex.nightEnv) envShaders.push(mat);
+        } else {
+          const maybe = mat as THREE.Material & { envMap?: THREE.Texture | null };
+          if (maybe.envMap === tex.nightEnv) envMaterials.push(maybe as { envMap: THREE.Texture | null; needsUpdate: boolean });
+        }
+      }
+    });
+  }
+  let currentEnvMode: TimeOfDay | null = null;
+
   // ---------- 点光源の数を予算内に絞る（上位のみ有効化） ----------
   pointLights.sort((a, b) => Math.max(b.night, b.dusk) - Math.max(a.night, a.dusk));
   const activeLights = pointLights.slice(0, MAX_POINT_LIGHTS);
@@ -222,6 +246,18 @@ export function createWorld(scene: THREE.Scene, models: HeroModels): World {
   scene.fog = fog;
 
   function setTimeOfDay(mode: TimeOfDay): void {
+    if (currentEnvMode !== mode) {
+      const env = mode === 'dusk' ? tex.duskEnv : tex.nightEnv;
+      for (const mat of envMaterials) {
+        mat.envMap = env;
+        mat.needsUpdate = true;
+      }
+      for (const mat of envShaders) {
+        const uEnv = mat.uniforms?.uEnv as { value?: THREE.Texture } | undefined;
+        if (uEnv) uEnv.value = env;
+      }
+      currentEnvMode = mode;
+    }
     if (mode === 'dusk') {
       skyUniforms.topColor.value.set('#243a66');
       skyUniforms.horizonColor.value.set('#e89a62');
