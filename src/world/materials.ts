@@ -241,9 +241,11 @@ export function createWorldTextures(): WorldTextures {
   const cityB = makeCityBlockTexture(502, 0.38, '#131a28');
   const cityC = makeCityBlockTexture(503, 0.5, '#0e1420');
 
-  const signDefs: Record<string, { text: string; sub?: string; bg?: string; fg?: string; accent?: string; w?: number; h?: number; font?: string }> = {
+  const signDefs: Record<string, { text: string; sub?: string; bg?: string; fg?: string; accent?: string; w?: number; h?: number; font?: string; letterSpacing?: number }> = {
     gardenPlace: { text: 'GARDEN PLACE', sub: '恵比寿ガーデンプレイス', bg: '#2a1c18', fg: '#ffedcc', accent: '#e8be7e' },
     clockPlaza: { text: 'CLOCK PLAZA', sub: '時計広場', bg: '#301d18', fg: '#ffe9c6', accent: '#e8be7e' },
+    // R8.12: エントランスパビリオンの白い玄関ポーチ／ガラス庇に載せる、クリーム地＋焦げ茶セリフの創作看板
+    pavilionEntrance: { text: 'GARDEN PLACE', sub: '時計広場エントランス', bg: '#efe5d0', fg: '#3b2b19', accent: '#9f7d43', w: 768, h: 128, font: "600 48px Georgia, 'Times New Roman', serif" },
     centerPlaza: { text: 'CENTER PLAZA', sub: 'センター広場', bg: '#26201a', fg: '#ffedcf', accent: '#e2b779' },
     glassSquare: { text: 'GLASS SQUARE', sub: 'グラススクエア', bg: '#1e2830', fg: '#edf5fb', accent: '#accbe0' },
     blueNote: { text: 'BLUE NOTE PLACE', sub: 'DINING & MUSIC', bg: '#151b2c', fg: '#eef2ff', accent: '#8fa8e8' },
@@ -268,7 +270,7 @@ export function createWorldTextures(): WorldTextures {
   };
   const signs: Record<string, THREE.CanvasTexture> = {};
   for (const [k, d] of Object.entries(signDefs)) {
-    signs[k] = makeSignTexture(d.text, { sub: d.sub, bg: d.bg, fg: d.fg, accent: d.accent, width: d.w ?? 512, height: d.h ?? 128 });
+    signs[k] = makeSignTexture(d.text, { sub: d.sub, bg: d.bg, fg: d.fg, accent: d.accent, width: d.w ?? 512, height: d.h ?? 128, font: d.font, letterSpacing: d.letterSpacing });
   }
 
   const shopDefs: Record<string, { name: string; palette: 'warm' | 'cool' | 'green' | 'wine'; sub?: string }> = {

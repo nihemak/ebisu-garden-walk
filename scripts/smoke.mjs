@@ -686,8 +686,9 @@ async function main() {
     check('HTTP 4xx/5xx が 0 件', badResponses.length === 0, badResponses.slice(0, 3).join(' | '));
 
     // 予算チェック（M1 時点の参考値。M2 以降で最終確認）
-    check('三角形が 900,000 以下', stats.triangles <= 900000, `triangles=${stats.triangles}`);
-    check('ドローコールが 550 以下（高画質）', stats.calls <= 550, `calls=${stats.calls}`);
+    // R8.12: 外観改修の予算承認（2026-12-22）に合わせ、高画質上限を 650 コール／1,500,000 三角形へ引き上げた
+    check('三角形が 1,500,000 以下', stats.triangles <= 1500000, `triangles=${stats.triangles}`);
+    check('ドローコールが 650 以下（高画質）', stats.calls <= 650, `calls=${stats.calls}`);
 
     fs.writeFileSync(
       path.join(artifactsDir, 'smoke-report.json'),

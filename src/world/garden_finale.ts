@@ -272,8 +272,8 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       { x: 592, z: 438, w: 26, d: 24, h: 40, mat: 'cityB', rotY: 0.35 },
       { x: 636, z: 378, w: 30, d: 28, h: 56, mat: 'cityA', rotY: 0.2 },
       { x: 560, z: 356, w: 24, d: 24, h: 34, mat: 'cityC', rotY: 0.1 },
-      { x: 322, z: 380, w: 26, d: 26, h: 26, mat: 'cityC', rotY: -0.15 },
-      { x: 278, z: 350, w: 24, d: 24, h: 22, mat: 'cityB', rotY: 0.0 },
+      // R8.12: 時計広場の北西側は暗い高層ビルではなく、黄土色の低層商業棟と青緑のガラスアーチを
+      // garden_approach.ts 側で専用に描くため、この 2 棟（(322,380)・(278,350)）は撤去した。
     ];
     // 背景用の専用マテリアル（低画質では非表示にするため cityA/B と屋上設備のマテリアルを複製して lowHide を付ける）
     const bgMatA = markLowHide((mats.cityA as THREE.MeshBasicMaterial).clone());
@@ -348,7 +348,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       [330, 860, 90, 65],
       [140, 780, 80, 60],
       [80, 560, 80, 85],
-      [170, 330, 90, 70],
+      // R8.12: [170,330,90,70] は時計広場の背景に暗い立方体ビルとして大きく見えていたため撤去
       [420, 250, 110, 80],
       [720, 300, 90, 100],
     ] as [number, number, number, number][]) {
