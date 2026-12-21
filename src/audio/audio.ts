@@ -364,6 +364,48 @@ export class AudioEngine {
     this.activeBgmSlot = nextIndex;
   }
 
+  /** 自前生成のホール残響インパルス（減衰ノイズ＋初期反射。外部の音源・インパルスは使わない） */
+  private makeHallImpulse(ctx: BaseAudioContext, seconds: number, decay: number): AudioBuffer {
+    const rate = ctx.sampleRate;
+    const len = Math.max(1, Math.floor(rate * seconds));
+    const buffer = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch);
+      let seed = (0x9e3779b9 ^ (ch * 0x1234567)) >>> 0;
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const white = (seed / 4294967296) * 2 - 1;
+        // 高域をやわらかく落として暖かい残響の尾にする
+        lp = lp * 0.84 + white * 0.16;
+        const u = i / len;
+        const env = Math.exp(-u * decay) * (1 - u) * (1 - u);
+        data[i] = lp * env;
+      }
+      // 初期反射（左右でわずかに異なる遅延）
+      const early: [number, number][] = [
+        [17 + ch * 3, 0.32],
+        [36 - ch * 4, 0.22],
+        [62 + ch * 2, 0.14],
+        [91 + ch * 3, 0.08],
+      ];
+      for (const [ms, amp] of early) {
+        const idx = Math.min(len - 1, Math.max(0, Math.round(ms * 0.001 * rate)));
+        data[idx] += amp;
+      }
+    }
+    return buffer;
+  }
+
+  /** 必要なら StereoPanner を挟んで左右に配置する（pan=0 ならそのまま out） */
+  private pannedOut(ctx: AudioContext, out: AudioNode, pan: number): AudioNode {
+    if (!pan || Math.abs(pan) < 0.01 || typeof ctx.createStereoPanner !== 'function') return out;
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    panner.connect(out);
+    return panner;
+  }
+
   private applyMaster(): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
@@ -427,6 +469,17 @@ export class AudioEngine {
       return [g, a];
     };
     [this.bgmBus, this.bgmAnalyser] = makeBus();
+    // R8.9: BGM にオーケストラ風のホール残響を付ける（自前生成のインパルス応答。外部音源不使用）
+    const bgmReverb = ctx.createConvolver();
+    bgmReverb.buffer = this.makeHallImpulse(ctx, 2.7, 3.6);
+    const bgmReverbLp = ctx.createBiquadFilter();
+    bgmReverbLp.type = 'lowpass';
+    bgmReverbLp.frequency.value = 3600;
+    bgmReverbLp.Q.value = 0.35;
+    const bgmReverbWet = ctx.createGain();
+    bgmReverbWet.gain.value = 0.28;
+    this.bgmBus.connect(bgmReverb);
+    bgmReverb.connect(bgmReverbLp).connect(bgmReverbWet).connect(this.masterGain);
     // 環境音の「シャー」を抑えるため、環境音バスにやわらかいローパスを入れる
     [this.ambientBus, this.ambientAnalyser] = makeBus(2200);
     [this.sfxBus, this.sfxAnalyser] = makeBus();
@@ -797,27 +850,169 @@ export class AudioEngine {
 
   // ---------- BGM の音色ヘルパー（すべて自前合成） ----------
 
+  /**
+   * R8.9: オーケストラの弦セクション風パッド。
+   * 左右にわずかにデチューンしたノコギリ波＋中央の三角波をローパスに通し、
+   * ゆっくりしたアタックと長いリリースで弦のうねりを作る。
+   */
   private playPad(t: number, freqs: number[], gain: number, dur: number, bright: boolean, out: AudioNode): void {
     const ctx = this.ctx;
     if (!ctx) return;
+    const attack = 0.9;
+    const release = 1.55;
+    const stopAt = t + dur + release + 0.1;
+    const filterHz = bright ? 1500 : 980;
     for (const f of freqs) {
-      for (const detune of [-4, 4]) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = filterHz;
+      lp.Q.value = 0.32;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(gain, t + attack);
+      g.gain.setValueAtTime(gain, t + Math.max(attack + 0.05, dur * 0.78));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur + release);
+      lp.connect(g).connect(out);
+      const layers: [number, OscillatorType, number][] = [
+        [-7, 'sawtooth', 0.72],
+        [0, 'triangle', 0.70],
+        [7, 'sawtooth', 0.72],
+      ];
+      for (const [detune, type, amp] of layers) {
         const o = ctx.createOscillator();
-        o.type = bright ? 'sine' : 'triangle';
+        o.type = type;
         o.frequency.value = f;
         o.detune.value = detune;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(gain, t + 0.85);
-        g.gain.setValueAtTime(gain, t + dur * 0.78);
-        g.gain.linearRampToValueAtTime(0.0001, t + dur + 1.25);
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = bright ? 1000 : 650;
-        o.connect(lp).connect(g).connect(out);
+        const og = ctx.createGain();
+        og.gain.value = amp;
+        o.connect(og).connect(lp);
         o.start(t);
-        o.stop(t + dur + 1.4);
+        o.stop(stopAt);
       }
+    }
+  }
+
+  /** R8.9: フル・パスで重ねる合唱（「アー」）風パッド。三角波2声＋ビブラート＋ローパス */
+  private playChoirPad(t: number, freqs: number[], gain: number, dur: number, out: AudioNode): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const attack = 1.2;
+    const release = 1.8;
+    const stopAt = t + dur + release + 0.1;
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 4.7;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 3.4; // セント単位のビブラート（ごく弱い）
+    lfo.connect(lfoGain);
+    lfo.start(t);
+    lfo.stop(stopAt);
+    for (const f of freqs) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1900;
+      lp.Q.value = 0.35;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(gain, t + attack);
+      g.gain.setValueAtTime(gain, t + Math.max(attack + 0.1, dur * 0.72));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur + release);
+      lp.connect(g).connect(out);
+      for (const detune of [-5, 5]) {
+        const o = ctx.createOscillator();
+        o.type = 'triangle';
+        o.frequency.value = f;
+        o.detune.value = detune;
+        const og = ctx.createGain();
+        og.gain.value = 0.5;
+        o.connect(og).connect(lp);
+        // 1 本の LFO から複数のオシレーターへビブラートを分配
+        lfoGain.connect(o.detune);
+        o.start(t);
+        o.stop(stopAt);
+      }
+    }
+  }
+
+  /** R8.9: フル・パスのフレーズ頭に置く、控えめなティンパニ風の低音 */
+  private playTimpani(t: number, midi: number, gain: number, out: AudioNode): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const f = midiHz(midi);
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f * 1.1, t);
+    o.frequency.exponentialRampToValueAtTime(f * 0.95, t + 0.18);
+    const o2 = ctx.createOscillator();
+    o2.type = 'triangle';
+    o2.frequency.value = f * 1.5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.14;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 260;
+    lp.Q.value = 0.35;
+    o.connect(lp);
+    o2.connect(g2).connect(lp);
+    lp.connect(g).connect(out);
+    o.start(t);
+    o2.start(t);
+    o.stop(t + 1.45);
+    o2.stop(t + 1.45);
+  }
+
+  /** R8.9: 柔らかいピアノ／フェルトピアノ風の旋律音（チェレスタより温かく丸い） */
+  private playPianoNote(t: number, midi: number, gain: number, decay = 2.5, out: AudioNode, pan = 0): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const f = midiHz(midi);
+    const dest = this.pannedOut(ctx, out, pan);
+    const specs: [number, number, OscillatorType][] = [
+      [1, 0.8, 'triangle'],
+      [2.002, 0.3, 'sine'],
+      [3.006, 0.1, 'sine'],
+      [4.02, 0.05, 'sine'],
+    ];
+    for (const [mult, amp, type] of specs) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = f * mult;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * amp), t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay * (mult === 1 ? 1 : 0.6));
+      o.connect(g).connect(dest);
+      o.start(t);
+      o.stop(t + decay + 0.1);
+    }
+  }
+
+  /** R8.9: ハープ風のやわらかい伴奏音（ベルより丸く、弦の余韻を残す） */
+  private playHarpNote(t: number, midi: number, gain: number, decay = 1.9, out: AudioNode, pan = 0): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const f = midiHz(midi);
+    const dest = this.pannedOut(ctx, out, pan);
+    const specs: [number, number, OscillatorType][] = [
+      [1, 1, 'sine'],
+      [2.002, 0.26, 'triangle'],
+      [3.008, 0.1, 'sine'],
+    ];
+    for (const [mult, amp, type] of specs) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = f * mult;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * amp), t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay * (mult === 1 ? 1 : 0.55));
+      o.connect(g).connect(dest);
+      o.start(t);
+      o.stop(t + decay + 0.1);
     }
   }
 
@@ -849,10 +1044,11 @@ export class AudioEngine {
   }
 
   /** チェレスタ／オルゴール風のやわらかな旋律音 */
-  private playBellNote(t: number, midi: number, gain: number, decay = 1.9, bright = 0.25, out: AudioNode): void {
+  private playBellNote(t: number, midi: number, gain: number, decay = 1.9, bright = 0.25, out: AudioNode, pan = 0): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const f = midiHz(midi);
+    const dest = this.pannedOut(ctx, out, pan);
     const specs: [number, number, OscillatorType][] = [
       [1, 1, 'sine'],
       [2.001, bright, 'sine'],
@@ -866,16 +1062,17 @@ export class AudioEngine {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * amp), t + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + decay * (mult === 1 ? 1 : 0.55));
-      o.connect(g).connect(out);
+      o.connect(g).connect(dest);
       o.start(t);
       o.stop(t + decay + 0.1);
     }
   }
 
   /** グロッケン／弦の柔らかい和音アクセント */
-  private playSparkleChord(t: number, notes: number[], gain: number, out: AudioNode): void {
+  private playSparkleChord(t: number, notes: number[], gain: number, out: AudioNode, pan = 0): void {
     const ctx = this.ctx;
     if (!ctx) return;
+    const dest = this.pannedOut(ctx, out, pan);
     for (let i = 0; i < notes.length; i++) {
       const o = ctx.createOscillator();
       o.type = 'sine';
@@ -885,7 +1082,7 @@ export class AudioEngine {
       g.gain.setValueAtTime(0.0001, st);
       g.gain.exponentialRampToValueAtTime(gain, st + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, st + 1.2);
-      o.connect(g).connect(out);
+      o.connect(g).connect(dest);
       o.start(st);
       o.stop(st + 1.3);
     }
@@ -923,17 +1120,24 @@ export class AudioEngine {
         totalPasses <= 1 ? 'normal' : pass === 0 ? 'intro' : pass === totalPasses - 1 ? 'outro' : pass % 3 === 2 ? 'full' : 'normal';
       const soft = arrangement === 'intro' || arrangement === 'outro';
       const dense = arrangement === 'full';
+      // ごくわずかなヒューマナイズ（±6ms）と左右の広がり
+      const humanT = t + Math.sin(step * 1.7 + bar * 0.9 + pass * 0.6) * 0.006;
+      const melodyPan = Math.sin(step * 0.23 + bar * 0.61 + pass * 0.37) * 0.14;
+      const arpPan = Math.sin((step + bar) * 0.9 + pass * 0.5) * 0.34;
+      const arpAt = (offset: number): number => chord.arp[(((offset % chord.arp.length) + chord.arp.length) % chord.arp.length)];
 
-      // パッド（小節頭でゆっくり立ち上げる。控えめな音量でゆったりと）
+      // オーケストラの弦セクション風パッド（全スタイルで厚みを出す）
       if (stepInBar === 0) {
-        if (style === 'gallery') {
-          this.playPad(t, chord.pad.map(midiHz), 0.024, barDur, true, out);
-        } else if (style === 'musicbox') {
-          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.015, barDur, false, out);
-        } else if (style === 'lobby') {
-          this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.02, barDur, false, out);
-        } else {
-          this.playPad(t, chord.pad.map(midiHz), style === 'festive' ? 0.023 : 0.019, barDur, false, out);
+        if (style === 'gallery') this.playPad(t, chord.pad.map(midiHz), 0.022, barDur, true, out);
+        else if (style === 'musicbox') this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.014, barDur, false, out);
+        else if (style === 'lobby') this.playPad(t, chord.pad.slice(1, 4).map(midiHz), 0.019, barDur, false, out);
+        else this.playPad(t, chord.pad.map(midiHz), style === 'festive' ? 0.022 : 0.018, barDur, style === 'festive', out);
+        // フルのパスで合唱とティンパニを重ね、オーケストラのクライマックスを作る
+        if (dense && style !== 'musicbox') {
+          this.playChoirPad(t, chord.pad.slice(1, 4).map((n) => midiHz(n + 12)), 0.011, barDur, out);
+          if ((style === 'festive' || style === 'gallery' || style === 'promenade') && bar % 4 === 0) {
+            this.playTimpani(t, chord.root, 0.035, out);
+          }
         }
       }
 
@@ -943,72 +1147,83 @@ export class AudioEngine {
         this.playBass(t, chord.root - 5, 0.036, beat * 1.4, out);
       }
 
-      // 旋律（チェレスタ／オルゴール風。導入・アウトロはやわらかい一層だけ、フルは低い和音を添える）
+      // 旋律（スタイルごとにピアノ／ベル／チェレスタを主役にし、オクターブを重ねる）
       if (melody !== null) {
         const accent = stepInBar === 0 || stepInBar === Math.floor(spb / 2) ? 1.06 : 0.88;
         if (soft) {
-          if (style === 'musicbox') this.playBellNote(t, melody + 12, 0.034 * accent, 1.6, 0.22, out);
-          else this.playBellNote(t, melody, 0.04 * accent, 2.7, 0.14, out);
-        } else {
-          if (style === 'festive') {
-            this.playBellNote(t, melody, 0.042 * accent, 2.4, 0.18, out);
-            this.playBellNote(t, melody + 12, 0.018 * accent, 2.6, 0.2, out);
-          } else if (style === 'gallery') {
-            this.playBellNote(t, melody, 0.04 * accent, 2.7, 0.16, out);
-            this.playBellNote(t, melody + 12, 0.026 * accent, 2.6, 0.22, out);
-          } else if (style === 'musicbox') {
-            this.playBellNote(t, melody + 12, 0.04 * accent, 1.4, 0.26, out);
-          } else if (style === 'lobby') {
-            this.playBellNote(t, melody, 0.038 * accent, 2.6, 0.12, out);
+          if (style === 'musicbox') {
+            this.playBellNote(humanT, melody + 12, 0.032 * accent, 1.6, 0.22, out, melodyPan);
+          } else if (style === 'lobby' || style === 'gallery') {
+            this.playPianoNote(humanT, melody, (style === 'lobby' ? 0.034 : 0.028) * accent, 2.9, out, melodyPan);
+            this.playBellNote(humanT, melody + 12, 0.011 * accent, 2.5, 0.12, out, -melodyPan * 0.7);
           } else {
-            this.playBellNote(t, melody + 12, 0.03 * accent, 2.5, 0.16, out);
+            this.playBellNote(humanT, melody, 0.040 * accent, 2.7, 0.14, out, melodyPan);
           }
-          if (dense) this.playBellNote(t, melody - 12, 0.016 * accent, 2.4, 0.08, out);
+        } else if (style === 'festive') {
+          this.playBellNote(humanT, melody, 0.040 * accent, 2.4, 0.18, out, melodyPan);
+          this.playBellNote(humanT, melody + 12, 0.016 * accent, 2.6, 0.2, out, -melodyPan);
+          this.playPianoNote(humanT, melody - 12, (dense ? 0.015 : 0.011) * accent, 2.8, out, -melodyPan * 0.5);
+          if (dense) this.playBellNote(humanT, melody - 12, 0.014 * accent, 2.4, 0.08, out, 0);
+        } else if (style === 'gallery') {
+          this.playPianoNote(humanT, melody, 0.030 * accent, 2.9, out, melodyPan);
+          this.playBellNote(humanT, melody + 12, 0.023 * accent, 2.6, 0.22, out, -melodyPan);
+          if (dense) this.playPianoNote(humanT, melody - 12, 0.016 * accent, 2.8, out, 0);
+        } else if (style === 'musicbox') {
+          this.playBellNote(humanT, melody + 12, 0.038 * accent, 1.4, 0.26, out, melodyPan);
+          if (dense) this.playBellNote(humanT, melody, 0.012 * accent, 2.2, 0.12, out, -melodyPan);
+        } else if (style === 'lobby') {
+          this.playPianoNote(humanT, melody, 0.040 * accent, 3.0, out, melodyPan);
+          this.playBellNote(humanT, melody + 12, 0.012 * accent, 2.6, 0.12, out, -melodyPan);
+          if (dense) this.playPianoNote(humanT, melody - 12, 0.018 * accent, 2.8, out, 0);
+        } else {
+          // promenade
+          this.playPianoNote(humanT, melody, 0.023 * accent, 2.8, out, melodyPan);
+          this.playBellNote(humanT, melody + 12, 0.025 * accent, 2.5, 0.16, out, -melodyPan);
+          if (dense) this.playBellNote(humanT, melody - 12, 0.014 * accent, 2.4, 0.08, out, 0);
         }
       }
 
       // 伴奏のアルペジオ／きらめき（スレイベルのノイズは廃止し、控えめに。導入・アウトロでは省略）
-      const arpAt = (offset: number): number => chord.arp[(((offset % chord.arp.length) + chord.arp.length) % chord.arp.length)];
       if (!soft) {
         if (style === 'festive') {
           if (stepInBar % 2 === 0) {
-            this.playBellNote(t, arpAt(stepInBar / 2 + bar) + 12, 0.013, 1.8, 0.14, out);
+            this.playBellNote(humanT, arpAt(stepInBar / 2 + bar) + 12, 0.013, 1.8, 0.14, out, arpPan);
           }
-          if (stepInBar === 0 && bar % 4 === 0) this.playSparkleChord(t, chord.arp.slice(0, 3), 0.012, out);
+          if (stepInBar === 0 && bar % 4 === 0) this.playSparkleChord(humanT, chord.arp.slice(0, 3), 0.012, out, arpPan * 0.7);
         } else if (style === 'promenade') {
           if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.015, 2.0, 0.12, out);
+            this.playHarpNote(humanT, arpAt(stepInBar + bar) + 12, 0.019, 2.0, out, arpPan);
           }
         } else if (style === 'gallery') {
           if (stepInBar % 2 === 0) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.016, 1.8, 0.16, out);
+            this.playHarpNote(humanT, arpAt(stepInBar + bar) + 12, 0.019, 1.9, out, arpPan);
           }
-          if (stepInBar === 0 && bar % 2 === 0) this.playSparkleChord(t, chord.arp.slice(1, 4), 0.012, out);
+          if (stepInBar === 0 && bar % 2 === 0) this.playSparkleChord(humanT, chord.arp.slice(1, 4), 0.012, out, -arpPan * 0.6);
         } else if (style === 'musicbox') {
           if (stepInBar % 2 === 0) {
-            this.playBellNote(t, arpAt(stepInBar + bar * 2) + 12, 0.022, 1.0, 0.3, out);
+            this.playBellNote(humanT, arpAt(stepInBar + bar * 2) + 12, 0.022, 1.0, 0.3, out, arpPan);
           }
           if (stepInBar === 2 || stepInBar === spb - 2) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 24, 0.01, 0.7, 0.24, out);
+            this.playBellNote(humanT, arpAt(stepInBar + bar) + 24, 0.010, 0.7, 0.24, out, -arpPan);
           }
         } else {
           // lobby
           if (stepInBar === 0 || stepInBar === 5) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.014, 1.9, 0.12, out);
+            this.playHarpNote(humanT, arpAt(stepInBar + bar) + 12, 0.017, 1.9, out, arpPan);
           }
         }
         // フルのパスでは合いの手のアルペジオを少し足して厚みを出す
         if (dense) {
           if (style === 'festive' && stepInBar % 2 === 1) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.008, 1.6, 0.12, out);
+            this.playBellNote(humanT, arpAt(stepInBar + bar) + 12, 0.008, 1.6, 0.12, out, -arpPan);
           } else if (style === 'gallery' && stepInBar % 2 === 1) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.01, 1.6, 0.14, out);
+            this.playHarpNote(humanT, arpAt(stepInBar + bar) + 12, 0.011, 1.8, out, -arpPan);
           } else if (style === 'promenade' && (stepInBar === 1 || stepInBar === 4)) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.008, 1.8, 0.1, out);
+            this.playHarpNote(humanT, arpAt(stepInBar + bar) + 12, 0.011, 1.8, out, -arpPan);
           } else if (style === 'musicbox' && stepInBar % 2 === 1) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.012, 0.9, 0.22, out);
+            this.playBellNote(humanT, arpAt(stepInBar + bar) + 12, 0.012, 0.9, 0.22, out, -arpPan);
           } else if (style === 'lobby' && stepInBar === 3) {
-            this.playBellNote(t, arpAt(stepInBar + bar) + 12, 0.01, 1.8, 0.1, out);
+            this.playHarpNote(humanT, arpAt(stepInBar + bar) + 12, 0.011, 1.8, out, -arpPan);
           }
         }
       }
