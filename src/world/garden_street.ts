@@ -56,12 +56,12 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     addPavingPlane(scene, stoneMat, 49, 19, 478.5, G + 0.03, 591.5, 49 / 4.8, 19 / 4.8, 'chateau-plaza-paving-b');
     addPavingPlane(scene, stoneMat, 22, 25, 443, G + 0.03, 588.5, 22 / 4.8, 25 / 4.8, 'chateau-plaza-paving-c');
     // 中央の円形飾り（シャトー前のロータリー風）
-    const ringMat = new THREE.MeshStandardMaterial({ color: '#6b4a2c', roughness: 0.55, metalness: 0.25, emissive: '#3b250f', emissiveIntensity: 0.45 });
+    const ringMat = new THREE.MeshStandardMaterial({ color: '#9c5f4e', roughness: 0.7, metalness: 0.08, emissive: '#4a241b', emissiveIntensity: 0.35 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.45, 40), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(487, G + 0.042, 575);
     scene.add(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(3.1, 40), new THREE.MeshStandardMaterial({ color: '#bca17d', roughness: 0.58, emissive: '#4c3a27', emissiveIntensity: 0.18 }));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(3.1, 40), new THREE.MeshStandardMaterial({ color: '#d8bda6', roughness: 0.64, emissive: '#5a4130', emissiveIntensity: 0.22 }));
     disc.rotation.x = -Math.PI / 2;
     disc.position.set(487, G + 0.041, 575);
     scene.add(disc);
@@ -70,17 +70,30 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       const a = (i / 8) * Math.PI * 2;
       addBox(scene, { material: mats.metalBrass, cx: 487 + Math.cos(a) * 1.7, cz: 575 + Math.sin(a) * 1.7, sx: 2.1, sy: 0.015, sz: 0.1, y0: G + 0.043, y1: G + 0.058, rotY: -a, name: 'chateau-medallion-ray' });
     }
-    // マルシェ小屋（シャトー広場のクリスマスマーケット）
-    const huts: [number, number, number, string][] = [
-      [461.0, 561.5, Math.PI * 0.1, 'wineShop'],
-      [505.5, 555.5, -0.25, 'mimosa'],
-      [499.0, 585.5, -2.35, 'flower'],
-      // R8: ヒーロー 9 の手前に映り込む屋台（左右の額縁役）
-      [481.5, 577.5, 1.79, 'mimosa'],
-      [491.2, 590.8, 2.91, 'wineShop'],
-    ];
-    for (const [x, z, rotY, shopKey] of huts) {
-      props.addHut(ctx, { x, z, rotY, shopKey, width: 3.0, depth: 2.4, height: 2.35, baseY: G, roofHeight: 1.15 });
+    // R8.16: マルシェ（シャトー広場のクリスマスマーケット）。
+    // 公式写真（2026 クリスマスマルシェ：シャトー広場）に合わせ、白い山型テント5棟を
+    // シャトーの正面（奥の端）に一列で並べ、中央の赤絨毯軸（t≈0）は通路として空ける。
+    // 位置はシャトー中心 (472,600) からの (t=長軸/南東, o=正面/北東) 座標で指定する。
+    const plazaCenter = { x: 472.0, z: 600.0 };
+    const plazaQ = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+    const plazaN = { x: Math.SQRT1_2, z: -Math.SQRT1_2 };
+    const atPlaza = (t: number, o: number): { x: number; z: number } => ({
+      x: plazaCenter.x + plazaQ.x * t + plazaN.x * o,
+      z: plazaCenter.z + plazaQ.z * t + plazaN.z * o,
+    });
+    {
+      const faceRot = Math.atan2(plazaN.x, plazaN.z);
+      const hutDefs: { t: number; o: number; key: string }[] = [
+        { t: -12.5, o: 25.5, key: 'wineShop' },
+        { t: -8.2, o: 25.5, key: 'mimosa' },
+        { t: -4.2, o: 25.5, key: 'flower' },
+        { t: 4.2, o: 25.5, key: 'mimosa' },
+        { t: 8.2, o: 25.5, key: 'wineShop' },
+      ];
+      for (const h of hutDefs) {
+        const p = atPlaza(h.t, h.o);
+        props.addHut(ctx, { x: p.x, z: p.z, rotY: faceRot, shopKey: h.key, width: 3.0, depth: 2.4, height: 2.35, baseY: G, roofHeight: 1.65, style: 'tent' });
+      }
     }
     // 並木・街灯・ベンチ・トピアリー
     props.addTree({ x: 513.5, z: 570.0, baseY: G, height: 7.4, style: 'evergreen', lights: 105, seed: 7101 });
@@ -128,6 +141,12 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     strand(478.5, 9.8, 589.5, 490, 6.0, 558, 1.2);
     strand(481.5, 9.8, 586.5, 505, 6.0, 558, 1.2);
     strand(473.5, 9.8, 594.0, 461, 5.4, 572, 1.0);
+    // R8.16: シャトー前のマルシェ列の上を飾るストリングライト（列の前後に2本）
+    for (const o of [27.6, 23.4]) {
+      const a = atPlaza(-15.5, o);
+      const b = atPlaza(11.0, o);
+      strand(a.x, 6.7, a.z, b.x, 6.7, b.z, 0.9, 30);
+    }
     // 看板
     addGardenSign(ctx, 'chateauPlaza', 4.4, 1.1, 489.0, G + 2.6, 568.5, Math.PI * 0.12);
     // 雪だまりとランタン
@@ -135,7 +154,19 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       const snowMat = sharedSnowMat();
       const snow: InstanceItem[] = [];
       for (let i = 0; i < 12; i++) {
-        snow.push({ x: 456 + rng.range(0, 54), y: G + 0.1, z: 555 + rng.range(0, 40), sx: rng.range(0.7, 1.5), sy: rng.range(0.2, 0.4), sz: rng.range(0.6, 1.3), rotY: rng.range(0, 3) });
+        const x = 456 + rng.range(0, 54);
+        const z = 555 + rng.range(0, 40);
+        const sx = rng.range(0.7, 1.5);
+        const sy = rng.range(0.2, 0.4);
+        const sz = rng.range(0.6, 1.3);
+        const rotY = rng.range(0, 3);
+        // R8.16: マルシェ列（o≈23.5）と欄干テラスの上には雪だまりを置かない
+        const rx = x - plazaCenter.x;
+        const rz = z - plazaCenter.z;
+        const lt = (rx + rz) * Math.SQRT1_2;
+        const lo = (rx - rz) * Math.SQRT1_2;
+        if (lo > 22.4 && lo < 28.6 && lt > -15.5 && lt < 11.5) continue;
+        snow.push({ x, y: G + 0.1, z, sx, sy, sz, rotY });
       }
       addInstances(scene, new THREE.SphereGeometry(1, 8, 5), snowMat, snow, 'chateau-plaza-snow');
     }
@@ -147,6 +178,8 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
 
   // ============================================================
   // シャトーレストラン（OSM way 343173484 を踏襲したフランス風シャトー）
+  // R8.16: 参考写真（クリーム石＋タンの壁、急なマンサード屋根の角パヴィリオン2棟、
+  // 中央の三角ペディメント、ドーマー、煙突、石の欄干テラス）へ寄せて作り直した。
   // ============================================================
   {
     const chateauRot = -Math.PI / 4;
@@ -154,274 +187,505 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     const cz = 600.0;
     const bigW = 24.0;
     const bigD = 14.0;
+    const Q = { x: Math.SQRT1_2, z: Math.SQRT1_2 }; // 建物の長軸（南東向き）
+    const N = { x: Math.SQRT1_2, z: -Math.SQRT1_2 }; // 正面（北東向き）
+    const at = (along: number, out: number, y: number): { x: number; y: number; z: number } => ({
+      x: cx + Q.x * along + N.x * out,
+      y,
+      z: cz + Q.z * along + N.z * out,
+    });
+    const frontRot = Math.atan2(N.x, N.z); // 平面が正面（北東）を向く rotY
+    const sideRotPos = Math.atan2(Q.x, Q.z); // +along 側の端面
+    const sideRotNeg = Math.atan2(-Q.x, -Q.z); // -along 側の端面
+    const sideBoxRot = chateauRot + Math.PI / 2; // 端面の接線（N 方向）をローカル X にする
+
+    // ---- マテリアル ----
     const stone = sharedMat('chateauStone', () => {
       const t = tex.chateauWall.clone();
       t.wrapS = THREE.RepeatWrapping;
       t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(3, 2.4);
       t.needsUpdate = true;
-      return new THREE.MeshStandardMaterial({ map: t, color: '#cbb08a', roughness: 0.87, emissive: '#3b2815', emissiveIntensity: 0.2 });
+      return new THREE.MeshStandardMaterial({ map: t, color: '#c9a878', roughness: 0.88, emissive: '#3a2815', emissiveIntensity: 0.24 });
     }) as THREE.MeshStandardMaterial;
-    // 本体（3 階建て相当）
+    const trim = sharedMat('chateauTrim', () =>
+      new THREE.MeshStandardMaterial({ color: '#e5d8be', roughness: 0.72, metalness: 0.03, emissive: '#4d3e29', emissiveIntensity: 0.34 }),
+    ) as THREE.Material;
+    const roofSlate = sharedMat('chateauSlateRoof', () => {
+      const t = tex.slateRoof.clone();
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.needsUpdate = true;
+      return new THREE.MeshStandardMaterial({
+        map: t,
+        color: '#f2f5fa',
+        roughness: 0.58,
+        metalness: 0.28,
+        emissive: '#1b2534',
+        emissiveIntensity: 0.46,
+        envMap: tex.nightEnv,
+        envMapIntensity: 0.35,
+        side: THREE.DoubleSide,
+      });
+    }) as THREE.Material;
+    const iron = sharedMat('chateauIron', () =>
+      new THREE.MeshStandardMaterial({ color: '#26282c', roughness: 0.42, metalness: 0.55, emissive: '#131518', emissiveIntensity: 0.3 }),
+    ) as THREE.Material;
+    const windowMat = sharedMat('chateauWindowMat', () => new THREE.MeshBasicMaterial({ map: tex.chateauWindow })) as THREE.Material;
+    const runnerMat = sharedMat('chateauRunner', () =>
+      new THREE.MeshStandardMaterial({ color: '#4a0f15', roughness: 0.92, metalness: 0.03, emissive: '#230609', emissiveIntensity: 0.16 }),
+    ) as THREE.Material;
+
+    // ---- インスタンス用の配列（コール数を抑える） ----
+    const trimItems: InstanceItem[] = [];
+    const windowItems: InstanceItem[] = [];
+    const ironItems: InstanceItem[] = [];
+    const balusterItems: InstanceItem[] = [];
+    const finialItems: InstanceItem[] = [];
+    const snowItems: InstanceItem[] = [];
+    const winRng = createRng(8616);
+    const winPalette = ['#ffe0b0', '#ffd9a2', '#f7c787', '#e6c08c', '#fff0d2', '#9b8b76', '#776d5f', '#b7a389', '#ffe7c2', '#8f877c'];
+    const snowMat = sharedSnowMat();
+
+    const trimFront = (along: number, out: number, y0: number, y1: number, sx: number, sz: number): void => {
+      const p = at(along, out, 0);
+      trimItems.push({ x: p.x, y: (y0 + y1) / 2, z: p.z, sx, sy: y1 - y0, sz, rotY: chateauRot });
+    };
+    const trimSide = (faceAlong: number, out: number, y0: number, y1: number, sx: number, sz: number): void => {
+      const p = at(faceAlong, out, 0);
+      trimItems.push({ x: p.x, y: (y0 + y1) / 2, z: p.z, sx, sy: y1 - y0, sz, rotY: sideBoxRot });
+    };
+    const trimBoxAt = (along: number, out: number, y0: number, y1: number, sx: number, sz: number, rotY = chateauRot): void => {
+      const p = at(along, out, 0);
+      trimItems.push({ x: p.x, y: (y0 + y1) / 2, z: p.z, sx, sy: y1 - y0, sz, rotY });
+    };
+    const ironBox = (along: number, out: number, y0: number, y1: number, sx: number, sz: number, rotY = chateauRot): void => {
+      const p = at(along, out, 0);
+      ironItems.push({ x: p.x, y: (y0 + y1) / 2, z: p.z, sx, sy: y1 - y0, sz, rotY });
+    };
+
+    // 四角錐台のマンサード屋根（下端は長方形、上端は topScaleX / topScaleZ の長方形）
+    const addMansard = (
+      centerAlong: number,
+      centerOut: number,
+      halfX: number,
+      halfZ: number,
+      topScaleX: number,
+      topScaleZ: number,
+      baseY: number,
+      height: number,
+      name: string,
+    ): THREE.Mesh => {
+      const tx = halfX * topScaleX;
+      const tz = halfZ * topScaleZ;
+      const positions: number[] = [];
+      const uvs: number[] = [];
+      const rep = 2.4;
+      const quad = (a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number], uLen: number, vLen: number): void => {
+        positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+        uvs.push(0, 0, uLen, 0, uLen, vLen, 0, 0, uLen, vLen, 0, vLen);
+      };
+      quad([-halfX, 0, -halfZ], [halfX, 0, -halfZ], [tx, height, -tz], [-tx, height, -tz], (2 * halfX) / rep, height / rep);
+      quad([halfX, 0, -halfZ], [halfX, 0, halfZ], [tx, height, tz], [tx, height, -tz], (2 * halfZ) / rep, height / rep);
+      quad([halfX, 0, halfZ], [-halfX, 0, halfZ], [-tx, height, tz], [tx, height, tz], (2 * halfX) / rep, height / rep);
+      quad([-halfX, 0, halfZ], [-halfX, 0, -halfZ], [-tx, height, -tz], [-tx, height, tz], (2 * halfZ) / rep, height / rep);
+      quad([-tx, height, -tz], [tx, height, -tz], [tx, height, tz], [-tx, height, tz], Math.max(0.4, (2 * tx) / rep), Math.max(0.4, (2 * tz) / rep));
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, roofSlate);
+      const p = at(centerAlong, centerOut, 0);
+      mesh.position.set(p.x, baseY, p.z);
+      mesh.rotation.y = chateauRot;
+      mesh.name = name;
+      scene.add(mesh);
+      return mesh;
+    };
+
+    // ---- 本体・基壇・石の帯・コーニス ----
     addBlock(scene, { cx, cz, sx: bigW, sz: bigD, y0: G, y1: G + 11.6, rotY: chateauRot, material: stone, name: 'chateau-main' });
-    // 基壇とコーニス（少し大きめの石帯）
-    addBlock(scene, { cx, cz, sx: bigW + 0.7, sz: bigD + 0.7, y0: G, y1: G + 1.0, rotY: chateauRot, material: mats.creamStone, name: 'chateau-plinth' });
-    addBlock(scene, { cx, cz, sx: bigW + 0.6, sz: bigD + 0.6, y0: G + 5.35, y1: G + 5.65, rotY: chateauRot, material: mats.creamStone, name: 'chateau-stringcourse-1' });
-    addBlock(scene, { cx, cz, sx: bigW + 0.9, sz: bigD + 0.9, y0: G + 11.25, y1: G + 11.85, rotY: chateauRot, material: mats.creamStone, name: 'chateau-cornice' });
-    // マンサード屋根（スレート）と棟飾り
-    addBlock(scene, { cx, cz, sx: bigW - 1.6, sz: bigD - 1.6, y0: G + 11.85, y1: G + 15.2, rotY: chateauRot, material: mats.roofSlate, name: 'chateau-mansard-roof' });
-    addBlock(scene, { cx, cz, sx: bigW - 5.0, sz: bigD - 5.0, y0: G + 15.2, y1: G + 15.75, rotY: chateauRot, material: mats.roofSlate, name: 'chateau-roof-ridge' });
-    // 正面の張り出し（アヴァンコール）と入口
-    const frontFace = { x: cx + NE.x * (bigD / 2), z: cz + NE.z * (bigD / 2) };
-    const pav = { x: frontFace.x + NE.x * 1.1, z: frontFace.z + NE.z * 1.1 };
-    const pavW = 8.8;
+    addBlock(scene, { cx, cz, sx: bigW + 0.7, sz: bigD + 0.7, y0: G, y1: G + 1.05, rotY: chateauRot, material: trim, name: 'chateau-plinth' });
+    addBlock(scene, { cx, cz, sx: bigW + 0.55, sz: bigD + 0.55, y0: G + 5.45, y1: G + 5.8, rotY: chateauRot, material: trim, name: 'chateau-stringcourse-1' });
+    addBlock(scene, { cx, cz, sx: bigW + 0.9, sz: bigD + 0.9, y0: G + 11.25, y1: G + 11.85, rotY: chateauRot, material: trim, name: 'chateau-cornice' });
+
+    // ---- 角の方形パヴィリオン（円塔の代わり。参考写真の左右の大きな屋根） ----
+    for (const s of [-1, 1]) {
+      const p = at(s * 9.0, 0.25, 0);
+      addBlock(scene, { cx: p.x, cz: p.z, sx: 6.0, sz: 13.8, y0: G, y1: G + 13.3, rotY: chateauRot, material: stone, name: 'chateau-corner-pavilion' });
+      addBlock(scene, { cx: p.x, cz: p.z, sx: 6.5, sz: 14.3, y0: G + 12.85, y1: G + 13.45, rotY: chateauRot, material: trim, name: 'chateau-corner-cornice' });
+      addMansard(s * 9.0, 0.25, 3.35, 7.25, 0.42, 0.16, G + 13.45, 4.4, 'chateau-corner-roof');
+      addBlock(scene, { cx: p.x, cz: p.z, sx: 2.9, sz: 2.5, y0: G + 17.85, y1: G + 18.03, rotY: chateauRot, material: roofSlate, name: 'chateau-corner-roof-cap' });
+      // 棟の飾り（アイアンのクレスト）と雪
+      ironBox(s * 9.0, 0.25, G + 18.03, G + 18.5, 0.08, 2.1);
+      snowItems.push({ x: p.x, y: G + 18.09, z: p.z, sx: 1.3, sy: 0.12, sz: 2.1, rotY: chateauRot + Math.PI / 2 });
+    }
+
+    // ---- 中央のマンサード屋根と棟飾り ----
+    addMansard(0, 0, 6.0, 6.55, 0.78, 0.3, G + 11.85, 3.05, 'chateau-main-roof');
+    {
+      const p = at(0, 0, 0);
+      addBlock(scene, { cx: p.x, cz: p.z, sx: 9.4, sz: 4.0, y0: G + 14.9, y1: G + 15.08, rotY: chateauRot, material: roofSlate, name: 'chateau-main-roof-cap' });
+      ironBox(0, 0, G + 15.08, G + 15.5, 0.08, 3.7);
+      snowItems.push({ x: p.x, y: G + 15.14, z: p.z, sx: 3.3, sy: 0.13, sz: 4.1, rotY: chateauRot });
+    }
+
+    // ---- 正面の張り出し（アヴァンコール）と三角ペディメント ----
+    const frontOut = 9.85; // 正面張り出しの前面（中心からの out）
+    const pav = at(0, 7.95, 0);
+    const pavW = 7.2;
     const pavD = 3.8;
-    addBlock(scene, { cx: pav.x, cz: pav.z, sx: pavW, sz: pavD, y0: G, y1: G + 13.6, rotY: chateauRot, material: stone, name: 'chateau-frontispiece' });
-    addBlock(scene, { cx: pav.x, cz: pav.z, sx: pavW + 0.7, sz: pavD + 0.7, y0: G + 13.25, y1: G + 13.9, rotY: chateauRot, material: mats.creamStone, name: 'chateau-frontispiece-cornice' });
-    addPyramidRoof(scene, mats.roofSlate, pav.x, pav.z, pavW / 2 + 0.7, pavD / 2 + 0.9, G + 13.9, 3.2, chateauRot, 'chateau-frontispiece-roof');
-    // 正面の三角ペディメント風の浮き彫り（前面の中央）
+    addBlock(scene, { cx: pav.x, cz: pav.z, sx: pavW, sz: pavD, y0: G, y1: G + 12.9, rotY: chateauRot, material: stone, name: 'chateau-frontispiece' });
+    addBlock(scene, { cx: pav.x, cz: pav.z, sx: pavW + 0.7, sz: pavD + 0.7, y0: G + 12.55, y1: G + 13.15, rotY: chateauRot, material: trim, name: 'chateau-frontispiece-cornice' });
+    addPyramidRoof(scene, roofSlate, pav.x, pav.z, 3.75, 2.15, G + 13.15, 2.5, chateauRot, 'chateau-frontispiece-roof');
     {
-      const face = { x: pav.x + NE.x * (pavD / 2 + 0.06), z: pav.z + NE.z * (pavD / 2 + 0.06) };
-      const rotYFace = Math.atan2(NE.x, NE.z);
-      // 入口の大きなアーチ戸（発光するガラス戸）
-      addPlane(scene, mats.glowWarm, 2.6, 4.2, face.x, G + 2.4, face.z, rotYFace, 0, 'chateau-entrance-door');
-      addPlane(scene, mats.woodDark, 3.4, 4.6, face.x - NE.x * 0.02, G + 2.55, face.z - NE.z * 0.02, rotYFace, 0, 'chateau-entrance-frame');
-      addPlane(scene, mats.glowWarm, 2.6, 4.0, face.x + NE.x * 0.02, G + 2.4, face.z + NE.z * 0.02, rotYFace, 0, 'chateau-entrance-door-glass');
-      // 入口の両脇の窓（1 階）
-      for (const along of [-3.0, 3.0]) {
-        const wx = face.x + QUAY.x * along + NE.x * 0.02;
-        const wz = face.z + QUAY.z * along + NE.z * 0.02;
-        addPlane(scene, mats.glowWarm, 1.35, 2.7, wx, G + 2.5, wz, rotYFace, 0, 'chateau-front-window-1f');
-        addPlane(scene, mats.glowSoft, 1.35, 2.3, wx, G + 7.4, wz, rotYFace, 0, 'chateau-front-window-2f');
-        addPlane(scene, mats.glowWarm, 1.2, 1.9, wx, G + 10.6, wz, rotYFace, 0, 'chateau-front-window-3f');
-      }
-      // 2 階・3 階の中央窓
-      addPlane(scene, mats.glowSoft, 1.6, 2.6, face.x, G + 7.4, face.z + 0.01, rotYFace, 0, 'chateau-front-window-2f-c');
-      addPlane(scene, mats.glowWarm, 1.4, 2.0, face.x, G + 10.6, face.z + 0.01, rotYFace, 0, 'chateau-front-window-3f-c');
-      // 窓の格子（縦桟、真鍮ではなく石の細枠）
-      for (const along of [-3.0, 0, 3.0]) {
-        addBox(scene, { material: mats.creamStone, cx: face.x + QUAY.x * along + NE.x * 0.07, cz: face.z + QUAY.z * along + NE.z * 0.07, sx: 0.14, sy: 7.6, sz: 0.14, y0: G + 1.2, y1: G + 8.8, rotY: chateauRot, name: 'chateau-window-mullion' });
-      }
-      // サイン
-      addGardenSign(ctx, 'chateau', 5.2, 1.3, face.x + NE.x * 0.22, G + 12.2, face.z + NE.z * 0.22, rotYFace);
-      // 入口の両脇のランタン（暖色）
-      for (const along of [-2.6, 2.6]) {
-        const lx = face.x + QUAY.x * along + NE.x * 0.45;
-        const lz = face.z + QUAY.z * along + NE.z * 0.45;
-        addBox(scene, { material: mats.metalDark, cx: lx, cz: lz, sx: 0.1, sz: 0.1, y0: G + 2.4, y1: G + 4.3 });
-        addBox(scene, { material: mats.glowSoft, cx: lx, cz: lz, sx: 0.36, sy: 0.46, sz: 0.36, y0: G + 4.3, y1: G + 4.76 });
-        ctx.addSparkle(lx, G + 4.55, lz);
-      }
-      // 正面屋根のドーミエール窓（3 つ）
-      for (const along of [-6.0, 0, 6.0]) {
-        const dxr = cx + QUAY.x * along + NE.x * (bigD / 2 - 0.2);
-        const dzr = cz + QUAY.z * along + NE.z * (bigD / 2 - 0.2);
-        addBlock(scene, { cx: dxr, cz: dzr, sx: 2.2, sz: 1.6, y0: G + 12.2, y1: G + 14.0, rotY: chateauRot, material: mats.creamStone, name: 'chateau-dormer' });
-        addPlane(scene, mats.glowWarm, 1.3, 1.4, dxr + NE.x * 0.86, G + 13.2, dzr + NE.z * 0.86, rotYFace, 0, 'chateau-dormer-window');
-      }
+      const shape = new THREE.Shape();
+      shape.moveTo(-3.9, 0);
+      shape.lineTo(3.9, 0);
+      shape.lineTo(0, 2.25);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.42, bevelEnabled: false });
+      const mesh = new THREE.Mesh(geo, trim);
+      const base = at(0, frontOut - 0.06, G + 13.15);
+      mesh.position.set(base.x, base.y, base.z);
+      mesh.rotation.y = frontRot;
+      mesh.name = 'chateau-pediment';
+      scene.add(mesh);
+      // ペディメント中央の飾り（石のリング＋金の核）
+      const med = at(0, frontOut + 0.38, G + 14.0);
+      const medRing = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.075, 6, 20), trim);
+      medRing.position.set(med.x, med.y, med.z);
+      medRing.rotation.y = frontRot;
+      medRing.name = 'chateau-pediment-medallion-ring';
+      scene.add(medRing);
+      const medCore = new THREE.Mesh(new THREE.CircleGeometry(0.33, 20), mats.glowGold);
+      const mc = at(0, frontOut + 0.4, G + 14.0);
+      medCore.position.set(mc.x, mc.y, mc.z);
+      medCore.rotation.y = frontRot;
+      medCore.name = 'chateau-pediment-medallion-core';
+      scene.add(medCore);
+      ctx.addSparkle(med.x, med.y, med.z);
     }
-    // 側面（南東・北西）の窓（2 階・3 階）
-    for (const sx of [-1, 1]) {
-      const sideC = { x: cx + QUAY.x * sx * 0.0 + QUAY.x * 0, z: cz };
-      void sideC;
-      // 長辺（南東面: +u 方向の端）は正面と平行なので、ここでは両端の短辺に窓を並べる
-      const endFace = { x: cx + QUAY.x * sx * (bigW / 2 + 0.05), z: cz + QUAY.z * sx * (bigW / 2 + 0.05) };
-      // 短辺の外向き法線 = ±u
-      const nx = QUAY.x * sx;
-      const nz = QUAY.z * sx;
-      const rotY = Math.atan2(nx, nz);
-      for (const along of [-3.6, 0, 3.6]) {
-        const wx = endFace.x + NE.x * along;
-        const wz = endFace.z + NE.z * along;
-        addPlane(scene, mats.glowWarm, 1.35, 2.5, wx, G + 7.0, wz, rotY, 0, 'chateau-side-window');
-        addPlane(scene, mats.glowSoft, 1.2, 1.8, wx, G + 10.0, wz, rotY, 0, 'chateau-side-window-upper');
-      }
-    }
-    // 円塔（トゥレル）2 基（正面の両端）
-    const turrets = [
-      { x: cx - QUAY.x * 11.2 + NE.x * 5.8, z: cz - QUAY.z * 11.2 + NE.z * 5.8 },
-      { x: cx + QUAY.x * 11.2 + NE.x * 5.8, z: cz + QUAY.z * 11.2 + NE.z * 5.8 },
-    ];
-    for (const [i, t] of turrets.entries()) {
-      addBlock(scene, { cx: t.x, cz: t.z, sx: 4.8, sz: 4.8, y0: G, y1: G + 1.2, material: mats.creamStone, name: 'chateau-turret-plinth' });
-      const drum = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.3, 15.2, 20), stone);
-      drum.position.set(t.x, G + 1.2 + 7.6, t.z);
-      drum.name = 'chateau-turret';
-      scene.add(drum);
-      const belt = new THREE.Mesh(new THREE.CylinderGeometry(2.42, 2.42, 0.35, 20), mats.creamStone);
-      belt.position.set(t.x, G + 14.5, t.z);
-      scene.add(belt);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.7, 6.6, 20), mats.roofSlate);
-      cone.position.set(t.x, G + 16.4 + 3.3, t.z);
-      cone.name = 'chateau-turret-roof';
-      scene.add(cone);
-      const fin = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mats.glowGold);
-      fin.position.set(t.x, G + 23.1, t.z);
-      scene.add(fin);
-      ctx.addSparkle(t.x, G + 23.1, t.z);
-      // 円塔の細い窓（灯り）
-      const mode = i === 0 ? 1 : -1;
-      for (const hy of [G + 7.2, G + 11.2]) {
-        const a = Math.atan2(NE.z * mode, NE.x * mode) + 0.3;
-        addPlane(scene, mats.glowWarm, 0.8, 2.0, t.x + Math.sin(a + Math.PI / 2) * 2.25, hy, t.z + Math.cos(a + Math.PI / 2) * 2.25, a + Math.PI / 2, 0, 'chateau-turret-window');
-      }
-      collision.addBoxCenter(t.x, t.z, 4.4, 4.4, 'chateau-turret');
-    }
-    // 当たり判定（本体・正面張り出し・円塔。地面から見たシルエットに沿った多角形）
-    addPolygonColliders(collision, rectCorners(cx, cz, bigW + 0.3, bigD + 0.3, chateauRot), 'chateau-main');
-    addPolygonColliders(collision, rectCorners(pav.x, pav.z, pavW + 0.2, pavD + 0.2, chateauRot), 'chateau-front');
-    // 入口前の生け垣（左右に低い箱庭）
-    for (const sgn of [-1, 1]) {
-      const hx = pav.x + QUAY.x * sgn * 7.6 + NE.x * 3.6;
-      const hz = pav.z + QUAY.z * sgn * 7.6 + NE.z * 3.6;
-      addBox(scene, { material: mats.foliageLit, cx: hx, cz: hz, sx: 4.4, sy: 0.9, sz: 1.0, y0: G + 0.3, y1: G + 1.2, rotY: chateauRot, name: 'chateau-parterre-hedge' });
-      addBox(scene, { material: mats.stoneLight, cx: hx, cz: hz, sx: 4.7, sy: 0.32, sz: 1.3, y0: G, y1: G + 0.32, rotY: chateauRot, name: 'chateau-parterre-box' });
-      collision.addBoxCenter(hx, hz, 4.7, 1.3, 'chateau-parterre');
-    }
-    // R8: シャトーの見た目を作り込む（付柱・窓枠・鎧戸・アーチ扉・欄間・屋根雪・電飾・赤絨毯・並木）
-    {
-      const front = { x: pav.x + NE.x * (pavD / 2 + 0.06), z: pav.z + NE.z * (pavD / 2 + 0.06) };
-      const atF = (along: number, out: number, y: number): { x: number; y: number; z: number } => ({ x: front.x + QUAY.x * along + NE.x * out, y, z: front.z + QUAY.z * along + NE.z * out });
-      const rotYFace = Math.atan2(NE.x, NE.z);
-      const chateauTrim = sharedMat('chateauTrim', () => new THREE.MeshStandardMaterial({ color: '#d1b992', roughness: 0.75, metalness: 0.03, emissive: '#3e2e1a', emissiveIntensity: 0.22 })) as THREE.Material;
-      const shutterMat = sharedMat('chateauShutter', () => new THREE.MeshStandardMaterial({ color: '#463023', roughness: 0.8, emissive: '#22150d', emissiveIntensity: 0.32 })) as THREE.Material;
-      // 正面の付柱（石の縦帯）と台座・柱頭
-      for (const along of [-4.15, -1.28, 1.28, 4.15]) {
-        const p = atF(along, 0.08, G + 6.6);
-        addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.42, sz: 0.36, y0: G + 0.15, y1: G + 13.05, rotY: chateauRot, name: 'chateau-front-pilaster' });
-        addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.62, sy: 0.56, sz: 0.5, y0: G, y1: G + 0.55, rotY: chateauRot, name: 'chateau-front-pilaster-base' });
-        addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.6, sy: 0.54, sz: 0.42, y0: G + 12.82, y1: G + 13.24, rotY: chateauRot, name: 'chateau-front-pilaster-cap' });
-      }
-      // 2 階・3 階・1 階の窓の石枠と木の鎧戸
-      const windowSpecs: [number, number, number, number, boolean][] = [
-        [-3.0, 1.35, 7.4, 2.3, true],
-        [0, 1.6, 7.4, 2.6, true],
-        [3.0, 1.35, 7.4, 2.3, true],
-        [-3.0, 1.2, 10.6, 1.9, true],
-        [0, 1.4, 10.6, 2.0, true],
-        [3.0, 1.2, 10.6, 1.9, true],
-        [-3.0, 1.35, 2.5, 2.7, false],
-        [3.0, 1.35, 2.5, 2.7, false],
-      ];
-      for (const [along, w, y, h, shut] of windowSpecs) {
-        const sill = atF(along, 0.17, G + y - h / 2 - 0.09);
-        addBox(scene, { material: chateauTrim, cx: sill.x, cz: sill.z, sx: w + 0.4, sy: 0.18, sz: 0.34, y0: G + y - h / 2 - 0.18, y1: G + y - h / 2, rotY: chateauRot, name: 'chateau-window-sill' });
-        const lint = atF(along, 0.16, G + y + h / 2 + 0.1);
-        addBox(scene, { material: chateauTrim, cx: lint.x, cz: lint.z, sx: w + 0.46, sy: 0.2, sz: 0.32, y0: G + y + h / 2, y1: G + y + h / 2 + 0.2, rotY: chateauRot, name: 'chateau-window-lintel' });
+
+    // ---- 窓ヘルパー（正面・側面。すべてインスタンス1回で描く） ----
+    const addFrontWindow = (
+      along: number,
+      faceOut: number,
+      y: number,
+      w: number,
+      h: number,
+      opts: { color?: string; balcony?: boolean } = {},
+    ): void => {
+      const wp = at(along, faceOut + 0.035, y);
+      windowItems.push({ x: wp.x, y, z: wp.z, sx: w, sy: h, sz: 1, rotY: frontRot, color: opts.color ?? winRng.pick(winPalette) });
+      const fo = faceOut + 0.15;
+      trimFront(along - (w / 2 + 0.1), fo, y - h / 2 - 0.08, y + h / 2 + 0.1, 0.2, 0.26);
+      trimFront(along + (w / 2 + 0.1), fo, y - h / 2 - 0.08, y + h / 2 + 0.1, 0.2, 0.26);
+      trimFront(along, fo, y - h / 2 - 0.2, y - h / 2 - 0.03, w + 0.56, 0.36);
+      trimFront(along, fo, y + h / 2 + 0.06, y + h / 2 + 0.26, w + 0.62, 0.34);
+      if (opts.balcony) {
+        // 石のバルコニー床＋アイアン手すり
+        trimFront(along, faceOut + 0.32, y - h / 2 - 0.13, y - h / 2 - 0.02, w + 0.95, 0.62);
+        const railY0 = y - h / 2 + 0.86;
+        ironBox(along, faceOut + 0.62, railY0, railY0 + 0.06, w + 0.95, 0.06);
         for (const side of [-1, 1]) {
-          const jamb = atF(along + side * (w / 2 + 0.09), 0.15, G + y);
-          addBox(scene, { material: chateauTrim, cx: jamb.x, cz: jamb.z, sx: 0.17, sz: 0.28, y0: G + y - h / 2, y1: G + y + h / 2, rotY: chateauRot, name: 'chateau-window-jamb' });
-          if (shut) {
-            const sl = atF(along + side * (w / 2 + 0.58), 0.08, G + y);
-            addBox(scene, { material: shutterMat, cx: sl.x, cz: sl.z, sx: 0.54, sz: 0.1, y0: G + y - h * 0.46, y1: G + y + h * 0.46, rotY: chateauRot, name: 'chateau-shutter' });
-            for (let k = 0; k < 4; k++) {
-              const sy = G + y - h * 0.3 + k * h * 0.2;
-              const bar = atF(along + side * (w / 2 + 0.58), 0.13, sy);
-              addBox(scene, { material: mats.woodDark, cx: bar.x, cz: bar.z, sx: 0.42, sz: 0.03, y0: sy - 0.025, y1: sy + 0.025, rotY: chateauRot, name: 'chateau-shutter-slat' });
-            }
-          }
+          ironBox(along + side * (w / 2 + 0.44), faceOut + 0.36, railY0, railY0 + 0.06, 0.06, 0.5);
+        }
+        const bars = 5;
+        for (let i = 0; i < bars; i++) {
+          const a2 = along - (w + 0.7) / 2 + ((i + 0.5) / bars) * (w + 0.7);
+          ironBox(a2, faceOut + 0.61, y - h / 2 + 0.02, railY0, 0.04, 0.04);
         }
       }
-      // 入口のアーチ枠・半円の欄間・石の柱・3 段のステップ・リース
-      {
-        const arc = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.17, 8, 24, Math.PI), chateauTrim);
-        const ap = atF(0, 0.2, G + 4.55);
-        arc.position.set(ap.x, ap.y, ap.z);
-        arc.rotation.y = rotYFace;
-        arc.name = 'chateau-door-arch';
-        scene.add(arc);
-        const key = atF(0, 0.2, G + 6.28);
-        addBox(scene, { material: chateauTrim, cx: key.x, cz: key.z, sx: 0.56, sy: 0.48, sz: 0.34, y0: G + 6.04, y1: G + 6.52, rotY: chateauRot, name: 'chateau-door-keystone' });
-        for (const along of [-1.74, 1.74]) {
-          const p = atF(along, 0.2, G + 2.3);
-          addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.42, sz: 0.42, y0: G, y1: G + 4.6, rotY: chateauRot, name: 'chateau-door-column' });
-          addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.62, sy: 0.56, sz: 0.6, y0: G, y1: G + 0.5, rotY: chateauRot, name: 'chateau-door-column-base' });
-          addBox(scene, { material: chateauTrim, cx: p.x, cz: p.z, sx: 0.6, sy: 0.54, sz: 0.4, y0: G + 4.36, y1: G + 4.76, rotY: chateauRot, name: 'chateau-door-column-cap' });
-        }
-        const fan = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24, 0, Math.PI), mats.glowWarm);
-        const fp = atF(0, 0.16, G + 4.55);
-        fan.position.set(fp.x, fp.y, fp.z);
-        fan.rotation.y = rotYFace;
-        fan.name = 'chateau-door-fanlight';
-        scene.add(fan);
-        for (const [out, h, w] of [[0.55, 0.32, 5.2], [1.1, 0.2, 5.9], [1.65, 0.1, 6.6]] as [number, number, number][]) {
-          const sp = atF(0, out, G);
-          addBox(scene, { material: chateauTrim, cx: sp.x, cz: sp.z, sx: w, sy: h, sz: 0.62, y0: G, y1: G + h, rotY: chateauRot, name: 'chateau-entrance-step' });
-        }
-        const wp = atF(0, 0.23, G + 2.85);
-        const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.13, 8, 24), mats.foliage);
-        wreath.position.set(wp.x, wp.y, wp.z);
-        wreath.rotation.y = rotYFace;
-        wreath.name = 'chateau-door-wreath';
-        scene.add(wreath);
-        const bow = atF(0, 0.14, G + 2.32);
-        addBox(scene, { material: mats.brick, cx: bow.x, cz: bow.z, sx: 0.32, sy: 0.22, sz: 0.07, y0: G + 2.42, y1: G + 2.64, rotY: chateauRot, name: 'chateau-door-bow' });
-        for (let i = 0; i < 14; i++) {
-          const a = (i / 14) * Math.PI * 2;
-          const lp = atF(Math.cos(a) * 0.55, 0.17, G + 2.85 + Math.sin(a) * 0.55);
-          ctx.addGold(lp.x, lp.y, lp.z);
-        }
+    };
+    const addSideWindow = (
+      sideSign: number,
+      faceAlong: number,
+      out: number,
+      y: number,
+      w: number,
+      h: number,
+      color?: string,
+    ): void => {
+      const rotY = sideSign > 0 ? sideRotPos : sideRotNeg;
+      const wp = at(faceAlong + sideSign * 0.035, out, y);
+      windowItems.push({ x: wp.x, y, z: wp.z, sx: w, sy: h, sz: 1, rotY, color: color ?? winRng.pick(winPalette) });
+      const fa = faceAlong + sideSign * 0.15;
+      trimSide(fa, out - (w / 2 + 0.1), y - h / 2 - 0.08, y + h / 2 + 0.1, 0.2, 0.26);
+      trimSide(fa, out + (w / 2 + 0.1), y - h / 2 - 0.08, y + h / 2 + 0.1, 0.2, 0.26);
+      trimSide(fa, out, y - h / 2 - 0.2, y - h / 2 - 0.03, w + 0.56, 0.36);
+      trimSide(fa, out, y + h / 2 + 0.06, y + h / 2 + 0.26, w + 0.62, 0.34);
+    };
+
+    // ---- 正面窓の配置 ----
+    // 角パヴィリオン（各3階）
+    for (const s of [-1, 1]) {
+      const fa = s * 9.0;
+      addFrontWindow(fa, 7.15, G + 2.75, 1.9, 3.0);
+      addFrontWindow(fa, 7.15, G + 6.9, 1.9, 2.55, { balcony: true });
+      addFrontWindow(fa, 7.15, G + 9.85, 1.9, 2.0);
+    }
+    // 正面中央の左右（張り出しと角パヴィリオンの間・各1ベイ）
+    for (const s of [-1, 1]) {
+      const fa = s * 4.8;
+      addFrontWindow(fa, 7.0, G + 2.65, 1.35, 2.75);
+      addFrontWindow(fa, 7.0, G +6.7, 1.35, 2.35);
+      addFrontWindow(fa, 7.0, G + 9.95, 1.25, 2.0);
+    }
+    // 正面張り出し（玄関まわり）
+    addFrontWindow(-2.42, frontOut, G + 2.75, 1.35, 2.9);
+    addFrontWindow(2.42, frontOut, G + 2.75, 1.35, 2.9);
+    addFrontWindow(0, frontOut, G + 7.25, 1.8, 2.8, { balcony: true, color: '#ffe3b4' });
+    addFrontWindow(-2.42, frontOut, G + 7.15, 1.3, 2.35);
+    addFrontWindow(2.42, frontOut, G + 7.15, 1.3, 2.35);
+    addFrontWindow(0, frontOut, G + 10.3, 1.55, 2.05, { color: '#ffe0b0' });
+    addFrontWindow(-2.42, frontOut, G + 10.2, 1.15, 1.85);
+    addFrontWindow(2.42, frontOut, G + 10.2, 1.15, 1.85);
+    // 両端の側面窓
+    for (const s of [-1, 1]) {
+      for (const o of [-3.6, 0, 3.6]) {
+        addSideWindow(s, s * 12.0, o, G + 2.65, 1.35, 2.6);
+        addSideWindow(s, s * 12.0, o, G + 6.75, 1.35, 2.3);
+        addSideWindow(s, s * 12.0, o, G + 10.0, 1.2, 1.9);
       }
-      // コーニスと屋根まわりの電飾
-      for (let i = 0; i <= 26; i++) {
-        const t = i / 26;
-        const g = atF((t - 0.5) * (bigW + 0.2), 0.54, G + 11.45);
-        ctx.addGold(g.x, g.y, g.z);
-        if (i % 4 === 0) ctx.addSparkle(g.x, g.y + 0.03, g.z);
+    }
+
+    // ---- 正面張り出しの石の付柱・クォイン（切り石の隅飾り） ----
+    for (const t of [-3.43, -1.18, 1.18, 3.43]) {
+      trimBoxAt(t, frontOut + 0.13, G + 1.0, G + 12.55, 0.34, 0.22);
+      trimBoxAt(t, frontOut + 0.17, G, G + 0.55, 0.56, 0.32);
+      trimBoxAt(t, frontOut + 0.17, G + 12.25, G + 12.55, 0.54, 0.3);
+    }
+    const addQuoinColumn = (tCorner: number, tDir: number, faceOut: number, rows: number): void => {
+      for (let i = 0; i < rows; i++) {
+        const y0 = G + 1.15 + i * 0.84;
+        const w = i % 2 === 0 ? 0.82 : 0.56;
+        trimFront(tCorner + tDir * (w / 2 + 0.02), faceOut + 0.16, y0, y0 + 0.56, w, 0.24);
       }
-      for (let i = 0; i <= 18; i++) {
-        const t = i / 18;
-        const g = atF((t - 0.5) * (pavW + 0.4), 0.64, G + 13.52);
-        ctx.addGold(g.x, g.y, g.z);
-        if (i % 3 === 0) ctx.addSparkle(g.x, g.y + 0.03, g.z);
+    };
+    for (const [tc, td] of [[-12.0, 1], [-6.0, -1], [6.0, 1], [12.0, -1]] as [number, number][]) {
+      addQuoinColumn(tc, td, 7.15, 14);
+    }
+    for (const [tc, td] of [[-3.6, 1], [3.6, -1]] as [number, number][]) {
+      addQuoinColumn(tc, td, frontOut, 13);
+    }
+
+    // ---- 玄関（アーチ戸・半円欄間・石の柱・3段ステップ・リース・ランタン・看板） ----
+    {
+      const doorY = G + 2.55;
+      const dp = at(0, frontOut + 0.03, doorY);
+      windowItems.push({ x: dp.x, y: doorY, z: dp.z, sx: 2.5, sy: 3.8, sz: 1, rotY: frontRot, color: '#ffe2b0' });
+      trimFront(-1.35, frontOut + 0.16, G + 0.55, G + 4.55, 0.22, 0.3);
+      trimFront(1.35, frontOut + 0.16, G + 0.55, G + 4.55, 0.22, 0.3);
+      trimFront(0, frontOut + 0.16, G + 4.45, G + 4.65, 2.9, 0.32);
+      trimFront(0, frontOut + 0.18, G, G + 0.55, 3.3, 0.4);
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.18, 8, 26, Math.PI), trim);
+      const ap = at(0, frontOut + 0.22, G + 4.55);
+      arc.position.set(ap.x, ap.y, ap.z);
+      arc.rotation.y = frontRot;
+      arc.name = 'chateau-door-arch';
+      scene.add(arc);
+      trimFront(0, frontOut + 0.24, G + 6.05, G + 6.52, 0.58, 0.36);
+      for (const t of [-1.95, 1.95]) {
+        trimFront(t, frontOut + 0.2, G + 0.25, G + 4.62, 0.44, 0.44);
+        trimFront(t, frontOut + 0.2, G, G + 0.5, 0.66, 0.62);
+        trimFront(t, frontOut + 0.2, G + 4.36, G + 4.8, 0.64, 0.42);
       }
-      // 屋根とコーニスの雪、塔の屋根の雪だまり
-      const snowItems: InstanceItem[] = [];
-      const srng = createRng(8231);
-      for (let i = 0; i < 18; i++) {
-        if (srng.chance(0.2)) continue;
-        const g = atF(((i + 0.5) / 18 - 0.5) * (bigW + 0.2), 0.5, G + 11.98);
-        snowItems.push({ x: g.x, y: g.y, z: g.z, sx: srng.range(0.5, 0.9), sy: srng.range(0.1, 0.16), sz: srng.range(0.3, 0.5), rotY: chateauRot + srng.range(-0.25, 0.25) });
+      const fan = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24, 0, Math.PI), mats.glowWarm);
+      const fp = at(0, frontOut + 0.18, G + 4.55);
+      fan.position.set(fp.x, fp.y, fp.z);
+      fan.rotation.y = frontRot;
+      fan.name = 'chateau-door-fanlight';
+      scene.add(fan);
+      for (const [off, h, w] of [[0.55, 0.32, 5.4], [1.1, 0.2, 6.1], [1.65, 0.1, 6.8]] as [number, number, number][]) {
+        trimBoxAt(0, frontOut + off, G, G + h, w, 0.62);
       }
-      for (let i = 0; i < 10; i++) {
-        if (srng.chance(0.2)) continue;
-        const g = atF(((i + 0.5) / 10 - 0.5) * (pavW + 0.35), 0.62, G + 14.04);
-        snowItems.push({ x: g.x, y: g.y, z: g.z, sx: srng.range(0.45, 0.8), sy: srng.range(0.1, 0.15), sz: srng.range(0.28, 0.45), rotY: chateauRot });
+      const wp = at(0, frontOut + 0.26, G + 2.85);
+      const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.13, 8, 24), mats.foliage);
+      wreath.position.set(wp.x, wp.y, wp.z);
+      wreath.rotation.y = frontRot;
+      wreath.name = 'chateau-door-wreath';
+      scene.add(wreath);
+      const bow = at(0, frontOut + 0.2, G + 2.5);
+      addBox(scene, { material: mats.brick, cx: bow.x, cz: bow.z, sx: 0.32, sy: 0.22, sz: 0.07, y0: G + 2.42, y1: G + 2.64, rotY: chateauRot, name: 'chateau-door-bow' });
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const lp = at(Math.cos(a) * 0.55, frontOut + 0.18, G + 2.85 + Math.sin(a) * 0.55);
+        ctx.addGold(lp.x, lp.y, lp.z);
       }
-      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'chateau-facade-snow');
-      for (const t of turrets) {
-        const rs = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.22, 7, 22), sharedSnowMat());
-        rs.rotation.x = Math.PI / 2;
-        rs.position.set(t.x, G + 14.84, t.z);
-        rs.name = 'chateau-turret-snow';
-        scene.add(rs);
+      for (const t of [-2.6, 2.6]) {
+        trimBoxAt(t, frontOut + 0.42, G + 1.4, G + 4.35, 0.08, 0.08);
+        const lp = at(t, frontOut + 0.46, G + 4.55);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.32), mats.glowSoft);
+        lamp.position.set(lp.x, lp.y, lp.z);
+        lamp.rotation.y = frontRot;
+        lamp.name = 'chateau-entrance-lantern';
+        scene.add(lamp);
+        ctx.addSparkle(lp.x, lp.y, lp.z);
       }
-      // 赤絨毯のランナー（正面から時計広場側へ約 18m）と真鍮の縁
-      const runnerMat = new THREE.MeshStandardMaterial({ color: '#4a0f15', roughness: 0.92, metalness: 0.03, emissive: '#220508', emissiveIntensity: 0.13 });
-      const rc = atF(0, 11.0, G + 0.075);
+      // 正面の創作看板（フリーズに載せる）
+      const sp = at(0, frontOut + 0.42, G + 12.85);
+      addGardenSign(ctx, 'chateau', 4.5, 0.58, sp.x, G + 12.85, sp.z, frontRot);
+    }
+
+    // ---- ドーマー窓（角パヴィリオンと中央屋根） ----
+    for (const s of [-1, 1]) {
+      const da = s * 9.0;
+      trimBoxAt(da, 5.95, G + 14.25, G + 15.95, 1.75, 1.35);
+      const wp = at(da, 6.66, G + 15.05);
+      windowItems.push({ x: wp.x, y: G + 15.05, z: wp.z, sx: 0.95, sy: 1.05, sz: 1, rotY: frontRot, color: '#ffe6bd' });
+      const dr = at(da, 5.95, 0);
+      addPyramidRoof(scene, roofSlate, dr.x, dr.z, 1.05, 0.86, G + 15.95, 0.78, chateauRot, 'chateau-corner-dormer-roof');
+      trimFront(da, 6.62, G + 15.72, G + 15.98, 1.5, 0.25);
+      snowItems.push({ x: dr.x, y: G + 16.55, z: dr.z, sx: 0.85, sy: 0.1, sz: 0.65, rotY: chateauRot });
+      ctx.addSparkle(wp.x, wp.y, wp.z);
+    }
+    for (const s of [-1, 1]) {
+      const da = s * 4.75;
+      trimBoxAt(da, 4.7, G + 12.55, G + 14.1, 1.35, 1.3);
+      const wp = at(da, 5.38, G + 13.3);
+      windowItems.push({ x: wp.x, y: G + 13.3, z: wp.z, sx: 0.8, sy: 1.0, sz: 1, rotY: frontRot, color: '#ffe4bb' });
+      const dr = at(da, 4.7, 0);
+      addPyramidRoof(scene, roofSlate, dr.x, dr.z, 0.82, 0.78, G + 14.1, 0.66, chateauRot, 'chateau-main-dormer-roof');
+      trimFront(da, 5.37, G + 13.95, G + 14.15, 1.15, 0.22);
+      snowItems.push({ x: dr.x, y: G + 14.68, z: dr.z, sx: 0.68, sy: 0.09, sz: 0.58, rotY: chateauRot });
+      ctx.addSparkle(wp.x, wp.y, wp.z);
+    }
+
+    // ---- 煙突3本（クリーム石の胴＋笠＋黒い筒＋雪） ----
+    for (const [tc, to, top] of [[-3.2, -1.3, 18.1], [0.15, -1.45, 18.45], [3.35, -1.3, 18.1]] as [number, number, number][]) {
+      const p = at(tc, to, 0);
+      trimItems.push({ x: p.x, y: G + (14.6 + top) / 2, z: p.z, sx: 0.95, sy: top - 14.6, sz: 0.82, rotY: chateauRot });
+      trimItems.push({ x: p.x, y: G + top + 0.12, z: p.z, sx: 1.32, sy: 0.24, sz: 1.12, rotY: chateauRot });
+      for (const off of [-0.26, 0.26]) {
+        const cp = at(tc + off, to, 0);
+        ironItems.push({ x: cp.x, y: G + top + 0.52, z: cp.z, sx: 0.24, sy: 0.56, sz: 0.24, rotY: chateauRot });
+      }
+      snowItems.push({ x: p.x, y: G + top + 0.27, z: p.z, sx: 0.95, sy: 0.1, sz: 0.78, rotY: chateauRot });
+    }
+
+    // ---- 前庭の石の欄干（中央の赤絨毯軸は空ける） ----
+    const outB = 13.4;
+    const balSegs: [number, number][] = [[-9.8, -2.3], [2.3, 9.8]];
+    for (const [t0, t1] of balSegs) {
+      const mid = (t0 + t1) / 2;
+      const len = t1 - t0;
+      trimBoxAt(mid, outB, G, G + 0.28, len, 0.5);
+      trimBoxAt(mid, outB, G + 0.95, G + 1.1, len, 0.42);
+      const nBal = Math.max(2, Math.floor((len - 0.7) / 0.48));
+      for (let i = 0; i < nBal; i++) {
+        const tt = t0 + 0.35 + ((i + 0.5) / nBal) * (len - 0.7);
+        const p = at(tt, outB, G + 0.615);
+        balusterItems.push({ x: p.x, y: p.y, z: p.z, sx: 0.17, sy: 0.67, sz: 0.17, rotY: chateauRot });
+      }
+      const a = at(t0, outB, 0);
+      const b = at(t1, outB, 0);
+      collision.addWall(a.x, a.z, b.x, b.z, 'chateau-balustrade');
+    }
+    for (const t of [-9.8, -6.05, -2.3, 2.3, 6.05, 9.8]) {
+      trimBoxAt(t, outB, G, G + 1.4, 0.56, 0.56);
+      trimBoxAt(t, outB, G + 1.4, G + 1.54, 0.72, 0.72);
+      const p = at(t, outB, G + 1.75);
+      finialItems.push({ x: p.x, y: p.y, z: p.z, sx: 0.42, sy: 0.42, sz: 0.42 });
+      snowItems.push({ x: p.x, y: G + 1.99, z: p.z, sx: 0.34, sy: 0.08, sz: 0.34, rotY: t });
+      collision.addBoxCenter(p.x, p.z, 0.6, 0.6, 'chateau-balustrade-post');
+      ctx.addSparkle(p.x, G + 2.0, p.z);
+    }
+
+    // ---- 赤絨毯のランナー（正面から時計広場側へ約18m）と真鍮の縁 ----
+    {
+      const rc = at(0, frontOut + 11.0, 0);
       addBox(scene, { material: runnerMat, cx: rc.x, cz: rc.z, sx: 2.3, sy: 0.02, sz: 18.0, y0: G + 0.055, y1: G + 0.075, rotY: chateauRot, name: 'chateau-red-runner' });
       for (const along of [-1.18, 1.18]) {
-        const ep = atF(along, 11.0, G + 0.08);
+        const ep = at(along, frontOut + 11.0, 0);
         addBox(scene, { material: mats.metalBrass, cx: ep.x, cz: ep.z, sx: 0.05, sy: 0.035, sz: 18.0, y0: G + 0.065, y1: G + 0.1, rotY: chateauRot, name: 'chateau-red-runner-trim' });
       }
-      // 絨毯の両脇に並ぶ常緑樹（イルミネーション付き）
-      for (const [along, out, th, seed] of [[-4.8, 5.0, 4.2, 8311], [4.8, 5.0, 4.4, 8312], [-5.6, 11.5, 4.9, 8313], [5.6, 11.5, 5.1, 8314]] as [number, number, number, number][]) {
-        const tp = atF(along, out, G);
-        props.addTree({ x: tp.x, z: tp.z, baseY: G, height: th, style: 'evergreen', lights: 105, seed, leafScale: 0.86 });
-        ctx.addSparkle(tp.x, G + th + 0.12, tp.z);
-        collision.addBoxCenter(tp.x, tp.z, 0.95, 0.95, 'chateau-topiary');
-        // 根元の雪だまり
-        const sm = new THREE.Mesh(new THREE.SphereGeometry(0.78, 10, 7), sharedSnowMat());
-        sm.scale.set(1, 0.32, 0.86);
-        sm.position.set(tp.x, G + 0.14, tp.z);
-        scene.add(sm);
+    }
+
+    // ---- 絨毯の脇の常緑トピアリー（欄干の外側に2本） ----
+    for (const [along, th, seed] of [[-5.0, 4.2, 8311], [5.0, 4.4, 8312]] as [number, number, number][]) {
+      const tp = at(along, 15.2, 0);
+      props.addTree({ x: tp.x, z: tp.z, baseY: G, height: th, style: 'evergreen', lights: 105, seed, leafScale: 0.86 });
+      ctx.addSparkle(tp.x, G + th + 0.12, tp.z);
+      collision.addBoxCenter(tp.x, tp.z, 0.95, 0.95, 'chateau-topiary');
+      snowItems.push({ x: tp.x, y: G + 0.14, z: tp.z, sx: 0.78, sy: 0.25, sz: 0.67, rotY: along });
+    }
+
+    // ---- コーニス・屋根まわりの電飾 ----
+    for (let i = 0; i <= 26; i++) {
+      const t = (i / 26 - 0.5) * (bigW - 0.3);
+      const g = at(t, 7.62, G + 11.55);
+      ctx.addGold(g.x, g.y, g.z);
+      if (i % 4 === 0) ctx.addSparkle(g.x, g.y + 0.03, g.z);
+    }
+    for (let i = 0; i <= 18; i++) {
+      const t = (i / 18 - 0.5) * (pavW + 0.3);
+      const g = at(t, frontOut + 0.47, G + 13.22);
+      ctx.addGold(g.x, g.y, g.z);
+      if (i % 3 === 0) ctx.addSparkle(g.x, g.y + 0.03, g.z);
+    }
+    for (const s of [-1, 1]) {
+      for (let i = 0; i <= 8; i++) {
+        const t = s * 9.0 + (i / 8 - 0.5) * 5.4;
+        const g = at(t, 7.58, G + 13.16);
+        ctx.addGold(g.x, g.y, g.z);
+        if (i % 2 === 0) ctx.addSparkle(g.x, g.y + 0.03, g.z);
       }
     }
-    // シャトー前の照明（暖色）
-    const cl = new THREE.PointLight('#ffd0a0', 235, 31, 1.5);
-    cl.position.set(pav.x + NE.x * 2.5, G + 5.6, pav.z + NE.z * 2.5);
+
+    // ---- コーニスと屋根の雪 ----
+    {
+      const srng = createRng(8231);
+      for (let i = 0; i < 16; i++) {
+        if (srng.chance(0.2)) continue;
+        const t = ((i + 0.5) / 16 - 0.5) * (bigW - 0.6);
+        const p = at(t, 7.55, G + 11.98);
+        snowItems.push({ x: p.x, y: p.y, z: p.z, sx: srng.range(0.5, 0.9), sy: srng.range(0.1, 0.16), sz: srng.range(0.3, 0.5), rotY: chateauRot + srng.range(-0.25, 0.25) });
+      }
+      for (let i = 0; i < 8; i++) {
+        if (srng.chance(0.2)) continue;
+        const t = ((i + 0.5) / 8 - 0.5) * (pavW + 0.2);
+        const p = at(t, frontOut + 0.42, G + 13.2);
+        snowItems.push({ x: p.x, y: p.y, z: p.z, sx: srng.range(0.4, 0.7), sy: srng.range(0.09, 0.14), sz: srng.range(0.26, 0.4), rotY: chateauRot });
+      }
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 6; i++) {
+          if (srng.chance(0.25)) continue;
+          const t = s * 9.0 + ((i + 0.5) / 6 - 0.5) * 5.2;
+          const p = at(t, 7.58, G + 13.6);
+          snowItems.push({ x: p.x, y: p.y, z: p.z, sx: srng.range(0.42, 0.72), sy: srng.range(0.09, 0.14), sz: srng.range(0.28, 0.42), rotY: chateauRot });
+        }
+      }
+    }
+
+    // ---- インスタンスをまとめて構築 ----
+    {
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      addInstances(scene, boxGeo, trim, trimItems, 'chateau-trim');
+      addInstances(scene, new THREE.PlaneGeometry(1, 1), windowMat, windowItems, 'chateau-windows');
+      addInstances(scene, boxGeo, iron, ironItems, 'chateau-iron');
+      addInstances(scene, new THREE.CylinderGeometry(0.5, 0.38, 1, 8), trim, balusterItems, 'chateau-balusters');
+      addInstances(scene, new THREE.SphereGeometry(0.5, 12, 8), trim, finialItems, 'chateau-finials');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), snowMat, snowItems, 'chateau-facade-snow');
+    }
+
+    // ---- 当たり判定（本体・正面張り出し・生け垣） ----
+    addPolygonColliders(collision, rectCorners(cx, cz, bigW + 0.3, bigD + 0.3, chateauRot), 'chateau-main');
+    addPolygonColliders(collision, rectCorners(pav.x, pav.z, pavW + 0.2, pavD + 0.2, chateauRot), 'chateau-front');
+    for (const sgn of [-1, 1]) {
+      const p = at(sgn * 7.6, 11.7, 0);
+      addBox(scene, { material: mats.foliageLit, cx: p.x, cz: p.z, sx: 4.4, sy: 0.9, sz: 1.0, y0: G + 0.3, y1: G + 1.2, rotY: chateauRot, name: 'chateau-parterre-hedge' });
+      addBox(scene, { material: mats.stoneLight, cx: p.x, cz: p.z, sx: 4.7, sy: 0.32, sz: 1.3, y0: G, y1: G + 0.32, rotY: chateauRot, name: 'chateau-parterre-box' });
+      collision.addBoxCenter(p.x, p.z, 4.7, 1.3, 'chateau-parterre');
+    }
+
+    // ---- シャトー前の照明（暖色） ----
+    const cl = new THREE.PointLight('#ffd0a0', 250, 34, 1.5);
+    const clp = at(0, 15.0, G + 6.2);
+    cl.position.set(clp.x, clp.y, clp.z);
     scene.add(cl);
-    ctx.addPointLight(cl, 235, 165);
+    ctx.addPointLight(cl, 250, 175);
+
     // 未使用の抑制
     void CHATEAU;
     void CHATEAU_POLY;

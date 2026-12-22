@@ -438,6 +438,41 @@ async function main() {
       );
     }
 
+    // R8.16: シャトー前の白いマルシェ列・石の欄干・トピアリーを通る動線（traverse と同じ区間）
+    {
+      const chateauPath = await page.evaluate(() => {
+        const segs = [
+          [[506.0, 576.0], [482.0, 584.0]],
+          [[482.0, 584.0], [495.0, 598.0]],
+          [[495.0, 598.0], [486.0, 612.0]],
+        ];
+        const blocked = [];
+        let samples = 0;
+        for (const [[x1, z1], [x2, z2]] of segs) {
+          const len = Math.hypot(x2 - x1, z2 - z1);
+          const ux = (x2 - x1) / len;
+          const uz = (z2 - z1) / len;
+          const nx = -uz;
+          const nz = ux;
+          for (let d = 0; d <= len; d += 0.35) {
+            for (const off of [-1.0, 0, 1.0]) {
+              const qx = x1 + ux * d + nx * off;
+              const qz = z1 + uz * d + nz * off;
+              const r = window.__ew.probeCollision(qx, qz);
+              samples++;
+              if (r.res.hit && blocked.length < 3) blocked.push(`${r.near[0] ?? 'wall'}@(${qx.toFixed(1)},${qz.toFixed(1)})`);
+            }
+          }
+        }
+        return { samples, blocked };
+      });
+      check(
+        'シャトー前のマルシェ列・欄干・トピアリーを通る動線に当たり判定の障害物がない（中心と左右±1.0m）',
+        chateauPath.blocked.length === 0 && chateauPath.samples > 400,
+        `samples=${chateauPath.samples} blocked=${chateauPath.blocked.length}${chateauPath.blocked.length ? ` (${chateauPath.blocked.join(', ')})` : ''}`,
+      );
+    }
+
     // 写真モード（P キー）とヒーロービュー移動（実キー 5 = センター広場 B1）
     await page.evaluate(() => window.__ew.teleport(500, 650, 140, 0));
     await sleep(250);

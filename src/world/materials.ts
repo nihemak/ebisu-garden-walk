@@ -24,6 +24,7 @@ import {
   makeDuskEnvironmentTexture,
   makeHeadquartersFacadeTexture,
 } from './textures';
+import { createRng } from './rng';
 
 export interface WorldTextures {
   glow: THREE.CanvasTexture;
@@ -58,6 +59,8 @@ export interface WorldTextures {
   museumFacade: THREE.CanvasTexture;
   hallFacade: THREE.CanvasTexture;
   chateauWall: THREE.CanvasTexture;
+  slateRoof: THREE.CanvasTexture;
+  chateauWindow: THREE.CanvasTexture;
   cityA: THREE.CanvasTexture;
   cityB: THREE.CanvasTexture;
   cityC: THREE.CanvasTexture;
@@ -239,6 +242,88 @@ export function createWorldTextures(): WorldTextures {
       ctx.stroke();
     }
   });
+  // R8.16: シャトーのスレート屋根（重なり合う石板）と、暖色の灯りが入るフランス窓
+  const slateRoof = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#323d4b');
+    g.addColorStop(1, '#28323f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    const rng = createRng(7716);
+    const rows = 12;
+    const cols = 8;
+    const rh = h / rows;
+    const cw = w / cols;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * cw * 0.5;
+      for (let c = -1; c <= cols; c++) {
+        const x = c * cw + off;
+        const y = r * rh;
+        const tone = rng.next();
+        ctx.fillStyle = tone < 0.34 ? '#3d4958' : tone < 0.68 ? '#364250' : tone < 0.88 ? '#2f3a47' : '#44505f';
+        ctx.fillRect(x + 1.5, y + 1.5, cw - 3, rh - 3);
+        ctx.fillStyle = 'rgba(200,220,245,0.10)';
+        ctx.fillRect(x + 2, y + 2, cw - 4, 2.5);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(x + 1.5, y + rh - 4, cw - 3, 3);
+        if (rng.chance(0.14)) {
+          ctx.fillStyle = 'rgba(225,236,250,0.16)';
+          ctx.fillRect(x + cw * rng.range(0.15, 0.45), y + 2, cw * rng.range(0.2, 0.4), 2);
+        }
+      }
+    }
+  });
+  slateRoof.anisotropy = 8;
+  const chateauWindow = makeCanvasTexture(256, 384, (ctx, w, h) => {
+    // 暗い室内に暖色の明かりがにじむフランス窓。白い格子が窓のリズムをつくる
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#1d1510');
+    g.addColorStop(0.38, '#4d3320');
+    g.addColorStop(0.78, '#a36f3a');
+    g.addColorStop(1, '#e3b36b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    const rg = ctx.createRadialGradient(w * 0.5, h * 0.58, 8, w * 0.5, h * 0.58, h * 0.62);
+    rg.addColorStop(0, 'rgba(255,228,170,0.68)');
+    rg.addColorStop(0.55, 'rgba(255,196,120,0.28)');
+    rg.addColorStop(1, 'rgba(255,170,90,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, w, h);
+    // カーテンの影（左右）
+    ctx.fillStyle = 'rgba(30,20,14,0.48)';
+    ctx.fillRect(0, 0, w * 0.16, h);
+    ctx.fillRect(w * 0.84, 0, w * 0.16, h);
+    ctx.fillStyle = 'rgba(15,10,8,0.2)';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(w * 0.03 + i * w * 0.035, 0, w * 0.012, h);
+      ctx.fillRect(w * 0.85 + i * w * 0.035, 0, w * 0.012, h);
+    }
+    // 夜の室内のシルエット（シャンデリア風の淡い光）
+    ctx.fillStyle = 'rgba(255,240,205,0.32)';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5, h * 0.33, w * 0.2, h * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 白い木枠と格子（フランス窓）
+    ctx.strokeStyle = '#f2ecdf';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.lineWidth = 7;
+    for (const fx of [0.25, 0.5, 0.75]) {
+      ctx.beginPath();
+      ctx.moveTo(w * fx, 4);
+      ctx.lineTo(w * fx, h - 4);
+      ctx.stroke();
+    }
+    for (const fy of [0.16, 0.32, 0.48, 0.64, 0.8, 0.94]) {
+      ctx.beginPath();
+      ctx.moveTo(4, h * fy);
+      ctx.lineTo(w - 4, h * fy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(0, 0, w, 20);
+  });
+  chateauWindow.anisotropy = 8;
   const headquartersFacade = makeHeadquartersFacadeTexture();
   const cityA = makeCityBlockTexture(501, 0.42, '#101624');
   const cityB = makeCityBlockTexture(502, 0.38, '#131a28');
@@ -331,6 +416,8 @@ export function createWorldTextures(): WorldTextures {
     museumFacade,
     hallFacade,
     chateauWall,
+    slateRoof,
+    chateauWindow,
     cityA,
     cityB,
     cityC,
