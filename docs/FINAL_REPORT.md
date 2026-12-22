@@ -1708,3 +1708,53 @@ M4 の簡略モデルに対してユーザーから「マップが実際と違�
 - センタープラザの 3D 装飾は主要な西〜南西の辺（インデックス 0・21〜25）に限定し、全周には付けていない。
 - テクスチャは6枚追加（概算 90.07MB → 97.73MB、上限128MB内）。予算は既存上限（高650コール／1,500,000三角形・低300コール・128MB・100MB）内。
 - 次は Batch 6（P2: 背景の高層ビル、看板・街灯・植栽、雪、LOD）を予定。タワー1階ロビー（Zone G）の再建は R9 に保留したまま。
+
+---
+
+## 36. R8.20 Batch 6（P2・LOD）（背景の高層ビル、看板・街灯・植栽・柵・ベンチ・雪、低画質での省略）（2026-12-23）— 実施結果
+
+### 36.1 概要
+
+- Batch 6（P2: #10・#11・低画質での省略・LOD）を1回にまとめて実装した。
+- 背景のタワーを明るい青灰ガラス＋縦格子へ、ウェスティンとテラス壱・弐番館をバルコニー帯のあるベージュ／ガラス系へ改修し、背景の街並みを3色に描き分けた。看板を金属文字風の配色にし天端に雪を描き、植栽枡をローズ石、ベンチをクリーム石＋青緑へ統一して、生け垣・ベンチに雪帽子を追加した。低画質では小看板・雪帽子・背景の一部を省略する LOD 調整を行った。
+- 建物外形・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22・屋根の範囲と形状は維持した。
+
+### 36.2 主な変更
+
+| 対象 | 内容 |
+|---|---|
+| ガーデンプレイスタワー（`textures.ts`・`materials.ts`・`garden_facilities.ts`） | `makeTowerGlassFacadeTexture()`（512×1024、明るい青灰ガラス `#63798c`→`#526879`→`#3f5262`・太い縦格子8ベイ・24層の帯・点灯率0.27・映り込み・霜）を追加して `towerFacade` を差し替え。`towerMap` tint `#ffffff`・`crownMat` `#f4f8ff`・`finMat` `#e8f0fa`（emissive `#a9bdd6`・0.72）に明るくした |
+| ウェスティン（`textures.ts`・`materials.ts`・`garden_finale.ts`） | `makeFacadeTexture` に `balcony?: boolean` を追加し、`hotelFacade` を base `#8c8376`・litRatio 0.30・`balcony: true`・tint `#fff3e2` に変更。`westin-hotel-crown` を `mats.b5CreamTrim` にし、段状キャップ `westin-hotel-crown-step`（22×16m・`G+92.2`〜`G+94.7`）を追加、航空灯を `G+95.3` へ移した |
+| テラス壱・弐番館（`textures.ts`・`garden_finale.ts`） | `terraceFacade` を `#93877a`・0.33・`balcony: true`・tint `#fff2e4`、`terrace2Facade` を `#9a8274`・0.42・`balcony: true` に変更 |
+| 背景の街並み（`textures.ts`・`materials.ts`・`garden_finale.ts`） | `makeCityBlockTexture` に `palette?: string[]` を追加し、`cityA`（`#1b2836`・冷色ガラス・0.38）、`cityB`（`#2b2a2c`・暖色コンクリート・0.34）、`cityC`（`#141b28`・濃いスレート・0.46）へ描き分けた。`bgMatC = markLowHide(mats.cityC.clone())` を追加して背景ブロックを3種に割り当て、遠景 `farMat` の tint を `#a7b5c9` にした |
+| 看板（`materials.ts`・`textures.ts`） | 既存の創作名・文言は変えず、主要看板の背景を濃い色・文字を明るい色へ統一。`makeSignTexture` の天端に薄く積もる雪のグラデーションを追加（テクスチャ枚数は増えていない） |
+| 植栽・ベンチ・雪（`garden_common.ts`） | `garden-planters`・`garden-topiary-pots` を `mats.b5RoseStone`、`garden-bench-seats` を `mats.b5CreamTrim`、`garden-bench-legs` を `mats.b5TealSteel` に統一。`street-snow-caps` を追加し、生け垣の天端・フォールバックベンチ座面・モデルベンチ（`baseY+0.56`・長手±0.4mの2か所）に雪帽子を1回のインスタンス描画で置いた（`markLowHide(sharedSnowMat().clone())`） |
+| 低画質での省略・LOD（`materials.ts`・`textures.ts`・`garden_finale.ts`・`garden_common.ts`） | `street-snow-caps` と `bgMatC` を `lowHide`。低重要度の小看板 `sign_b1Directory`・`sign_casePlaque`・`sign_plazaMap`・`sign_treeGreeting` を `lowHide`（主要看板は維持）。未使用の `makeClassicalBackdropTexture` を削除 |
+| テスト・ドキュメント | 当たり判定・順路・カメラ・点光源の変更なし。`docs/R8_20_REFERENCE.md` を新規作成し、`SPEC.md` 第46章・`README.md`・`docs/EXTERIOR_GAP_ANALYSIS.md` 第15節・`docs/RESEARCH.md` 第34章・`docs/PROGRESS.md`・`docs/FINAL_REPORT.md` 第36節・`CREDITS.md` を更新した |
+
+### 36.3 最終検証（R8.20・`npm run verify` 成功・exit 0）
+
+| 項目 | 結果 |
+|---|---|
+| `typecheck` | 成功（`tsc --noEmit`） |
+| `test`（vitest） | **30 / 30 成功** |
+| `build` | 成功。dist **3.71MB**（11ファイル、≤100MB） |
+| `smoke`（デスクトップ） | **79 / 79 成功**（ヒーロービュー1 mean=57.12・3 mean=112.70・7 mean=60.08・8 mean=112.81・10 mean=95.27・11 mean=96.44、全11視点の輝度基準、予算チェック650コール／1,500,000三角形、エラー0） |
+| `smoke:mobile` | **33 / 33 成功** |
+| `traverse`（実入力踏破） | **8 / 8 成功**。**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0 |
+| `budget` 高画質 | 最大 **546コール／955,233三角形**（最悪 north_gate） |
+| `budget` 中画質 | 最大 **546コール／955,233三角形**（最悪 north_gate） |
+| `budget` 低画質 | 最大 **265コール／448,605三角形**（最悪 north_gate） |
+| テクスチャ | 概算 **99.73MB**（高71／中102／低88枚、≤128MB） |
+| 点光源・光の粒 | 点光源 **22**、金色ポイント **39,258**、きらめき **6,845**、赤307 |
+| コンソール/ページエラー・失敗・HTTP 4xx/5xx・外部リクエスト | 0 |
+
+- 証跡: `artifacts/verify-r8_20.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`、`artifacts/shots/r820-*.png`
+- 比較画像（`artifacts/shots/`）: `r820-hero01.png`、`r820-hero03.png`、`r820-hero07.png`、`r820-hero08.png`、`r820-hero10.png`、`r820-hero11.png`、`r820-tower.png`、`r820-platanus.png`、`r820-chateau.png`、`r820-clock.png`
+
+### 36.4 既知の限界・次の候補
+
+- 背景のタワー・ホテル・テラスはテクスチャ・色・クラウン材質の変更のみで、窓・バルコニーの立体や階数は変えていない。遠景の街並みは色・窓割りの描き分けで、正確な意匠の再現ではない。
+- 看板の雪はテクスチャ内の演出で、立体の雪の塊は追加していない。街灯は既存の GLB モデルと点光源22を維持し、雪の載り方は屋根・看板・植栽・ベンチが中心。
+- 新テクスチャは追加していない（`towerFacade` を 512×1024 へ高解像度化、他は既存サイズのまま）。テクスチャ概算は 97.73MB → 99.73MB で上限128MB内。
+- 屋根の範囲・形状の再設計は引き続き別途検討。タワー1階ロビー（Zone G）の再建は R9 に保留したまま。Batch 1〜6 の外観改修は一区切り。

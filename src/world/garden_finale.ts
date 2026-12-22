@@ -221,18 +221,20 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
   // ウェスティンホテル東京（OSM way 187289869。21 階・89.9m）
   // ============================================================
   {
-    const side = makeFacadeMat(tex.hotelFacade, { tint: '#fff1dd' });
+    const side = makeFacadeMat(tex.hotelFacade, { tint: '#fff3e2' });
     addPrism(scene, { pts: WESTIN_POLY, y0: G, y1: G + 82.0, side, top: mats.roofDark, uScale: 22, uvScale: [1.8, 1.15], name: 'westin-hotel' });
     addPolygonColliders(collision, WESTIN_POLY, 'westin-hotel');
     // セットバックした上層部とクラウン
     addFacadeBlock(scene, { cx: 560.0, cz: 606.0, sx: 36, sz: 28, y0: G + 82.0, y1: G + 89.9, rotY: 0.32, material: side, uvScale: [1.4, 0.6], name: 'westin-hotel-upper' });
-    addBlock(scene, { cx: 560.0, cz: 606.0, sx: 30, sz: 22, y0: G + 89.9, y1: G + 92.2, rotY: 0.32, material: mats.metalDark, name: 'westin-hotel-crown' });
+    // R8.20: ベージュ／グレーの段状クラウンへ（旧: 暗い金属の箱）
+    addBlock(scene, { cx: 560.0, cz: 606.0, sx: 30, sz: 22, y0: G + 89.9, y1: G + 92.2, rotY: 0.32, material: mats.b5CreamTrim, name: 'westin-hotel-crown' });
+    addBlock(scene, { cx: 560.0, cz: 606.0, sx: 22, sz: 16, y0: G + 92.2, y1: G + 94.7, rotY: 0.32, material: mats.b5CreamTrim, name: 'westin-hotel-crown-step' });
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), mats.glowRed);
-    beacon.position.set(560, G + 92.8, 606);
+    beacon.position.set(560, G + 95.3, 606);
     beacon.name = 'tower-aviation-beacon';
     beacon.userData.noMerge = true;
     scene.add(beacon);
-    ctx.addRed(560, G + 92.8, 606);
+    ctx.addRed(560, G + 95.3, 606);
     // 西側（プラタナス通り向き）の明るいホテルエントランスとロビー窓
     {
       const a = { x: 523.6, z: 626.0 };
@@ -274,7 +276,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
   // 恵比寿ガーデンテラス壱番館（OSM way 220455217。32 階・107.97m）
   // ============================================================
   {
-    const side = makeFacadeMat(tex.terraceFacade, { tint: '#ffeede' });
+    const side = makeFacadeMat(tex.terraceFacade, { tint: '#fff2e4' });
     addPrism(scene, { pts: TERRACE1_POLY, y0: G, y1: G + 101.0, side, top: mats.roofDark, uScale: 22, uvScale: [1.4, 1.25], name: 'terrace1-building' });
     addPolygonColliders(collision, TERRACE1_POLY, 'terrace1-building');
     addFacadeBlock(scene, { cx: 500.0, cz: 681.0, sx: 32, sz: 30, y0: G + 101.0, y1: G + 107.97, rotY: 0.1, material: side, uvScale: [1.2, 0.5], name: 'terrace1-crown' });
@@ -325,6 +327,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
     // 背景用の専用マテリアル（低画質では非表示にするため cityA/B と屋上設備のマテリアルを複製して lowHide を付ける）
     const bgMatA = markLowHide((mats.cityA as THREE.MeshBasicMaterial).clone());
     const bgMatB = markLowHide((mats.cityB as THREE.MeshBasicMaterial).clone());
+    const bgMatC = markLowHide((mats.cityC as THREE.MeshBasicMaterial).clone());
     const bgRoofMat = markLowHide((mats.roofDark as THREE.MeshStandardMaterial).clone());
     const bgAcMat = markLowHide((mats.metalDark as THREE.MeshStandardMaterial).clone());
     const bgTankMat = markLowHide((mats.concreteDark as THREE.MeshStandardMaterial).clone());
@@ -338,7 +341,8 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       const rot = b.rotY ?? 0;
       const top = G - 0.5 + b.h;
       // 個別に名前を付けずマテリアル単位でマージさせる（背景は bgMatA / bgMatB の 2 コールに集約）
-      addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: G - 0.5, y1: top, rotY: rot, material: b.mat === 'cityB' ? bgMatB : bgMatA, name: 'garden-bg-tower' });
+      const bgMat = b.mat === 'cityB' ? bgMatB : b.mat === 'cityC' ? bgMatC : bgMatA;
+      addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: G - 0.5, y1: top, rotY: rot, material: bgMat, name: 'garden-bg-tower' });
       // R5: パラペット（屋根の縁）と屋上設備・給水塔・アンテナでスカイラインに表情を付ける
       addBox(scene, { material: bgRoofMat, cx: b.x, cz: b.z, sx: b.w + 0.45, sy: 0.45, sz: b.d + 0.45, y0: top, y1: top + 0.45, rotY: rot, name: 'garden-bg-parapet' });
       // 屋上の塔屋（高いビルのみ）
@@ -386,7 +390,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
     farTex.wrapT = THREE.RepeatWrapping;
     farTex.repeat.set(5, 4);
     farTex.needsUpdate = true;
-    const farMat = markLowHide(new THREE.MeshBasicMaterial({ map: farTex, color: '#93a4c6' }));
+    const farMat = markLowHide(new THREE.MeshBasicMaterial({ map: farTex, color: '#a7b5c9' }));
     for (const [x, z, w, h] of [
       [760, 560, 70, 110],
       [800, 690, 80, 140],

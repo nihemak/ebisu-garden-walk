@@ -29,6 +29,7 @@ import {
   makeMuseumVerticalSignTexture,
   makeCinemaLobbyTexture,
   makeMuseumLobbyTexture,
+  makeTowerGlassFacadeTexture,
 } from './textures';
 import { createRng } from './rng';
 
@@ -133,24 +134,16 @@ export function createWorldTextures(): WorldTextures {
   const windowCool = makeInteriorWindowTexture('cool');
   const windowDim = makeInteriorWindowTexture('dim');
   const clockFace = makeClockFaceTexture();
-  const towerFacade = makeFacadeTexture({
-    cols: 9,
-    rows: 20,
-    base: '#515965',
-    litRatio: 0.36,
-    seed: 101,
-    warm: false,
-    width: 256,
-    height: 512,
-    litPalette: ['#ffdca6', '#f2c37e', '#d9e7f5', '#f7e4bf'],
-  });
+  // R8.20: ガーデンプレイスタワーは明るいグレー／青みガラス＋縦格子の専用テクスチャへ
+  const towerFacade = makeTowerGlassFacadeTexture();
   const hotelFacade = makeFacadeTexture({
     cols: 10,
     rows: 24,
-    base: '#696359',
-    litRatio: 0.34,
+    base: '#8c8376',
+    litRatio: 0.30,
     seed: 202,
     warm: true,
+    balcony: true,
     width: 256,
     height: 512,
     litPalette: ['#ffcf8e', '#ffe1ad', '#f6be7c', '#ffe9c6'],
@@ -158,10 +151,11 @@ export function createWorldTextures(): WorldTextures {
   const terraceFacade = makeFacadeTexture({
     cols: 12,
     rows: 30,
-    base: '#6f6358',
-    litRatio: 0.38,
+    base: '#93877a',
+    litRatio: 0.33,
     seed: 303,
     warm: true,
+    balcony: true,
     width: 256,
     height: 512,
     litPalette: ['#ffd9a0', '#ffe8c0', '#e7b57a', '#f3dfc4'],
@@ -169,10 +163,11 @@ export function createWorldTextures(): WorldTextures {
   const terrace2Facade = makeFacadeTexture({
     cols: 10,
     rows: 9,
-    base: '#937c6e',
-    litRatio: 0.43,
+    base: '#9a8274',
+    litRatio: 0.42,
     seed: 404,
     warm: true,
+    balcony: true,
     width: 256,
     height: 256,
     litPalette: ['#ffd8a2', '#ffe6bd', '#eac08c', '#fff0d2'],
@@ -516,37 +511,38 @@ export function createWorldTextures(): WorldTextures {
   const cinemaLobby = makeCinemaLobbyTexture();
   const museumLobby = makeMuseumLobbyTexture();
   const headquartersFacade = makeHeadquartersFacadeTexture();
-  const cityA = makeCityBlockTexture(501, 0.42, '#101624');
-  const cityB = makeCityBlockTexture(502, 0.38, '#131a28');
-  const cityC = makeCityBlockTexture(503, 0.5, '#0e1420');
+  // R8.20: 背景の街並みを「青灰ガラス」「暖色のコンクリート」「濃いスレート」へ描き分ける
+  const cityA = makeCityBlockTexture(501, 0.38, '#1b2836', ['#d9e6f2', '#ffe2b5', '#f3d09b', '#edf2f7', '#ffd9a1']);
+  const cityB = makeCityBlockTexture(502, 0.34, '#2b2a2c', ['#ffcf8e', '#ffe2b3', '#efbd7d', '#ffe9c8', '#f4d3a3']);
+  const cityC = makeCityBlockTexture(503, 0.46, '#141b28', ['#ffd391', '#ffe6b8', '#d8e6f5', '#f0c484', '#ffeacb']);
 
   const signDefs: Record<string, { text: string; sub?: string; bg?: string; fg?: string; accent?: string; w?: number; h?: number; font?: string; letterSpacing?: number }> = {
-    gardenPlace: { text: 'GARDEN PLACE', sub: '恵比寿ガーデンプレイス', bg: '#2a1c18', fg: '#ffedcc', accent: '#e8be7e' },
+    gardenPlace: { text: 'GARDEN PLACE', sub: '恵比寿ガーデンプレイス', bg: '#1c1612', fg: '#ffeccf', accent: '#d8a65c' },
     clockPlaza: { text: 'CLOCK PLAZA', sub: '時計広場', bg: '#301d18', fg: '#ffe9c6', accent: '#e8be7e' },
     // R8.12: エントランスパビリオンの白い玄関ポーチ／ガラス庇に載せる、クリーム地＋焦げ茶セリフの創作看板
     pavilionEntrance: { text: 'GARDEN PLACE', sub: '時計広場エントランス', bg: '#efe5d0', fg: '#3b2b19', accent: '#9f7d43', w: 768, h: 128, font: "600 48px Georgia, 'Times New Roman', serif" },
-    centerPlaza: { text: 'CENTER PLAZA', sub: 'センター広場', bg: '#26201a', fg: '#ffedcf', accent: '#e2b779' },
-    glassSquare: { text: 'GLASS SQUARE', sub: 'グラススクエア', bg: '#1e2830', fg: '#edf5fb', accent: '#accbe0' },
-    blueNote: { text: 'BLUE NOTE PLACE', sub: 'DINING & MUSIC', bg: '#151b2c', fg: '#eef2ff', accent: '#8fa8e8' },
-    cinema: { text: 'GARDEN CINEMA', sub: 'ミニシアター', bg: '#16251f', fg: '#eef7ef', accent: '#a9d8bd' },
-    hotel: { text: 'GARDEN HOTEL', sub: 'ホテル エントランス', bg: '#241d16', fg: '#fff2dc', accent: '#e2c08d' },
-    gardenHall: { text: 'GARDEN HALL', sub: 'ガーデンホール', bg: '#33211f', fg: '#ffe6d2', accent: '#e2b196' },
-    photoGallery: { text: 'PHOTO GALLERY', sub: '写真美術館', bg: '#1b222c', fg: '#e8eff7', accent: '#a8c1d8' },
-    brickEnd: { text: 'BRICK END', sub: 'RESTAURANT & BAR', bg: '#2c1814', fg: '#ffe2b4', accent: '#dc9a63' },
+    centerPlaza: { text: 'CENTER PLAZA', sub: 'センター広場', bg: '#1c1510', fg: '#ffe4bd', accent: '#d6a55c' },
+    glassSquare: { text: 'GLASS SQUARE', sub: 'グラススクエア', bg: '#121d26', fg: '#f0f8ff', accent: '#9cc6e6' },
+    blueNote: { text: 'BLUE NOTE PLACE', sub: 'DINING & MUSIC', bg: '#0f1524', fg: '#f3f6ff', accent: '#a3b8ee' },
+    cinema: { text: 'GARDEN CINEMA', sub: 'ミニシアター', bg: '#0f1f19', fg: '#f4fff5', accent: '#9fd6b5' },
+    hotel: { text: 'GARDEN HOTEL', sub: 'ホテル エントランス', bg: '#1b1510', fg: '#fff4e0', accent: '#dfba84' },
+    gardenHall: { text: 'GARDEN HALL', sub: 'ガーデンホール', bg: '#221612', fg: '#ffe7d4', accent: '#e6b796' },
+    photoGallery: { text: 'PHOTO GALLERY', sub: '写真美術館', bg: '#121c22', fg: '#eef5f8', accent: '#8ec7d2' },
+    brickEnd: { text: 'BRICK END', sub: 'RESTAURANT & BAR', bg: '#1c110d', fg: '#ffe3b8', accent: '#e0a05d' },
     brewery: { text: 'BREWERY', sub: '醸造所・ミュージアム', bg: '#2a1914', fg: '#ffe0b0', accent: '#d99b5c' },
     // R8.13: サッポロ本社の屋上に載せる創作サイン（実在ロゴ・実在社名は使わない）
     gardenBrewery: { text: 'GARDEN BREWERY', sub: 'ビールと庭の博物館', bg: '#2a1a14', fg: '#ffe6bc', accent: '#d7a463', w: 1024, h: 192, font: "700 64px Georgia, 'Times New Roman', serif" },
     towerLobby: { text: 'TOWER LOBBY', sub: 'タワー1階', bg: '#1d232c', fg: '#f2ead9', accent: '#cbb78d' },
-    platanus: { text: 'PLATANUS STREET', sub: 'プラタナス通り', bg: '#251c15', fg: '#ffe7be', accent: '#e5bd7e' },
+    platanus: { text: 'PLATANUS STREET', sub: 'プラタナス通り', bg: '#1b1410', fg: '#ffe8c2', accent: '#e0b572' },
     chateauPlaza: { text: 'CHATEAU PLAZA', sub: 'シャトー広場', bg: '#2a2118', fg: '#fff1d6', accent: '#e6c58d' },
-    chateau: { text: 'LE CHATEAU', sub: 'フランス風レストラン', bg: '#2a1d18', fg: '#fff0d8', accent: '#e2bd86' },
+    chateau: { text: 'LE CHATEAU', sub: 'フランス風レストラン', bg: '#1d1410', fg: '#fff2dc', accent: '#e8c491' },
     slope: { text: 'PROMENADE', sub: '坂道のプロムナード', bg: '#281c15', fg: '#ffe9c2', accent: '#e6bd7c' },
     market: { text: 'MARCHÉ', sub: 'クリスマスマルシェ', bg: '#2d1f16', fg: '#ffe8c4', accent: '#e5bc82' },
     plazaMap: { text: 'GARDEN MAP', sub: '時計広場 案内', bg: '#1e1b19', fg: '#f7ecd8', accent: '#d8b476' },
     casePlaque: { text: 'CRYSTAL CHANDELIER', sub: 'ガラスケースの展示', bg: '#221a12', fg: '#fff0d2', accent: '#e2bd82' },
     b1Directory: { text: 'CENTER PLAZA B1', sub: 'ショップ & レストラン', bg: '#1d1a17', fg: '#f8ecd8', accent: '#d8b476' },
     treeGreeting: { text: 'MERRY WINTER', sub: '時計広場のクリスマスツリー', bg: '#2a1714', fg: '#fff0d8', accent: '#e8b96e' },
-    promenadeCafe: { text: 'PROMENADE CAFE', sub: 'テラス & ショップ', bg: '#7a3a14', fg: '#fff3da', accent: '#ffcf8a' },
+    promenadeCafe: { text: 'PROMENADE CAFE', sub: 'テラス & ショップ', bg: '#4b2612', fg: '#fff4dc', accent: '#ffcf8a' },
     hotWine: { text: 'HOT WINE', sub: 'スパイスと柑橘のホットワイン', bg: '#5a2118', fg: '#ffe6c4', accent: '#e8b06b' },
   };
   const signs: Record<string, THREE.CanvasTexture> = {};
@@ -723,6 +719,11 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     M[`sign_${k}`] = new THREE.MeshBasicMaterial({ map: t });
   }
   M['sign_photoGalleryVertical'] = new THREE.MeshBasicMaterial({ map: tex.museumVerticalSign });
+  // R8.20: 低画質では重要度の低い小看板を省略してコールを抑える（主要なランドマーク看板は表示）
+  for (const k of ['b1Directory', 'casePlaque', 'plazaMap', 'treeGreeting']) {
+    const m = M[`sign_${k}`];
+    if (m) m.userData.lowHide = true;
+  }
   for (const [k, t] of Object.entries(tex.shops)) {
     M[`shop_${k}`] = new THREE.MeshBasicMaterial({ map: t });
   }

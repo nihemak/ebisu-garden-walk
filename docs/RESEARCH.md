@@ -992,3 +992,21 @@
 - 写真美術館は入口ロビーを `museumLobby` にし、青緑の鉄骨トラス（弦材・垂直材4・X斜材3パネル）・縦長サイン＋フレーム・`checkerTile` の市松床（5.8×4.2m）＋真鍮縁取りを追加した。BRICK ENDは北東・北西両ファサードに扁平アーチ・要石・受石・3段階段・段鼻・ローズ石の植栽台を追加し、北西窓を店先テクスチャに差し替えた。ガーデンホールは既存のまま。
 - `garden_approach.ts` は `promenadeFacadeStone` を `#d7a892`、`promenadeFacadeTrim` を `#e6d0b6`、`slopePlanterBox` を `#e4c9b6` に変更した。
 - 詳細は [`docs/R8_19_REFERENCE.md`](./R8_19_REFERENCE.md)。ヒーロービュー8 mean=112.39・10 mean=93.33・4 mean=141.29、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算は高 542コール／940,129三角形、低 269コール／448,613三角形（最悪 north_gate）、テクスチャ概算 97.73MB、dist 3.70MB。
+
+---
+
+## 34. R8.20 Batch 6（P2・LOD）の調査・実装メモ（2026-12-23）
+
+### 34.1 参考写真で確認したこと
+
+- `docs/EXTERIOR_REFERENCE.md` 4.9・4.10 と `/tmp/opencode/egp-refs/commons/westin_tower/`・`general/` を再確認した。
+- ガーデンプレイスタワーは明るいグレー／青みがかったガラスと縦格子が印象的。ウェスティンはベージュ／グレーの高層ホテルで段状クラウンを持つ。テラス壱・弐番館はベージュ／ガラスの高層住宅棟。
+- 背景の街並みは紺色の箱＋均一な窓明かりが中心だったが、実物は素材・色の差が大きい。看板は創作名のまま金属文字風の濃い背景＋明るい文字が合い、雪は看板の天端・植栽・ベンチなどに薄く載る。
+
+### 34.2 実装・検証メモ
+
+- `textures.ts` に `makeTowerGlassFacadeTexture()`（512×1024）を追加し、`materials.ts` の `towerFacade` を差し替えた。`makeFacadeTexture` に `balcony?: boolean` を追加し、`hotelFacade`（`#8c8376`・0.30）、`terraceFacade`（`#93877a`・0.33）、`terrace2Facade`（`#9a8274`・0.42）へバルコニー帯を描いた。`makeCityBlockTexture` に `palette` を追加し、`cityA/B/C` を3色に描き分けた。`makeSignTexture` に天端の雪を追加し、`signDefs` の背景・文字色を金属文字風に統一。未使用の `makeClassicalBackdropTexture` を削除した。
+- `garden_facilities.ts` で `towerMap` tint `#ffffff`、`crownMat` `#f4f8ff`、`finMat` `#e8f0fa`（emissive `#a9bdd6`・0.72）に変更した。`garden_finale.ts` に `bgMatC` を追加し、背景ブロックを3種に割り当てた。`farMat` tint を `#a7b5c9` にした。ウェスティンのクラウンを `mats.b5CreamTrim` にし、段状キャップ `westin-hotel-crown-step`（22×16m・`G+92.2`〜`G+94.7`）を追加、航空灯を `G+95.3` へ移した。
+- `garden_common.ts` で植栽枡・堆肥ポットを `b5RoseStone`、ベンチ座面を `b5CreamTrim`、脚を `b5TealSteel` に統一した。`street-snow-caps` を追加し、生け垣の天端・フォールバックベンチ・モデルベンチ（`baseY+0.56`・長手±0.4mの2か所）に雪帽子を置いた。マテリアルは `markLowHide(sharedSnowMat().clone())` とした。
+- 低画質では `street-snow-caps` と `bgMatC`、小看板 `b1Directory`・`casePlaque`・`plazaMap`・`treeGreeting` を `lowHide` にした。建物外形・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22は変更していない。
+- 詳細は [`docs/R8_20_REFERENCE.md`](./R8_20_REFERENCE.md)。ヒーロービュー1 mean=57.12・3 mean=112.70・7 mean=60.08・8 mean=112.81・10 mean=95.27・11 mean=96.44、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算は高 546コール／955,233三角形、低 265コール／448,605三角形（最悪 north_gate）、テクスチャ概算 99.73MB、dist 3.71MB。

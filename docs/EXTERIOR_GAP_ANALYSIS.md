@@ -84,7 +84,7 @@
 - 内容: #3、#7、#9と#12の共通素材ルールを適用。共通の赤レンガ／ローズ石／クリーム石／青緑ガラスのテクスチャとマテリアルを整備し、各建物に割り当てる。
 - 目安: 2〜3日。
 
-### Batch 6: P2（背景の高層ビル、看板・街灯・植栽、雪、LOD）
+### Batch 6: P2（背景の高層ビル、看板・街灯・植栽、雪、LOD）（R8.20で実施済み）
 
 - 内容: #10、#11、遠景の色と窓割り、創作看板の位置・発光、低画質での省略設定。
 - 目安: 1日。
@@ -237,3 +237,17 @@
 - **変えないもの**: 建物外形・屋根の範囲と形状、順路81点、ヒーロービュー11視点のカメラ、点光源22、既存の当たり判定（追加は水景のみ）。
 - **検証**: `vitest` 30/30、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` エラー0、`npm run verify` 成功。予算は高 **542コール／940,129三角形**、低 **269コール／448,613三角形**（最悪 north_gate）、テクスチャ概算 **97.73MB**、dist **3.70MB**（11ファイル）。ヒーロービュー8 mean=112.39・10 mean=93.33・4 mean=141.29。
 - **残る課題**: BRICK ENDの北東ファサードは既存の写真美術館の多角形と一部重なるため見る角度で隠れる。水景は簡略化した創作表現。次は Batch 6（P2・LOD）。
+
+## 15. Batch 6（P2・LOD）の実施結果（2026-12-23・R8.20）
+
+- **状況**: Batch 6（#10・#11・低画質での省略・LOD）を1回にまとめて実装した。詳細は [`docs/R8_20_REFERENCE.md`](./R8_20_REFERENCE.md)。
+- **タワー**: `towerFacade` を新テクスチャ `makeTowerGlassFacadeTexture()`（512×1024、明るい青灰ガラス・太い縦格子8ベイ・24層の帯・点灯率0.27・映り込み・霜）に差し替え、`towerMap` tint `#ffffff`・`crownMat` `#f4f8ff`・`finMat` `#e8f0fa`（emissive `#a9bdd6`・0.72）に明るくした。
+- **ウェスティン**: `makeFacadeTexture` に `balcony?: boolean` を追加し、`hotelFacade` を `#8c8376`・litRatio 0.30・バルコニー帯・tint `#fff3e2` に変更。クラウンを `mats.b5CreamTrim` にし、段状キャップ（22×16m・`G+92.2`〜`G+94.7`）を追加、航空灯を `G+95.3` へ移した。
+- **テラス壱・弐番館**: `terraceFacade` を `#93877a`・0.33・バルコニー帯・tint `#fff2e4`、`terrace2Facade` を `#9a8274`・0.42・バルコニー帯に変更。
+- **背景の街並み**: `makeCityBlockTexture` に `palette` を追加し、`cityA`（`#1b2836`・冷色ガラス・0.38）、`cityB`（`#2b2a2c`・暖色コンクリート・0.34）、`cityC`（`#141b28`・濃いスレート・0.46）へ描き分け、`bgMatC` を追加して背景ブロックを3種に割り当てた。遠景 `farMat` の tint は `#a7b5c9`。
+- **看板**: 既存の創作名・文言は変えず、主要看板を濃い背景＋明るい文字へ統一し、`makeSignTexture` の天端に薄い雪のグラデーションを描いた（テクスチャ枚数は増えていない）。
+- **植栽・ベンチ・雪**: `garden-planters`・`garden-topiary-pots` を `mats.b5RoseStone`、`garden-bench-seats` を `mats.b5CreamTrim`、`garden-bench-legs` を `mats.b5TealSteel` に統一。`street-snow-caps` を追加し、生け垣の天端・フォールバックベンチ座面・モデルベンチ（`baseY+0.56`）に雪帽子を1回のインスタンス描画で置いた（`markLowHide(sharedSnowMat().clone())`）。
+- **LOD・低画質**: `street-snow-caps` と `bgMatC` を `lowHide` にし、低重要度の小看板 `sign_b1Directory`・`sign_casePlaque`・`sign_plazaMap`・`sign_treeGreeting` を `lowHide` にした（主要看板は維持）。未使用の `makeClassicalBackdropTexture` を削除した。
+- **変えないもの**: 建物外形・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22・屋根の範囲と形状。
+- **検証**: `vitest` 30/30、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` エラー0、`npm run verify` 成功。予算は高 **546コール／955,233三角形**、低 **265コール／448,605三角形**（最悪 north_gate）、テクスチャ概算 **99.73MB**、dist **3.71MB**（11ファイル）。ヒーロービュー1 mean=57.12・3 mean=112.70・7 mean=60.08・8 mean=112.81・10 mean=95.27・11 mean=96.44。
+- **残る課題**: 背景はテクスチャ・色・クラウン材質の変更のみで、窓・バルコニーの立体は追加していない。看板の雪はテクスチャ内の演出。屋根の範囲・形状の再設計とタワー1階ロビー（R9）は別途。

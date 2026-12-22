@@ -4,7 +4,7 @@ import type { CollisionWorld } from './collision';
 import { addInstances, addPlane, addSign, type InstanceItem } from './helpers';
 import { createRng, type Rng } from './rng';
 import { addModelInstances, makeSpiralLights, sampleAssetVertices, type ModelTransform } from './models';
-import { addContactShadow, sharedMat, sharedSnowMat } from './garden_util';
+import { addContactShadow, markLowHide, sharedMat, sharedSnowMat } from './garden_util';
 
 export function createPlaneMat(
   tex: THREE.Texture,
@@ -504,18 +504,43 @@ export class GardenProps {
     // 生垣・植栽
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
     addInstances(scene, boxGeo, mats.foliageLit, this.hedges, 'garden-hedges');
-    addInstances(scene, boxGeo, mats.stoneDark, this.planters, 'garden-planters');
+    // R8.20: 植栽枡はローズ石へ統一
+    addInstances(scene, boxGeo, mats.b5RoseStone, this.planters, 'garden-planters');
     const cone = new THREE.ConeGeometry(1, 1, 10);
     addInstances(scene, cone, mats.foliage, this.topiaries, 'garden-topiaries');
-    addInstances(scene, cyl, mats.stoneDark, this.topiaryPots, 'garden-topiary-pots');
+    addInstances(scene, cyl, mats.b5RoseStone, this.topiaryPots, 'garden-topiary-pots');
     // 街灯
     addInstances(scene, cyl, mats.metalDark, this.lampPoles, 'garden-lamp-poles');
     addInstances(scene, new THREE.SphereGeometry(1, 12, 8), mats.glowSoft, this.lampGlobes, 'garden-lamp-globes');
     addInstances(scene, boxGeo, mats.metalDark, this.lampArms, 'garden-lamp-arms');
-    // ベンチ
-    // 映像の白いスラット＋緑のフレームのベンチに合わせる
-    addInstances(scene, boxGeo, mats.creamStone, this.benchSeats, 'garden-bench-seats');
-    addInstances(scene, boxGeo, mats.tealMetal, this.benchLegs, 'garden-bench-legs');
+    // ベンチ（R8.20: クリーム石の座面＋青緑の脚へ統一）
+    addInstances(scene, boxGeo, mats.b5CreamTrim, this.benchSeats, 'garden-bench-seats');
+    addInstances(scene, boxGeo, mats.b5TealSteel, this.benchLegs, 'garden-bench-legs');
+    // R8.20: 植栽枡とベンチに積もる雪帽子（1 回のインスタンス描画。低画質では省略）
+    {
+      const snowCaps: InstanceItem[] = [];
+      for (const hg of this.hedges) {
+        const w = (hg.sx ?? 1) * 0.47;
+        const d = (hg.sz ?? 1) * 0.47;
+        if (w < 0.08 || d < 0.08) continue;
+        snowCaps.push({ x: hg.x, y: (hg.y ?? 0) + (hg.sy ?? 0.5) * 0.5 + 0.02, z: hg.z, sx: w, sy: 0.05, sz: d, rotY: hg.rotY ?? 0 });
+      }
+      for (const bs of this.benchSeats) {
+        snowCaps.push({ x: bs.x, y: bs.y + (bs.sy ?? 0.1) * 0.5 + 0.02, z: bs.z, sx: (bs.sx ?? 1.9) * 0.45, sy: 0.05, sz: (bs.sz ?? 0.52) * 0.42, rotY: bs.rotY ?? 0 });
+      }
+      for (const mb of this.modelBenches) {
+        const rot = mb.rotY ?? 0;
+        const c = Math.cos(rot);
+        const sn = Math.sin(rot);
+        for (const off of [-0.4, 0.4]) {
+          snowCaps.push({ x: mb.x + c * off, y: (mb.y ?? 0) + 0.56, z: mb.z - sn * off, sx: 0.42, sy: 0.055, sz: 0.2, rotY: rot });
+        }
+      }
+      if (snowCaps.length > 0) {
+        const snowLow = markLowHide(sharedSnowMat().clone());
+        addInstances(scene, new THREE.SphereGeometry(1, 8, 5), snowLow, snowCaps, 'street-snow-caps');
+      }
+    }
     // 人々
     addInstances(scene, new THREE.CylinderGeometry(0.5, 0.62, 1, 8), instColor, this.bodies, 'garden-people-bodies');
     addInstances(scene, new THREE.SphereGeometry(0.5, 10, 8), instColor, this.heads, 'garden-people-heads');

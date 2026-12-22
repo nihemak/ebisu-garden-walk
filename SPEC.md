@@ -778,3 +778,19 @@ Batch 5（残りP1: #7・#9・#3・#12）を 1 回にまとめて実装した。
 9. **ガーデンホール（#9）**: 既存の石の付柱・窓枠・コーニス・大窓・キャノピー・吊り灯・看板が参考の構成に近いため追加改修なし
 10. **坂道沿道（`garden_approach.ts`）**: `promenadeFacadeStone` を `#d7a892`、`promenadeFacadeTrim` を `#e6d0b6`、`slopePlanterBox` を `#e4c9b6` にしてローズ／クリーム系へ統一。形状・当たり判定・柵・植栽枡・ベンチは維持
 11. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **542コール／940,129三角形**、低 **269コール／448,613三角形**（最悪 north_gate）、テクスチャ概算 **97.73MB**、dist **3.70MB**（11ファイル）で上限内。ヒーロービュー8 mean=112.39・10 mean=93.33・4 mean=141.29。比較画像は `artifacts/shots/r819-*.png`（参考画像は不使用）
+
+---
+
+## 46. R8.20 Batch 6（P2・LOD）（2026-12-23）— 背景の高層ビル、看板・街灯・植栽・柵・ベンチ・雪、低画質での省略
+
+Batch 6（P2: #10・#11・低画質での省略・LOD）を実装した。第45章までの契約（順路・ウェイポイント81点・ヒーロービューのカメラ・ゾーン A〜G・看板の創作名・完全オフライン・予算上限・屋根の範囲と形状）は維持する（詳細は [`docs/R8_20_REFERENCE.md`](./docs/R8_20_REFERENCE.md)・`docs/FINAL_REPORT.md` 第36節）。
+
+1. **ガーデンプレイスタワー（`textures.ts`・`materials.ts`・`garden_facilities.ts`）**: 新テクスチャ `makeTowerGlassFacadeTexture()`（512×1024、明るい青灰ガラス・太い縦格子8ベイ・24層の帯・点灯率0.27・映り込み・霜）を追加し、`towerFacade` を差し替える。`towerMap` の tint を `#ffffff`、`crownMat` を `#f4f8ff`、`finMat` を `#e8f0fa`（emissive `#a9bdd6`・0.72）に明るくする。形状・当たり判定は維持
+2. **ウェスティン（`textures.ts`・`materials.ts`・`garden_finale.ts`）**: `makeFacadeTexture` に `balcony?: boolean` を追加し、`hotelFacade` を base `#8c8376`・litRatio `0.30`・`balcony: true`・tint `#fff3e2` にする。`westin-hotel-crown` を `mats.b5CreamTrim` に変更し、段状キャップ `westin-hotel-crown-step`（22×16m・`G+92.2`〜`G+94.7`）を追加、航空灯を `G+95.3` へ移す
+3. **テラス壱番館・弐番館（`textures.ts`・`garden_finale.ts`）**: `terraceFacade` を base `#93877a`・litRatio `0.33`・`balcony: true`・tint `#fff2e4`、`terrace2Facade` を base `#9a8274`・litRatio `0.42`・`balcony: true` にする
+4. **背景の街並み（`textures.ts`・`materials.ts`・`garden_finale.ts`）**: `makeCityBlockTexture` に `palette?: string[]` を追加し、`cityA`（`#1b2836`・冷色ガラス・0.38）、`cityB`（`#2b2a2c`・暖色コンクリート・0.34）、`cityC`（`#141b28`・濃いスレート・0.46）へ描き分ける。`bgMatC = markLowHide(mats.cityC.clone())` を追加し、背景ブロックを `bgMatA`／`bgMatB`／`bgMatC` の3種に割り当てる。遠景 `farMat` の tint を `#a7b5c9` にする
+5. **看板（`materials.ts`・`textures.ts`）**: 既存の創作名・文言は変えず、主要看板の背景を濃い色・文字を明るい色へ統一する。`makeSignTexture` の天端に薄く積もる雪のグラデーションを描く（テクスチャ枚数は増やさない）
+6. **植栽・ベンチ・雪（`garden_common.ts`）**: `garden-planters` と `garden-topiary-pots` を `mats.b5RoseStone`、`garden-bench-seats` を `mats.b5CreamTrim`、`garden-bench-legs` を `mats.b5TealSteel` に統一する。`street-snow-caps` インスタンスを追加し、生け垣 `this.hedges` の天端・フォールバックベンチ座面・モデルベンチ（`baseY+0.56`・長手±0.4mの2か所）に雪帽子を1回の描画で置く。マテリアルは `markLowHide(sharedSnowMat().clone())` とする
+7. **低画質での省略・LOD（`materials.ts`・`garden_finale.ts`・`garden_common.ts`）**: `street-snow-caps` と `bgMatC` を `lowHide` にする。低重要度の小看板 `sign_b1Directory`・`sign_casePlaque`・`sign_plazaMap`・`sign_treeGreeting` を `lowHide` にする（主要看板は維持）。未使用の `makeClassicalBackdropTexture` を削除する
+8. **変更していないもの**: 建物の外形・当たり判定、順路81点、ヒーロービュー11視点のカメラ、点光源22、屋根の範囲・形状、既存の看板の創作名
+9. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **546コール／955,233三角形**、低 **265コール／448,605三角形**（最悪 north_gate）、テクスチャ概算 **99.73MB**、dist **3.71MB**（11ファイル）で上限内。ヒーロービュー1 mean=57.12・3 mean=112.70・7 mean=60.08・8 mean=112.81・10 mean=95.27・11 mean=96.44。比較画像は `artifacts/shots/r820-*.png`（参考画像は不使用）

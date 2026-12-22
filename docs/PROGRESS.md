@@ -1983,3 +1983,37 @@
 - 水景は浅い長方形の水面＋ローズ石の縁＋水中灯の簡略表現で、壁から落ちる水・細かい波紋・噴水は再現していない。当たり判定は水景（`platanus-basin` 4.6×4.6m）のみ追加。
 - 新テクスチャ6枚（合計で概算 +7.66MB 前後）。テクスチャ概算は 90.07MB → 97.73MB で上限128MB内。
 - 次は Batch 6（P2: 背景の高層ビル、看板・街灯・植栽、雪、LOD）。タワー1階ロビー（R9）は引き続き保留。
+
+---
+
+## 2026-12-23 R8.20 Batch 6（P2・LOD）（背景の高層ビル・看板・街灯・植栽・柵・ベンチ・雪・低画質での省略）（完了）
+
+- **状況**: Batch 6（#10・#11・低画質での省略・LOD）を1回にまとめて実装・検証・公開した（詳細は `docs/R8_20_REFERENCE.md`）。
+- **タワー（`textures.ts`・`materials.ts`・`garden_facilities.ts`）**: 新テクスチャ `makeTowerGlassFacadeTexture()`（512×1024、明るい青灰ガラス・太い縦格子8ベイ・24層の帯・点灯率0.27・映り込み・霜）を追加し、`towerFacade` を差し替え。`towerMap` tint `#ffffff`、`crownMat` `#f4f8ff`、`finMat` `#e8f0fa`（emissive `#a9bdd6`・0.72）に明るくした。
+- **ウェスティン（`textures.ts`・`materials.ts`・`garden_finale.ts`）**: `makeFacadeTexture` に `balcony?: boolean` を追加し、`hotelFacade` を `#8c8376`・litRatio 0.30・バルコニー帯・tint `#fff3e2` に変更。クラウンを `mats.b5CreamTrim` にし、段状キャップ `westin-hotel-crown-step`（22×16m・`G+92.2`〜`G+94.7`）を追加、航空灯を `G+95.3` へ移した。
+- **テラス壱・弐番館**: `terraceFacade` を `#93877a`・0.33・バルコニー帯・tint `#fff2e4`、`terrace2Facade` を `#9a8274`・0.42・バルコニー帯に変更。
+- **背景の街並み**: `makeCityBlockTexture` に `palette` を追加し、`cityA`（`#1b2836`・冷色ガラス・0.38）、`cityB`（`#2b2a2c`・暖色コンクリート・0.34）、`cityC`（`#141b28`・濃いスレート・0.46）へ描き分け、`bgMatC` を追加して背景ブロックを3種に割り当てた。遠景 `farMat` tint を `#a7b5c9` にした。
+- **看板**: 既存の創作名・文言は変えず、主要看板を濃い背景＋明るい文字へ統一。`makeSignTexture` の天端に薄い雪のグラデーションを追加（テクスチャ枚数は増えていない）。
+- **植栽・ベンチ・雪（`garden_common.ts`）**: `garden-planters`・`garden-topiary-pots` を `mats.b5RoseStone`、`garden-bench-seats` を `mats.b5CreamTrim`、`garden-bench-legs` を `mats.b5TealSteel` に統一。`street-snow-caps` を追加し、生け垣の天端・フォールバックベンチ・モデルベンチ（`baseY+0.56`・長手±0.4mの2か所）に雪帽子を置いた（マテリアルは `markLowHide(sharedSnowMat().clone())`）。
+- **LOD・低画質**: `street-snow-caps` と `bgMatC` を `lowHide` にし、低重要度の小看板 `sign_b1Directory`・`sign_casePlaque`・`sign_plazaMap`・`sign_treeGreeting` を `lowHide` にした（主要看板は維持）。未使用の `makeClassicalBackdropTexture` を削除。
+- **変更しないもの**: 建物外形・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22・屋根の範囲と形状。
+- **ドキュメント**: `docs/R8_20_REFERENCE.md` を新規作成し、`SPEC.md` 第46章、`README.md`、`docs/PROGRESS.md`、`docs/FINAL_REPORT.md` 第36節、`docs/EXTERIOR_GAP_ANALYSIS.md` 第15節、`docs/RESEARCH.md` 第34章、`CREDITS.md` を更新した。
+
+### 検証結果（R8.20）
+
+- `npm run verify`: **成功（exit 0）**、ログ: `artifacts/verify-r8_20.log`
+  - `typecheck`: 成功
+  - `test`（vitest）: **30 / 30 成功**
+  - `build`: 成功（dist **3.71MB**・11ファイル）
+  - `smoke`: **79 / 79 成功**（ヒーロービュー1 mean=57.12・3 mean=112.70・7 mean=60.08・8 mean=112.81・10 mean=95.27・11 mean=96.44、全ヒーロービューの輝度基準、予算チェック、エラー0）
+  - `smoke:mobile`: **33 / 33 成功**
+  - `traverse`: **8 / 8 成功**（**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0）
+  - `budget`: 高 **546コール／955,233三角形**、中 **546コール／955,233三角形**、低 **265コール／448,605三角形**（いずれも north_gate）、テクスチャ概算 **99.73MB**、点光源22、金色ポイント **39,258**、きらめき **6,845**、赤307、エラー0
+- 比較画像: `artifacts/shots/r820-hero01.png`、`r820-hero03.png`、`r820-hero07.png`、`r820-hero08.png`、`r820-hero10.png`、`r820-hero11.png`、`r820-tower.png`、`r820-platanus.png`、`r820-chateau.png`、`r820-clock.png`
+
+### 残る作業・申し送り
+
+- 背景のタワー・ホテル・テラスはテクスチャ・色・クラウン材質の変更のみで、窓・バルコニーの立体や階数の変更は行っていない。遠景の街並みは色・窓割りの描き分けで、正確な意匠の再現ではない。
+- 看板の雪はテクスチャ内の演出。街灯は既存の GLB モデルと点光源22を維持し、雪の載り方は屋根・看板・植栽・ベンチが中心。
+- 新テクスチャは追加していない（`towerFacade` を 512×1024 へ高解像度化、他は既存サイズ）。テクスチャ概算は 97.73MB → 99.73MB で上限128MB内。
+- Batch 1〜6 の外観改修は一区切り。残る候補は屋根の範囲・形状の再設計、タワー1階ロビー（R9）の再建、追加参考資料が得られた場合の細部の追い込み。

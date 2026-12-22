@@ -1658,11 +1658,11 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       }
     }
     // 高層シャフト（36m 角・45° 回転・40 階建て）
-    const towerMap = makeFacadeMat(tex.towerFacade, { tint: '#f2f7ff' });
+    const towerMap = makeFacadeMat(tex.towerFacade, { tint: '#ffffff' });
     const topY = G + TOWER.height;
     addFacadeBlock(scene, { cx: TOWER.cx, cz: TOWER.cz, sx: TOWER.size, sz: TOWER.size, y0: G + 22.0, y1: topY, rotY: TOWER.rotY, material: towerMap, uvScale: [2, 2], name: 'garden-tower' });
     // 塔の角のノッチ（縦の陰影）: 4 隅に細いガラスのフィン
-    const finMat = new THREE.MeshStandardMaterial({ color: '#dfe8f4', roughness: 0.3, metalness: 0.5, emissive: '#8c9bb0', emissiveIntensity: 0.65 });
+    const finMat = new THREE.MeshStandardMaterial({ color: '#e8f0fa', roughness: 0.28, metalness: 0.5, emissive: '#a9bdd6', emissiveIntensity: 0.72 });
     const halfDiag = (TOWER.size / 2) * Math.SQRT2;
     const finItems: InstanceItem[] = [];
     for (const sx of [-1, 1]) {
@@ -1676,7 +1676,7 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     }
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), finMat, finItems, 'tower-corner-fins');
     // クラウン（段状のランタン）とアンテナ
-    const crownMat = makeFacadeMat(tex.towerFacade, { tint: '#f2f7ff' });
+    const crownMat = makeFacadeMat(tex.towerFacade, { tint: '#f4f8ff' });
     addFacadeBlock(scene, { cx: TOWER.cx, cz: TOWER.cz, sx: TOWER.size - 6, sz: TOWER.size - 6, y0: topY, y1: topY + 5.0, rotY: TOWER.rotY, material: crownMat, uvScale: [2, 0.5], name: 'tower-crown' });
     addBlock(scene, { cx: TOWER.cx, cz: TOWER.cz, sx: TOWER.size - 16, sz: TOWER.size - 16, y0: topY + 5.0, y1: topY + 8.4, rotY: TOWER.rotY, material: mats.roofDark, name: 'tower-crown-top' });
     // アンテナと赤い航空灯
