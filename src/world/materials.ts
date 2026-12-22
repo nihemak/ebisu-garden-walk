@@ -63,6 +63,7 @@ export interface WorldTextures {
   chateauWindow: THREE.CanvasTexture;
   vaultSky: THREE.CanvasTexture;
   vaultRoofSky: THREE.CanvasTexture;
+  checkerTile: THREE.CanvasTexture;
   cityA: THREE.CanvasTexture;
   cityB: THREE.CanvasTexture;
   cityC: THREE.CanvasTexture;
@@ -439,6 +440,62 @@ export function createWorldTextures(): WorldTextures {
     ctx.fillRect(mx - 82, my - 82, 164, 164);
   });
   vaultRoofSky.anisotropy = 8;
+  // R8.18: センター広場の黒白市松の床（ロッジア・柱列の彩り）
+  const checkerTile = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    const n = 8;
+    const ts = w / n;
+    const rng = createRng(8619);
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const dark = (r + c) % 2 === 0;
+        const x = c * ts;
+        const y = r * ts;
+        ctx.fillStyle = dark ? '#232a33' : '#e4dccb';
+        ctx.fillRect(x, y, ts, ts);
+        // 石の色むら・かすかな筋
+        const g = ctx.createLinearGradient(x, y, x + ts, y + ts);
+        g.addColorStop(0, dark ? 'rgba(120,145,175,0.10)' : 'rgba(255,252,240,0.24)');
+        g.addColorStop(0.5, 'rgba(0,0,0,0)');
+        g.addColorStop(1, dark ? 'rgba(0,0,0,0.16)' : 'rgba(120,100,80,0.10)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, ts, ts);
+        if (rng.chance(0.55)) {
+          ctx.strokeStyle = dark ? 'rgba(190,212,235,0.12)' : 'rgba(105,88,70,0.14)';
+          ctx.lineWidth = rng.range(0.8, 1.8);
+          ctx.beginPath();
+          ctx.moveTo(x + rng.range(4, ts * 0.5), y + rng.range(4, ts - 4));
+          ctx.bezierCurveTo(x + ts * 0.4, y + rng.range(0, ts), x + ts * 0.7, y + rng.range(0, ts), x + ts - rng.range(4, 20), y + rng.range(8, ts - 6));
+          ctx.stroke();
+        }
+        // 目地と面取り
+        ctx.strokeStyle = 'rgba(16,15,14,0.42)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 1.5, ts - 3, ts - 3);
+        ctx.fillStyle = dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.22)';
+        ctx.fillRect(x + 4, y + 4, ts - 8, 3);
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        ctx.fillRect(x + 4, y + ts - 7, ts - 8, 3);
+      }
+    }
+    // 冬の薄い汚れ・霜
+    for (let i = 0; i < 7; i++) {
+      const cx = rng.range(0, w);
+      const cy = rng.range(0, h);
+      const rr = rng.range(18, 58);
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+      g.addColorStop(0, rng.chance(0.5) ? 'rgba(220,232,248,0.12)' : 'rgba(40,32,26,0.12)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rr, rr * 0.6, rng.range(0, 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  // 8×8 の市松を 12×8 へ（一辺 0.725m の正方形タイル、8 が偶数なので継ぎ目なく繰り返せる）
+  checkerTile.wrapS = THREE.RepeatWrapping;
+  checkerTile.wrapT = THREE.RepeatWrapping;
+  checkerTile.repeat.set(1.5, 1.0);
+  checkerTile.anisotropy = 8;
   const headquartersFacade = makeHeadquartersFacadeTexture();
   const cityA = makeCityBlockTexture(501, 0.42, '#101624');
   const cityB = makeCityBlockTexture(502, 0.38, '#131a28');
@@ -535,6 +592,7 @@ export function createWorldTextures(): WorldTextures {
     chateauWindow,
     vaultSky,
     vaultRoofSky,
+    checkerTile,
     cityA,
     cityB,
     cityC,

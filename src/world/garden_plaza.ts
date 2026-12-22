@@ -148,20 +148,88 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   courtStoneTex.needsUpdate = true;
   const courtWallMat = new THREE.MeshStandardMaterial({
     map: courtStoneTex,
-    color: '#b8a27f',
-    roughness: 0.88,
-    emissive: '#2a2115',
-    emissiveIntensity: 0.18,
+    color: '#c98d7f',
+    roughness: 0.86,
+    emissive: '#3a211c',
+    emissiveIntensity: 0.26,
     side: THREE.DoubleSide,
   });
   const courtUpperWallMat = new THREE.MeshStandardMaterial({
     map: courtStoneTex,
-    color: '#a48f6f',
-    roughness: 0.88,
-    emissive: '#221a11',
-    emissiveIntensity: 0.16,
+    color: '#d4a496',
+    roughness: 0.84,
+    emissive: '#3a2420',
+    emissiveIntensity: 0.22,
     side: THREE.DoubleSide,
   });
+  // R8.18: ローズ／ピンク石の柱・ロッジア・緑の日除け・市松床の素材
+  const courtRoseTex = tex.stoneBlock.clone();
+  courtRoseTex.wrapS = THREE.RepeatWrapping;
+  courtRoseTex.wrapT = THREE.RepeatWrapping;
+  courtRoseTex.repeat.set(2.0, 7.0);
+  courtRoseTex.needsUpdate = true;
+  const courtPinkColumnMat = sharedMat('courtPinkColumn', () =>
+    new THREE.MeshStandardMaterial({
+      map: courtRoseTex,
+      color: '#d39285',
+      roughness: 0.62,
+      metalness: 0.04,
+      emissive: '#3d201c',
+      emissiveIntensity: 0.34,
+      envMap: tex.nightEnv,
+      envMapIntensity: 0.18,
+    }),
+  ) as THREE.Material;
+  const courtLoggiaStoneMat = sharedMat('courtLoggiaStone', () => {
+    const t = tex.stoneBlock.clone();
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1.4, 1.4);
+    t.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({
+      map: t,
+      color: '#dcb4a4',
+      roughness: 0.78,
+      metalness: 0.03,
+      emissive: '#3e2a22',
+      emissiveIntensity: 0.28,
+    });
+  }) as THREE.Material;
+  const courtAwningMat = sharedMat('courtGreenAwning', () =>
+    new THREE.MeshStandardMaterial({
+      color: '#1f5a4a',
+      roughness: 0.58,
+      metalness: 0.08,
+      emissive: '#0b2a22',
+      emissiveIntensity: 0.5,
+      side: THREE.DoubleSide,
+    }),
+  ) as THREE.Material;
+  const courtLoggiaGlassMat = sharedMat('courtLoggiaGlass', () =>
+    new THREE.MeshStandardMaterial({
+      color: '#b4d7e6',
+      roughness: 0.08,
+      metalness: 0.28,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      envMap: tex.nightEnv,
+      envMapIntensity: 0.75,
+    }),
+  ) as THREE.Material;
+  const courtCheckerMat = sharedMat('courtCheckerFloor', () =>
+    new THREE.MeshStandardMaterial({
+      map: tex.checkerTile,
+      color: '#f4f1ea',
+      roughness: 0.46,
+      metalness: 0.1,
+      emissive: '#2e2a24',
+      emissiveIntensity: 0.26,
+      envMap: tex.nightEnv,
+      envMapIntensity: 0.25,
+    }),
+  ) as THREE.Material;
 
   // ============================================================
   // ガーデンプレイス全体の赤レンガ舗装（外周形状から坂道・センター広場の T 字開口をくり抜く）
@@ -226,25 +294,25 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       map: floorTex,
       normalMap: floorNormal,
       roughnessMap: floorRough,
-      color: '#d9c8ac',
+      color: '#d2ad97',
       roughness: 1.0,
       metalness: 0.08,
       normalScale: new THREE.Vector2(0.72, 0.72),
       envMap: tex.nightEnv,
       envMapIntensity: 0.5,
-      emissive: '#4b3a26',
-      emissiveIntensity: 0.08,
+      emissive: '#4a2e24',
+      emissiveIntensity: 0.13,
     });
     const floor = new THREE.Mesh(geo, floorMat);
     floor.position.y = B1 + 0.02;
     floor.name = 'center-court-floor';
     scene.add(floor);
     // R6: シャンデリア中心の 2 段の円形台座と真鍮のリング
-    const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 5.0, 0.12, 48), mats.creamStone);
+    const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 5.0, 0.12, 48), courtLoggiaStoneMat);
     dais1.position.set(CENTER.cx, B1 + 0.08, CENTER.cz);
     dais1.name = 'chandelier-dais-lower';
     scene.add(dais1);
-    const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(4.35, 4.42, 0.12, 48), mats.creamStone);
+    const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(4.35, 4.42, 0.12, 48), courtLoggiaStoneMat);
     dais2.position.set(CENTER.cx, B1 + 0.2, CENTER.cz);
     dais2.name = 'chandelier-dais-upper';
     scene.add(dais2);
@@ -266,7 +334,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       addBox(scene, { material: mats.metalBrass, cx: CENTER.cx + Math.cos(a) * 9.2, cz: CENTER.cz + Math.sin(a) * 9.2, sx: 8.2, sy: 0.02, sz: 0.08, y0: B1 + 0.05, y1: B1 + 0.07, rotY: -a, name: 'court-inlay-line' });
     }
     // R5: 床の同心リングと外側の縁取り（象嵌の密度を上げる）
-    for (const [rIn, rOut, c] of [[7.35, 7.5, '#b08a4a'], [11.9, 12.05, '#b08a4a'], [15.4, 15.55, '#8c8a82']] as [number, number, string][]) {
+    for (const [rIn, rOut, c] of [[7.35, 7.5, '#b08a4a'], [11.9, 12.05, '#b08a4a'], [15.4, 15.55, '#b77c6f']] as [number, number, string][]) {
       const ringMat = sharedMat('courtFloorRing:' + c, () =>
         new THREE.MeshStandardMaterial({ color: c, roughness: 0.32, metalness: 0.65, emissive: c, emissiveIntensity: 0.25, side: THREE.DoubleSide }),
       ) as THREE.Material;
@@ -290,6 +358,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   // 店先のバリエーション（すべて創作の店名テクスチャ）
   const shopKeys = ['aoi', 'lumi', 'pan', 'flower', 'mimosa', 'kasa', 'record', 'hinata', 'studio', 'wineShop', 'toy', 'flower2'];
   const arcadeFrames: InstanceItem[] = [];
+  const arcadeValances: InstanceItem[] = [];
   const arcadePlanters: InstanceItem[] = [];
   const arcadeGreens: InstanceItem[] = [];
   const arcadeLamps: InstanceItem[] = [];
@@ -309,12 +378,19 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       const d = margin + bay * (i + 0.5);
       const px = a.x + tx * d + nx * 0.1;
       const pz = a.z + tz * d + nz * 0.1;
-      const mat = mats[`shop_${shopKeys[(startIdx + i) % shopKeys.length]}`];
+      const shopKey = shopKeys[(startIdx + i) % shopKeys.length];
+      const baseShopMat = mats[`shop_${shopKey}`] as THREE.MeshBasicMaterial;
+      const mat = sharedMat(`courtShop:${shopKey}`, () => {
+        const m = baseShopMat.clone();
+        m.color.set('#ffe6d4');
+        return m;
+      }) as THREE.Material;
       const w = bay * 0.82;
       const beamRot = -Math.atan2(tz, tx);
       addPlane(scene, mat, w, height, px, baseY + height * 0.5, pz, rotY, 0, `court-shop-${i}`);
-      // 店先の上の小さな庇（真鍮）
-      addBox(scene, { material: mats.metalBrass, cx: a.x + tx * d + nx * 0.28, cz: a.z + tz * d + nz * 0.28, sx: w + 0.25, sy: 0.1, sz: 0.55, y0: baseY + height + 0.05, y1: baseY + height + 0.15, rotY: beamRot, name: 'court-shop-awning' });
+      // R8.18: 店先の上の深緑の日除け（参考の緑のオーニング）と垂れ飾り
+      addBox(scene, { material: courtAwningMat, cx: a.x + tx * d + nx * 0.36, cz: a.z + tz * d + nz * 0.36, sx: w + 0.25, sy: 0.1, sz: 0.82, y0: baseY + height + 0.05, y1: baseY + height + 0.15, rotY: beamRot, name: 'court-shop-awning' });
+      arcadeValances.push({ x: a.x + tx * d + nx * 0.76, y: baseY + height - 0.005, z: a.z + tz * d + nz * 0.76, sx: w + 0.18, sy: 0.15, sz: 0.05, rotY: beamRot });
       // 木調の縦枠とまぐさ（店先に奥行きを出す）
       for (const off of [-(w / 2 + 0.1), w / 2 + 0.1]) {
         arcadeFrames.push({ x: px + tx * off + nx * 0.14, y: baseY + height * 0.5 + 0.12, z: pz + tz * off + nz * 0.14, sx: 0.2, sy: height + 0.24, sz: 0.26, rotY: beamRot });
@@ -420,6 +496,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
 
   // 店先の木枠・植栽・暖色ランプ（インスタンスでまとめて描画）
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, arcadeFrames, 'court-shop-frames');
+  addInstances(scene, new THREE.BoxGeometry(1, 1, 1), courtAwningMat, arcadeValances, 'court-shop-valances');
   addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, arcadePlanters, 'court-shop-planters');
   addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, arcadeGreens, 'court-shop-greens');
   addInstances(scene, new THREE.SphereGeometry(1, 8, 6), mats.glowWarm, arcadeLamps, 'court-shop-lamps');
@@ -486,9 +563,9 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, mullions, 'court-window-mullions');
   }
 
-  // 柱（両サイドの店先の間に立つ石のピラスター。R5 で柱頭と台座を追加）
+  // R8.18: 両サイドの店先の間に立つ、ローズ／ピンク石の丸柱（柱頭・台座はクリーム石）
   {
-    const pillars: InstanceItem[] = [];
+    const columns: InstanceItem[] = [];
     const pillarCaps: InstanceItem[] = [];
     const pillarBases: InstanceItem[] = [];
     const leftSE = { x: M_SE.x - qn.x * 3.2, z: M_SE.z - qn.z * 3.2 };
@@ -505,7 +582,6 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       const len = Math.hypot(dx, dz);
       const tx = dx / len;
       const tz = dz / len;
-      // 内側（センター広場の中心）へ向かう法線
       const mx = (a.x + b.x) / 2;
       const mz = (a.z + b.z) / 2;
       const sgn = -tz * (CENTER.cx - mx) + tx * (CENTER.cz - mz) >= 0 ? 1 : -1;
@@ -513,17 +589,96 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       const nz = tx * sgn;
       for (let k = 0; k <= segs; k++) {
         const d = Math.min(len - 0.5, Math.max(0.5, 1.25 + ((len - 2.5) / segs) * k));
-        const px = a.x + tx * d + nx * 0.3;
-        const pz = a.z + tz * d + nz * 0.3;
-        pillars.push({ x: px, y: B1 + colH / 2, z: pz, sx: 0.5, sy: colH, sz: 0.55 });
-        pillarCaps.push({ x: px, y: colTop - 0.16, z: pz, sx: 0.68, sy: 0.28, sz: 0.72 });
-        pillarCaps.push({ x: px, y: B1 + 4.56, z: pz, sx: 0.62, sy: 0.16, sz: 0.68 });
-        pillarBases.push({ x: px, y: B1 + 0.15, z: pz, sx: 0.64, sy: 0.24, sz: 0.7 });
+        const px = a.x + tx * d + nx * 0.38;
+        const pz = a.z + tz * d + nz * 0.38;
+        columns.push({ x: px, y: B1 + colH / 2, z: pz, sx: 0.68, sy: colH, sz: 0.68 });
+        pillarCaps.push({ x: px, y: colTop - 0.17, z: pz, sx: 0.86, sy: 0.3, sz: 0.86 });
+        pillarCaps.push({ x: px, y: B1 + 4.56, z: pz, sx: 0.78, sy: 0.16, sz: 0.78 });
+        pillarBases.push({ x: px, y: B1 + 0.17, z: pz, sx: 0.88, sy: 0.3, sz: 0.88 });
       }
     }
-    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, pillars, 'court-pilasters');
+    addInstances(scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 16), courtPinkColumnMat, columns, 'court-pilasters');
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, pillarCaps, 'court-pilaster-caps');
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.stoneDark, pillarBases, 'court-pilaster-bases');
+  }
+
+  // ============================================================
+  // R8.18: 上階ロッジア（ローズ石の床・ガラス手すり・白い球状街灯）と黒白市松の床
+  // ============================================================
+  {
+    const loggiaPosts: InstanceItem[] = [];
+    const loggiaPostCaps: InstanceItem[] = [];
+    const loggiaGlassItems: InstanceItem[] = [];
+    const loggiaLampBases: InstanceItem[] = [];
+    const loggiaLamps: InstanceItem[] = [];
+    const loggiaSpans: [Vec2, Vec2, number, number][] = [
+      [COURT_W, COURT_S, qn.x, qn.z],
+      [COURT_N, COURT_E, -qn.x, -qn.z],
+    ];
+    const lampBays = new Set([1, 3, 5, 7]);
+    for (const [a, b, nx, nz] of loggiaSpans) {
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz);
+      const tx = dx / len;
+      const tz = dz / len;
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      const rot = -Math.atan2(tz, tx);
+      // 床スラブ（壁から内側へ 1.24m 張り出す）とクリーム石の縁
+      const slab = { x: mid.x + nx * 0.62, z: mid.z + nz * 0.62 };
+      addBox(scene, { material: courtLoggiaStoneMat, cx: slab.x, cz: slab.z, sx: len, sz: 1.24, y0: G - 0.28, y1: G + 0.06, rotY: rot, name: 'court-loggia-slab' });
+      const fascia = { x: mid.x + nx * 1.26, z: mid.z + nz * 1.26 };
+      addBox(scene, { material: mats.creamStone, cx: fascia.x, cz: fascia.z, sx: len + 0.06, sz: 0.14, y0: G - 0.34, y1: G + 0.08, rotY: rot, name: 'court-loggia-fascia' });
+      // 親柱・ガラス手すり・手摺
+      const bayLen = (len - 2.3) / 9;
+      const railOut = 1.14;
+      const dAt = (k: number): number => 1.15 + bayLen * k;
+      for (let k = 0; k <= 9; k++) {
+        const d = dAt(k);
+        const px = a.x + tx * d + nx * railOut;
+        const pz = a.z + tz * d + nz * railOut;
+        // ピンク石の丸柱（台座付き）＋クリーム石の柱頭
+        loggiaPosts.push({ x: px, y: G + 0.64, z: pz, sx: 0.42, sy: 1.18, sz: 0.42 });
+        loggiaPostCaps.push({ x: px, y: G + 0.07, z: pz, sx: 0.56, sy: 0.14, sz: 0.56 });
+        loggiaPostCaps.push({ x: px, y: G + 1.28, z: pz, sx: 0.6, sy: 0.12, sz: 0.6 });
+        if (lampBays.has(k)) {
+          loggiaLampBases.push({ x: px, y: G + 1.47, z: pz, sx: 0.32, sy: 0.26, sz: 0.32, rotY: rot });
+          loggiaLamps.push({ x: px, y: G + 1.78, z: pz, sx: 0.44, sy: 0.44, sz: 0.44 });
+          ctx.addSparkle(px, G + 1.78, pz);
+        }
+        if (k < 9) {
+          const gc = { x: a.x + tx * (d + bayLen / 2) + nx * railOut, z: a.z + tz * (d + bayLen / 2) + nz * railOut };
+          loggiaGlassItems.push({ x: gc.x, y: G + 0.66, z: gc.z, sx: bayLen - 0.56, sy: 0.95, sz: 0.035, rotY: rot });
+        }
+      }
+      const rail = { x: mid.x + nx * railOut, z: mid.z + nz * railOut };
+      addBox(scene, { material: mats.metalDark, cx: rail.x, cz: rail.z, sx: len, sy: 0.07, sz: 0.08, y0: G + 1.15, y1: G + 1.22, rotY: rot, name: 'court-loggia-handrail' });
+      addBox(scene, { material: mats.metalDark, cx: rail.x, cz: rail.z, sx: len, sy: 0.05, sz: 0.06, y0: G + 0.24, y1: G + 0.29, rotY: rot, name: 'court-loggia-lower-rail' });
+    }
+    const loggiaBox = new THREE.BoxGeometry(1, 1, 1);
+    addInstances(scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 12), courtPinkColumnMat, loggiaPosts, 'court-loggia-posts');
+    addInstances(scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 12), mats.creamStone, loggiaPostCaps, 'court-loggia-post-caps');
+    addInstances(scene, loggiaBox, courtLoggiaGlassMat, loggiaGlassItems, 'court-loggia-glass');
+    addInstances(scene, loggiaBox, mats.metalDark, loggiaLampBases, 'court-loggia-lamp-bases');
+    addInstances(scene, new THREE.SphereGeometry(0.5, 14, 10), mats.glowWhite, loggiaLamps, 'court-loggia-globes');
+
+    // 黒白市松の床（北東側・南東寄り）。既存の床の上に薄く重ねるだけで当たり判定はない
+    const nSW = { x: -axis.z, z: axis.x };
+    const onCourt = (sAx: number, lat: number): { x: number; z: number } => ({
+      x: CENTER.cx + axis.x * sAx + nSW.x * lat,
+      z: CENTER.cz + axis.z * sAx + nSW.z * lat,
+    });
+    const checkerC = onCourt(14.8, -8.8);
+    addBox(scene, { material: courtCheckerMat, cx: checkerC.x, cz: checkerC.z, sx: 8.7, sz: 5.8, y0: B1 + 0.035, y1: B1 + 0.055, rotY: slopeYawPlaza, name: 'court-checker-floor' });
+    // 真鍮の細い縁取り
+    for (const latOff of [-2.97, 2.97]) {
+      const e = onCourt(14.8, -8.8 + latOff);
+      addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 8.86, sy: 0.012, sz: 0.07, y0: B1 + 0.056, y1: B1 + 0.068, rotY: slopeYawPlaza, name: 'court-checker-trim' });
+    }
+    for (const sOff of [-4.42, 4.42]) {
+      const e = onCourt(14.8 + sOff, -8.8);
+      addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 5.96, sy: 0.012, sz: 0.07, y0: B1 + 0.056, y1: B1 + 0.068, rotY: slopeYawPlaza + Math.PI / 2, name: 'court-checker-trim' });
+    }
   }
 
   // ============================================================
@@ -820,7 +975,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       // 柱（ピラスター）を左右の端に
       for (const [px0, pz0] of [[a.x, a.z], [b.x, b.z]] as [number, number][]) {
         const ph = { x: px0 + (b.x - a.x) * 0.0 + axis.x * 0.1, z: pz0 + axis.z * 0.1 };
-        addBox(scene, { material: mats.creamStone, cx: ph.x, cz: ph.z, sx: 0.5, sy: 0.5, sz: 0.56, y0: B1, y1: SPRING - 0.32, rotY: wallRotBox, name: 'court-nw-pilaster' });
+        addBox(scene, { material: courtPinkColumnMat, cx: ph.x, cz: ph.z, sx: 0.5, sy: 0.5, sz: 0.56, y0: B1, y1: SPRING - 0.32, rotY: wallRotBox, name: 'court-nw-pilaster' });
         addBox(scene, { material: mats.creamStone, cx: ph.x, cz: ph.z, sx: 0.66, sy: 0.66, sz: 0.7, y0: B1, y1: B1 + 0.3, rotY: wallRotBox, name: 'court-nw-pilaster-base' });
         addBox(scene, { material: mats.creamStone, cx: ph.x, cz: ph.z, sx: 0.64, sy: 0.64, sz: 0.68, y0: SPRING - 0.62, y1: SPRING - 0.34, rotY: wallRotBox, name: 'court-nw-pilaster-cap' });
       }
@@ -864,8 +1019,9 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     z: bz - lx * caseSin + lz * caseCos,
   });
   const caseRot = (rotY: number): number => rotY + CASE_ROT;
-  const bronze = new THREE.MeshStandardMaterial({ color: '#8a663c', roughness: 0.32, metalness: 0.72, emissive: '#3d2a12', emissiveIntensity: 0.55 });
-  const bronzeLight = new THREE.MeshStandardMaterial({ color: '#c39a5c', roughness: 0.3, metalness: 0.68, emissive: '#6a4a1c', emissiveIntensity: 0.6 });
+  // R8.18: 暗いブロンズ／黒緑の細フレーム（参考のバカラのガラスケースに合わせる）
+  const bronze = new THREE.MeshStandardMaterial({ color: '#18262a', roughness: 0.32, metalness: 0.78, emissive: '#0b1518', emissiveIntensity: 0.5 });
+  const bronzeLight = new THREE.MeshStandardMaterial({ color: '#30464c', roughness: 0.3, metalness: 0.72, emissive: '#142326', emissiveIntensity: 0.5 });
   {
     // 4 本の支柱と上下面のフレーム
     for (const sx of [-1, 1]) {
