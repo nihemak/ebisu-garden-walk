@@ -119,7 +119,7 @@ export const GARDEN_PRECINCT: Vec2[] = [
 ];
 
 /** 時計広場（エントランスパビリオン前〜坂道入口） */
-export const CLOCK_PLAZA = { xMin: 300, xMax: 398, zMin: 463.5, zMax: 532 }; // R7: 北へ移したツリーのリング（北端 464.4）を含める
+export const CLOCK_PLAZA = { xMin: 300, xMax: 398, zMin: 452, zMax: 532 }; // R8.15: 北端に移したマルシェ列と背後の並木（z≈453〜460）を含める
 export const TREE = { x: 350.7, z: 474.0 }; // R7: 坂道の上端を北西へ 4m 延ばしたのに合わせ、軸（z = x + 123.3）上を北西へ移設
 
 /** エントランスパビリオン（OSM way 93182041、高さ約 14.7m の時計塔付きパビリオン） */

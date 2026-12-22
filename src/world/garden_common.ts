@@ -57,6 +57,8 @@ export interface HutOpts {
   baseY?: number;
   roofHeight?: number;
   collider?: boolean;
+  /** R8.15: 'tent' は白い山型テント（時計広場のマルシェ）。既定は従来の木の小屋 */
+  style?: 'hut' | 'tent';
 }
 
 export interface LampOpts {
@@ -89,6 +91,9 @@ export class GardenProps {
   private heads: InstanceItem[] = [];
   private legs: InstanceItem[] = [];
   private hutBodies: InstanceItem[] = [];
+  private hutTentBodies: InstanceItem[] = [];
+  private hutTentBands: InstanceItem[] = [];
+  private hutTentPosts: InstanceItem[] = [];
   private hutRoofs: InstanceItem[] = [];
   private hutCounters: InstanceItem[] = [];
   private hutTimbers: InstanceItem[] = [];
@@ -302,12 +307,20 @@ export class GardenProps {
     const depth = opts.depth ?? 2.4;
     const h = opts.height ?? 2.3;
     const baseY = opts.baseY ?? 0;
-    const roofH = opts.roofHeight ?? 1.15;
-    this.hutBodies.push({ x: opts.x, y: baseY + h / 2, z: opts.z, sx: width, sy: h, sz: depth, rotY: opts.rotY });
-    this.hutCounters.push({ x: opts.x, y: baseY + h + 0.06, z: opts.z, sx: width + 0.5, sy: 0.14, sz: depth + 0.5, rotY: opts.rotY });
-    this.hutRoofs.push({ x: opts.x, y: baseY + h + 0.14 + roofH / 2, z: opts.z, sx: width * 0.82, sy: roofH, sz: depth * 0.82, rotY: opts.rotY });
+    const tent = opts.style === 'tent';
+    const roofH = opts.roofHeight ?? (tent ? 1.65 : 1.15);
+    const roofScale = tent ? 0.94 : 0.82;
+    if (tent) {
+      // 白い山型テント（パゴダ型）: 白い布の壁＋張り出した屋根の軒＋白い柱
+      this.hutTentBodies.push({ x: opts.x, y: baseY + h / 2, z: opts.z, sx: width, sy: h, sz: depth, rotY: opts.rotY });
+      this.hutTentBands.push({ x: opts.x, y: baseY + h + 0.07, z: opts.z, sx: width + 0.18, sy: 0.14, sz: depth + 0.18, rotY: opts.rotY });
+    } else {
+      this.hutBodies.push({ x: opts.x, y: baseY + h / 2, z: opts.z, sx: width, sy: h, sz: depth, rotY: opts.rotY });
+      this.hutCounters.push({ x: opts.x, y: baseY + h + 0.06, z: opts.z, sx: width + 0.5, sy: 0.14, sz: depth + 0.5, rotY: opts.rotY });
+    }
+    this.hutRoofs.push({ x: opts.x, y: baseY + h + 0.14 + roofH / 2, z: opts.z, sx: width * roofScale, sy: roofH, sz: depth * roofScale, rotY: opts.rotY });
     // R5: 白いテント屋根の上側に雪の帽子を重ねる（頂点は同じ、上から 5 割を雪で覆う）
-    this.hutSnowCaps.push({ x: opts.x, y: baseY + h + 0.14 + roofH * 0.75, z: opts.z, sx: width * 0.82 * 0.56, sy: roofH * 0.52, sz: depth * 0.82 * 0.56, rotY: opts.rotY });
+    this.hutSnowCaps.push({ x: opts.x, y: baseY + h + 0.14 + roofH * 0.75, z: opts.z, sx: width * roofScale * 0.56, sy: roofH * 0.52, sz: depth * roofScale * 0.56, rotY: opts.rotY });
     // 正面の窓（店先テクスチャ）
     const nx = Math.sin(opts.rotY);
     const nz = Math.cos(opts.rotY);
@@ -321,17 +334,22 @@ export class GardenProps {
     // 木骨の柱（正面の左右）と店先のカウンター棚
     for (const side of [-1, 1]) {
       const along = side * (width / 2 - 0.12);
-      this.hutTimbers.push({ x: opts.x + tx * along + nx * (frontDist + 0.02), y: baseY + h * 0.5, z: opts.z + tz * along + nz * (frontDist + 0.02), sx: 0.16, sy: h, sz: 0.16, rotY: opts.rotY });
+      const post = { x: opts.x + tx * along + nx * (frontDist + 0.02), y: baseY + h * 0.5, z: opts.z + tz * along + nz * (frontDist + 0.02), sx: 0.16, rotY: opts.rotY };
+      if (tent) this.hutTentPosts.push({ ...post, sx: 0.1, sy: h, sz: 0.1 });
+      else this.hutTimbers.push({ ...post, sx: 0.16, sy: h, sz: 0.16 });
     }
     this.hutShelves.push({ x: opts.x + nx * (frontDist + 0.2), y: baseY + h * 0.24, z: opts.z + nz * (frontDist + 0.2), sx: width * 0.9, sy: 0.12, sz: 0.42, rotY: opts.rotY });
-    // 縞の日除け（クリームのオーニング＋緑の垂れ飾り）
-    this.hutAwnings.push({ x: opts.x + nx * (frontDist + 0.4), y: baseY + h * 0.85, z: opts.z + nz * (frontDist + 0.4), sx: width * 0.96, sy: 0.1, sz: 0.75, rotY: opts.rotY });
-    this.hutValances.push({ x: opts.x + nx * (frontDist + 0.78), y: baseY + h * 0.85 - 0.16, z: opts.z + nz * (frontDist + 0.78), sx: width * 0.96, sy: 0.28, sz: 0.06, rotY: opts.rotY });
+    if (!tent) {
+      // 縞の日除け（クリームのオーニング＋緑の垂れ飾り）— 山型テントでは屋根の軒が庇になる
+      this.hutAwnings.push({ x: opts.x + nx * (frontDist + 0.4), y: baseY + h * 0.85, z: opts.z + nz * (frontDist + 0.4), sx: width * 0.96, sy: 0.1, sz: 0.75, rotY: opts.rotY });
+      this.hutValances.push({ x: opts.x + nx * (frontDist + 0.78), y: baseY + h * 0.85 - 0.16, z: opts.z + nz * (frontDist + 0.78), sx: width * 0.96, sy: 0.28, sz: 0.06, rotY: opts.rotY });
+    }
     // 正面を照らす暖色のランタン 2 灯と日除けの電飾
+    const lanternOut = tent ? frontDist + 0.3 : frontDist + 0.62;
     for (const side of [-1, 1]) {
       const along = side * (width / 2 - 0.42);
-      const lx = opts.x + tx * along + nx * (frontDist + 0.62);
-      const lz = opts.z + tz * along + nz * (frontDist + 0.62);
+      const lx = opts.x + tx * along + nx * lanternOut;
+      const lz = opts.z + tz * along + nz * lanternOut;
       this.hutLanterns.push({ x: lx, y: baseY + h * 0.8, z: lz, sx: 0.11, sy: 0.14, sz: 0.11 });
       this.ctx.addSparkle(lx, baseY + h * 0.8, lz);
     }
@@ -343,13 +361,15 @@ export class GardenProps {
     }
     // R5: リース（日除けの垂れ飾りの中央）とカウンター上の木箱・商品
     {
-      const wx = opts.x + nx * (frontDist + 0.83);
-      const wz = opts.z + nz * (frontDist + 0.83);
-      this.hutWreaths.push({ x: wx, y: baseY + h * 0.84 - 0.16, z: wz, sx: 0.13, sy: 0.13, sz: 0.13, rotY: opts.rotY });
+      const wreathOut = tent ? frontDist + 0.05 : frontDist + 0.83;
+      const wreathY = tent ? baseY + h - 0.2 : baseY + h * 0.84 - 0.16;
+      const wx = opts.x + nx * wreathOut;
+      const wz = opts.z + nz * wreathOut;
+      this.hutWreaths.push({ x: wx, y: wreathY, z: wz, sx: 0.13, sy: 0.13, sz: 0.13, rotY: opts.rotY });
       // 小さな赤い実と金の粒をリースに添える
       for (let k = 0; k < 4; k++) {
         const a = (k / 4) * Math.PI * 2 + 0.4;
-        this.ctx.addGold(wx + tx * Math.cos(a) * 0.13, baseY + h * 0.84 - 0.16 + Math.sin(a) * 0.13, wz + tz * Math.cos(a) * 0.13);
+        this.ctx.addGold(wx + tx * Math.cos(a) * 0.13, wreathY + Math.sin(a) * 0.13, wz + tz * Math.cos(a) * 0.13);
       }
       // 棚の上の木箱 2 個と商品（瓶・缶・箱）
       const shelfY = baseY + h * 0.24 + 0.14;
@@ -508,6 +528,12 @@ export class GardenProps {
     const tentMat = sharedMat('marketTentWhite', () =>
       new THREE.MeshStandardMaterial({ color: '#f2ead8', roughness: 0.82, emissive: '#857656', emissiveIntensity: 0.55 }),
     ) as THREE.Material;
+    const tentCanvasMat = sharedMat('marketTentCanvas', () =>
+      new THREE.MeshStandardMaterial({ color: '#ece3cf', roughness: 0.88, emissive: '#7d6c50', emissiveIntensity: 0.5 }),
+    ) as THREE.Material;
+    addInstances(scene, boxGeo, tentCanvasMat, this.hutTentBodies, 'market-tent-bodies');
+    addInstances(scene, boxGeo, mats.creamStone, this.hutTentBands, 'market-tent-eave-bands');
+    addInstances(scene, boxGeo, mats.creamStone, this.hutTentPosts, 'market-tent-posts');
     addInstances(scene, roofGeo, tentMat, this.hutRoofs, 'market-hut-roofs');
     addInstances(scene, roofGeo, sharedSnowMat(), this.hutSnowCaps, 'market-hut-roof-snow');
     addInstances(scene, boxGeo, mats.woodDark, this.hutTimbers, 'market-hut-timbers');

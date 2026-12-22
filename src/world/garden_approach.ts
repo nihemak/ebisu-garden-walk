@@ -843,18 +843,11 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
         const lx = -5.8 + (k / 10) * 11.6;
         addSnowAt(lx, 5.89, beamZ - 0.02, 0.36 + (k % 3) * 0.05, 0.08 + (k % 2) * 0.025, 0.24);
       }
-      // 道路側の黒いボラード（入口アプローチの縁）と植栽
-      const bolZ = -13.55;
-      for (const lx of [-6.3, -4.2, -2.1, 0, 2.1, 4.2, 6.3]) {
-        localCylinder(mats.metalDark, lx, 0.41, bolZ, 0.085, 0.11, 0.82, 10, 'pavilion-entrance-bollard');
-        localCylinder(mats.metalBrass, lx, 0.73, bolZ, 0.1, 0.1, 0.07, 10, 'pavilion-entrance-bollard-band');
-        localSphere(mats.metalDark, lx, 0.84, bolZ, 0.095, 'pavilion-entrance-bollard-cap', 0.55);
-        addSnowAt(lx, 0.9, bolZ, 0.13, 0.045, 0.13);
-        const bp = pavLocal(lx, bolZ);
-        collision.addBoxCenter(bp.x, bp.z, 0.27, 0.27, 'pavilion-entrance-bollard');
-      }
-      addPlanter(-7.15, -10.25, 1.55, 0.64, 'pavilion-road-planter');
-      addPlanter(7.15, -10.25, 1.55, 0.64, 'pavilion-road-planter');
+      // R8.15: 以前は道路側に黒いボラード7本を一列に置いていたが、北入口からツリーへ向かう
+      // 動線のど真ん中を横切り、当たり判定でも絡んでいたため撤去した。奥の柱と姉妹の植栽は
+      // パビリオンのファサードに寄せて、入口前の通り道を広く空ける。
+      addPlanter(-7.15, -9.65, 1.55, 0.64, 'pavilion-road-planter');
+      addPlanter(7.15, -9.65, 1.55, 0.64, 'pavilion-road-planter');
     }
 
     // ---- 時計広場（南西）側の白フレーム・ガラス庇 ----
@@ -1378,7 +1371,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     const extraPots: [number, number, number][] = [
       [304.0, 489.5, 0.85],
       [342.0, 492.5, 0.82],
-      [327.0, 472.0, 0.9],
+      [333.8, 458.8, 0.86],
       [392.5, 503.0, 0.86],
     ];
     for (let i = 0; i < extraPots.length; i++) {
@@ -1398,16 +1391,34 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     ctx.addPointLight(tl2, 250, 175);
   }
 
-  // クリスマスマルシェの小屋（R6: 新ツリーのリングと軸の帯を避けて 5 棟を再配置）
+  // R8.15: クリスマスマルシェの白い山型テント5棟。
+  // 公式写真（2026 クリスマスマルシェ：時計広場）は「開けた広場の手前・奥の端にテントの列・その背後に
+  // 金色に光る並木」という構成。以前の北入口〜ツリー間の中央クラスタをやめ、時計広場の北端（奥の端）に
+  // 一列で並べ、背後のイルミネーションツリーの列と合わせる。北入口→ツリーの動線と南のプロムナードから十分離す。
   const hutDefs: { x: number; z: number; rotY: number; shopKey: string; w: number; d: number; h: number }[] = [
-    { x: 315.5, z: 479.0, rotY: 0, shopKey: 'lumi', w: 3.0, d: 2.4, h: 2.35 },
-    { x: 323.0, z: 477.0, rotY: 0, shopKey: 'pan', w: 3.0, d: 2.4, h: 2.35 },
-    { x: 311.5, z: 471.5, rotY: 0, shopKey: 'flower', w: 2.9, d: 2.3, h: 2.3 },
-    { x: 337.0, z: 469.5, rotY: 0, shopKey: 'mimosa', w: 3.0, d: 2.4, h: 2.35 },
-    { x: 331.0, z: 474.0, rotY: 0, shopKey: 'kasa', w: 3.0, d: 2.4, h: 2.35 },
+    { x: 313.0, z: 458.4, rotY: 0, shopKey: 'lumi', w: 3.0, d: 2.4, h: 2.35 },
+    { x: 317.1, z: 458.4, rotY: 0, shopKey: 'pan', w: 3.0, d: 2.4, h: 2.35 },
+    { x: 321.2, z: 458.4, rotY: 0, shopKey: 'flower', w: 2.9, d: 2.3, h: 2.3 },
+    { x: 325.3, z: 458.4, rotY: 0, shopKey: 'mimosa', w: 3.0, d: 2.4, h: 2.35 },
+    { x: 329.4, z: 458.4, rotY: 0, shopKey: 'kasa', w: 3.0, d: 2.4, h: 2.35 },
   ];
   for (const h of hutDefs) {
-    props.addHut(ctx, { x: h.x, z: h.z, rotY: h.rotY, shopKey: h.shopKey, width: h.w, depth: h.d, height: h.h, baseY: G, roofHeight: 1.15 });
+    props.addHut(ctx, { x: h.x, z: h.z, rotY: h.rotY, shopKey: h.shopKey, width: h.w, depth: h.d, height: h.h, baseY: G, roofHeight: 1.65, style: 'tent' });
+  }
+  // テントの背後に並ぶイルミネーションの並木（公式写真の「テントの背後の金色の木々」に相当）
+  {
+    const backdropTrees: [number, number, number][] = [
+      [313.0, 453.0, 7.8],
+      [317.1, 453.0, 8.2],
+      [321.2, 453.0, 7.9],
+      [325.3, 453.0, 8.3],
+      [329.4, 453.0, 8.0],
+    ];
+    for (let i = 0; i < backdropTrees.length; i++) {
+      const [tx, tz, th] = backdropTrees[i];
+      props.addTree({ x: tx, z: tz, baseY: G, height: th, style: 'platanus', lights: 96, seed: 6701 + i, leafScale: 1.0, detail: 'high' });
+      collision.addBoxCenter(tx, tz, 1.15, 1.15, 'market-backdrop-tree');
+    }
   }
   // ツリーの周囲をぐるりと囲うストリングライト（R6: 新ツリー・小屋・パビリオンの位置に合わせて張り直す）
   const addStrand = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, sag: number, count = 24): void => {
@@ -1420,6 +1431,9 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       if (i % 6 === 0) ctx.addSparkle(x, y, z);
     }
   };
+  // R8.15: 北端に移したマルシェ列の上を飾るストリングライト（列の南北に2本）
+  addStrand(307.5, 6.9, 460.9, 334.5, 6.9, 460.9, 0.7, 30);
+  addStrand(307.5, 7.1, 456.4, 334.5, 7.1, 456.4, 0.55, 30);
   addStrand(310, 8.6, 494, 318, 8.2, 482, 0.9);
   addStrand(318, 8.2, 482, 340, 8.2, 465, 0.95);
   addStrand(336, 7.2, 466, 364, 7.6, 464, 0.85, 28);
@@ -1437,7 +1451,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   props.addBench(358.5, 511.0, 1.35, G);
   props.addTopiary(311.5, 499.0, G, 2.0);
   props.addTopiary(344.0, 496.5, G, 1.7);
-  props.addTopiary(330.5, 479.5, G, 1.7);
+  props.addTopiary(337.2, 461.0, G, 1.7);
   props.addTopiary(384.5, 491.0, G, 1.8);
   props.addLamp({ x: 309.0, z: 486.5, baseY: G, height: 4.5 });
   props.addLamp({ x: 370.0, z: 523.0, baseY: G, height: 4.5 });
@@ -1446,7 +1460,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   // テラコッタの植木鉢＋植栽（Blender 製モデル。時計広場の彩り）
   {
     const potSpots: [number, number, number][] = [
-      [306.5, 469.8, 0.92], [316.0, 469.0, 0.86], [326.5, 467.5, 0.9], [321.5, 467.2, 0.88],
+      [308.8, 458.9, 0.92], [303.5, 472.5, 0.9],
       [336.0, 489.5, 0.95], [381.0, 486.5, 0.9], [363.0, 516.0, 0.88], [389.0, 499.0, 0.92],
     ];
     for (let i = 0; i < potSpots.length; i++) {

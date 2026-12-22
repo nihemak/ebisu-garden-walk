@@ -392,6 +392,52 @@ async function main() {
       check('タワー1階ロビーは地上高で Zone G', sLobby.zone === 'G' && Math.abs(sLobby.floorY - 15.2) < 0.15, `floor=${sLobby.floorY.toFixed(2)} zone=${sLobby.zone}`);
     }
 
+    // R8.15: 北入口（くすのき通りからの横断歩道の終点）→ ツリー北西の動線が障害物で塞がれていないか
+    {
+      const corridor = await page.evaluate(() => {
+        const a = [277.5, 465.0];
+        const b = [344.5, 473.3];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        const ux = dx / len;
+        const uz = dz / len;
+        const nx = -uz;
+        const nz = ux;
+        const blocked = [];
+        let samples = 0;
+        for (let d = 0; d <= len; d += 0.35) {
+          const px = a[0] + ux * d;
+          const pz = a[1] + uz * d;
+          for (const off of [-1.4, 0, 1.4]) {
+            const qx = px + nx * off;
+            const qz = pz + nz * off;
+            const r = window.__ew.probeCollision(qx, qz);
+            samples++;
+            if (r.res.hit && blocked.length < 3) blocked.push(`${r.near[0] ?? 'wall'}@(${qx.toFixed(1)},${qz.toFixed(1)})`);
+          }
+        }
+        return { samples, blocked };
+      });
+      check(
+        '北入口からツリー北西までの通り道に当たり判定の障害物がない（中心と左右±1.4m）',
+        corridor.blocked.length === 0 && corridor.samples > 500,
+        `samples=${corridor.samples} blocked=${corridor.blocked.length}${corridor.blocked.length ? ` (${corridor.blocked.join(', ')})` : ''}`,
+      );
+      const oldHutCenters = await page.evaluate(() =>
+        [[315.5, 479.0], [323.0, 477.0], [311.5, 471.5], [337.0, 469.5], [331.0, 474.0]].map(([x, z]) => ({
+          x,
+          z,
+          hit: window.__ew.probeCollision(x, z).res.hit,
+        })),
+      );
+      check(
+        '北入口〜ツリーの中央にあった旧マルシェ小屋5棟の位置は通行可能になっている',
+        oldHutCenters.every((p) => !p.hit),
+        oldHutCenters.map((p) => `${p.x},${p.z}:${p.hit ? 'blocked' : 'clear'}`).join(' '),
+      );
+    }
+
     // 写真モード（P キー）とヒーロービュー移動（実キー 5 = センター広場 B1）
     await page.evaluate(() => window.__ew.teleport(500, 650, 140, 0));
     await sleep(250);
