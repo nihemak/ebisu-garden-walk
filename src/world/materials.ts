@@ -23,6 +23,12 @@ import {
   makeNightEnvironmentTexture,
   makeDuskEnvironmentTexture,
   makeHeadquartersFacadeTexture,
+  makeCenterPlazaFacadeTexture,
+  makeGlassSquareFacadeTexture,
+  makeRoseTileTexture,
+  makeMuseumVerticalSignTexture,
+  makeCinemaLobbyTexture,
+  makeMuseumLobbyTexture,
 } from './textures';
 import { createRng } from './rng';
 
@@ -64,6 +70,12 @@ export interface WorldTextures {
   vaultSky: THREE.CanvasTexture;
   vaultRoofSky: THREE.CanvasTexture;
   checkerTile: THREE.CanvasTexture;
+  centerPlazaFacade: THREE.CanvasTexture;
+  glassSquareFacade: THREE.CanvasTexture;
+  roseTile: THREE.CanvasTexture;
+  museumVerticalSign: THREE.CanvasTexture;
+  cinemaLobby: THREE.CanvasTexture;
+  museumLobby: THREE.CanvasTexture;
   cityA: THREE.CanvasTexture;
   cityB: THREE.CanvasTexture;
   cityC: THREE.CanvasTexture;
@@ -157,8 +169,8 @@ export function createWorldTextures(): WorldTextures {
   const terrace2Facade = makeFacadeTexture({
     cols: 10,
     rows: 9,
-    base: '#7a6a5c',
-    litRatio: 0.4,
+    base: '#937c6e',
+    litRatio: 0.43,
     seed: 404,
     warm: true,
     width: 256,
@@ -496,6 +508,13 @@ export function createWorldTextures(): WorldTextures {
   checkerTile.wrapT = THREE.RepeatWrapping;
   checkerTile.repeat.set(1.5, 1.0);
   checkerTile.anisotropy = 8;
+  // R8.19: センタープラザ／グラススクエア／シネマ・美術館用の新テクスチャ
+  const centerPlazaFacade = makeCenterPlazaFacadeTexture();
+  const glassSquareFacade = makeGlassSquareFacadeTexture();
+  const roseTile = makeRoseTileTexture();
+  const museumVerticalSign = makeMuseumVerticalSignTexture();
+  const cinemaLobby = makeCinemaLobbyTexture();
+  const museumLobby = makeMuseumLobbyTexture();
   const headquartersFacade = makeHeadquartersFacadeTexture();
   const cityA = makeCityBlockTexture(501, 0.42, '#101624');
   const cityB = makeCityBlockTexture(502, 0.38, '#131a28');
@@ -593,6 +612,12 @@ export function createWorldTextures(): WorldTextures {
     vaultSky,
     vaultRoofSky,
     checkerTile,
+    centerPlazaFacade,
+    glassSquareFacade,
+    roseTile,
+    museumVerticalSign,
+    cinemaLobby,
+    museumLobby,
     cityA,
     cityB,
     cityC,
@@ -645,6 +670,15 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     glassDark: get('glassDark', () => new THREE.MeshStandardMaterial({ color: '#182331', roughness: 0.2, metalness: 0.4, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })),
     glassRoof: get('glassRoof', () => new THREE.MeshStandardMaterial({ color: '#a9c9e8', roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide, emissive: '#2a4666', emissiveIntensity: 0.5, envMap: tex.nightEnv, envMapIntensity: 0.9 })),
     tealMetal: get('tealMetal', () => stdDS('#1c525d', 0.42, 0.45, { emissive: '#0f2e36', emissiveIntensity: 0.45, envMap: tex.nightEnv, envMapIntensity: 0.4 })),
+    // R8.19: Batch 5 の共通素材（ローズ石・クリーム石・深緑日除け・青緑鉄骨・ローズ舗装）
+    b5GreenAwning: get('b5GreenAwning', () => stdDS('#1f5a4a', 0.55, 0.08, { emissive: '#0b2a22', emissiveIntensity: 0.45 })),
+    b5RoseStone: get('b5RoseStone', () => stdDS('#d6a08f', 0.8, 0.03, { map: tex.stoneBlock, emissive: '#3b241e', emissiveIntensity: 0.26 })),
+    b5RoseTile: get('b5RoseTile', () => stdDS('#ffffff', 0.72, 0.04, { map: tex.roseTile, emissive: '#3f2822', emissiveIntensity: 0.22 })),
+    b5CreamTrim: get('b5CreamTrim', () => stdDS('#ead6ba', 0.74, 0.03, { emissive: '#5c432c', emissiveIntensity: 0.32 })),
+    b5TealSteel: get('b5TealSteel', () => stdDS('#1f6a63', 0.5, 0.5, { emissive: '#0b2a27', emissiveIntensity: 0.38, envMap: tex.nightEnv, envMapIntensity: 0.45 })),
+    b5RosePaving: get('b5RosePaving', () => new THREE.MeshStandardMaterial({ map: tex.stonePaving, normalMap: tex.stonePavingNormal, roughnessMap: tex.stonePavingRoughness, color: '#e6c2ad', roughness: 1.0, metalness: 0.06, normalScale: new THREE.Vector2(0.7, 0.7), envMap: tex.nightEnv, envMapIntensity: 0.35, side: THREE.DoubleSide })),
+    cinemaLobby: get('cinemaLobby', () => basic('#ffffff', { map: tex.cinemaLobby })),
+    museumLobby: get('museumLobby', () => basic('#ffffff', { map: tex.museumLobby })),
     // 動画を参考にした創作ポスター・路線図の自己発光パネル（低画質では非表示）
     // 発光・灯り（MeshBasic で夜を照らす）
     glowWarm: get('glowWarm', () => basic('#ffd08a')),
@@ -688,6 +722,7 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
   for (const [k, t] of Object.entries(tex.signs)) {
     M[`sign_${k}`] = new THREE.MeshBasicMaterial({ map: t });
   }
+  M['sign_photoGalleryVertical'] = new THREE.MeshBasicMaterial({ map: tex.museumVerticalSign });
   for (const [k, t] of Object.entries(tex.shops)) {
     M[`shop_${k}`] = new THREE.MeshBasicMaterial({ map: t });
   }

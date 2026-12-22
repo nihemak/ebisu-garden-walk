@@ -2477,3 +2477,706 @@ export function makeHeadquartersFacadeTexture(): THREE.CanvasTexture {
     { repeatX: 1, repeatY: 1, anisotropy: 4 },
   );
 }
+
+/**
+ * R8.19: センタープラザのローズ石＋店先ファサード（1024×512）。
+ * 横 12m で 4 ベイ、縦は建物の B1〜屋根上端（17.4m）を 1 枚で表す。
+ * v=0 が下端（B1 地下）、v=1 が上端。地上 G は下から 4.8/17.4 付近に来る。
+ */
+export function makeCenterPlazaFacadeTexture(): THREE.CanvasTexture {
+  const tex = makeCanvasTexture(1024, 512, (ctx, w, h) => {
+    const rng = createRng(1941);
+    // ローズ石のベース
+    const base = ctx.createLinearGradient(0, 0, 0, h);
+    base.addColorStop(0, '#d8a392');
+    base.addColorStop(0.55, '#cb8d7f');
+    base.addColorStop(1, '#b9786c');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+    // 石積みの目地と色むら
+    const course = 26;
+    for (let r = 0; r < Math.ceil(h / course); r++) {
+      const y0 = r * course;
+      for (let x = -((r % 2) * 32); x < w; x += 64) {
+        const xx = Math.max(0, x);
+        const x1 = Math.min(w, x + 64);
+        if (x1 <= xx) continue;
+        if (rng.chance(0.38)) {
+          ctx.fillStyle = rng.chance(0.5) ? 'rgba(255,236,224,0.055)' : 'rgba(74,34,28,0.06)';
+          ctx.fillRect(xx, y0, x1 - xx, course);
+        }
+      }
+      ctx.strokeStyle = 'rgba(72,34,28,0.20)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, y0 + 0.5);
+      ctx.lineTo(w, y0 + 0.5);
+      ctx.stroke();
+      for (let x = (r % 2) * 32; x < w; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, y0);
+        ctx.lineTo(x + 0.5, y0 + course);
+        ctx.stroke();
+      }
+    }
+    // 最上部のクリーム石コーニス
+    ctx.fillStyle = '#eadcc2';
+    ctx.fillRect(0, 0, w, 26);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(0, 0, w, 5);
+    ctx.fillStyle = 'rgba(40,24,18,0.34)';
+    ctx.fillRect(0, 26, w, 5);
+    // コーニス下のデンティル
+    ctx.fillStyle = '#d9c5a7';
+    for (let x = 0; x < w; x += 24) ctx.fillRect(x + 4, 31, 14, 8);
+
+    const bayW = w / 4;
+    // 各ベイの上階窓・日除け・1 階ガラス店先
+    for (let b = 0; b < 4; b++) {
+      const x0 = b * bayW;
+      // 付柱（ベイ境界の左右に半ぶんずつ）
+      const drawPilaster = (px: number) => {
+        const g = ctx.createLinearGradient(px - 11, 0, px + 11, 0);
+        g.addColorStop(0, 'rgba(255,235,220,0.20)');
+        g.addColorStop(0.45, 'rgba(255,235,220,0.04)');
+        g.addColorStop(1, 'rgba(60,26,20,0.20)');
+        ctx.fillStyle = g;
+        ctx.fillRect(px - 11, 40, 22, h - 52);
+        ctx.fillStyle = '#e8d6bd';
+        ctx.fillRect(px - 15, 36, 30, 14);
+        ctx.fillRect(px - 15, h - 34, 30, 12);
+      };
+      // ベイ境界は 0,256,512,768,1024。端は半分ずつ描いてシームレスにする
+      if (b === 0) {
+        drawPilaster(8);
+        drawPilaster(w - 8);
+      }
+      drawPilaster(x0 + bayW);
+
+      // 上階窓（クリーム石の窓枠・暖色または落ち着いたガラス）
+      const wx = x0 + 58;
+      const wy = 66;
+      const ww = 140;
+      const wh = 132;
+      ctx.fillStyle = 'rgba(52,24,20,0.30)';
+      ctx.fillRect(wx - 6, wy - 6, ww + 12, wh + 12);
+      const lit = rng.chance(0.72);
+      const wg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+      if (lit) {
+        wg.addColorStop(0, '#ffe7bf');
+        wg.addColorStop(0.55, '#f4c58f');
+        wg.addColorStop(1, '#c98a55');
+      } else {
+        wg.addColorStop(0, '#4a5566');
+        wg.addColorStop(1, '#232b39');
+      }
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx, wy, ww, wh);
+      if (lit) {
+        // 室内の棚・人影・カーテンの抽象
+        ctx.fillStyle = 'rgba(120,70,38,0.28)';
+        ctx.fillRect(wx + 8, wy + wh * 0.62, ww - 16, 6);
+        ctx.fillRect(wx + rng.range(12, 50), wy + wh * 0.4, rng.range(22, 40), wh * 0.4);
+        ctx.fillStyle = 'rgba(255,248,226,0.22)';
+        ctx.fillRect(wx + ww * 0.58, wy + 8, 10, wh - 16);
+      }
+      // ガラスの映り込み
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(wx, wy, ww, wh);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.beginPath();
+      ctx.moveTo(wx + 14, wy);
+      ctx.lineTo(wx + 46, wy);
+      ctx.lineTo(wx + 8, wy + wh);
+      ctx.lineTo(wx - 24, wy + wh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // 木枠の十字
+      ctx.fillStyle = '#4a3224';
+      ctx.fillRect(wx + ww / 2 - 3.5, wy, 7, wh);
+      ctx.fillRect(wx, wy + wh / 2 - 3, ww, 6);
+      // 窓枠のクリーム石
+      ctx.strokeStyle = '#ecd9c0';
+      ctx.lineWidth = 9;
+      ctx.strokeRect(wx - 4.5, wy - 4.5, ww + 9, wh + 9);
+      ctx.fillStyle = '#e6d1b4';
+      ctx.fillRect(wx - 13, wy + wh + 5, ww + 26, 10);
+      ctx.fillStyle = 'rgba(45,22,18,0.28)';
+      ctx.fillRect(wx - 13, wy + wh + 15, ww + 26, 4);
+
+      // 階間のクリーム石帯
+      ctx.fillStyle = '#e9d3b8';
+      ctx.fillRect(0, 220, w, 28);
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      ctx.fillRect(0, 220, w, 4);
+      ctx.fillStyle = 'rgba(45,22,18,0.28)';
+      ctx.fillRect(0, 244, w, 4);
+
+      // 深緑の日除け（ベイごとにゆるい台形と垂れ飾り）
+      const ax0 = x0 + 22;
+      const ax1 = x0 + bayW - 22;
+      const ag = ctx.createLinearGradient(0, 250, 0, 306);
+      ag.addColorStop(0, '#2c7561');
+      ag.addColorStop(1, '#16493c');
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.moveTo(ax0 + 8, 250);
+      ctx.lineTo(ax1 - 8, 250);
+      ctx.lineTo(ax1, 292);
+      ctx.lineTo(ax0, 292);
+      ctx.closePath();
+      ctx.fill();
+      // 布の筋
+      ctx.strokeStyle = 'rgba(10,30,25,0.35)';
+      ctx.lineWidth = 1.5;
+      for (let x = ax0 + 18; x < ax1; x += 28) {
+        ctx.beginPath();
+        ctx.moveTo(x, 250);
+        ctx.lineTo(x + (x - x0 - bayW / 2) * 0.02, 292);
+        ctx.stroke();
+      }
+      // 垂れ飾り（スカラップ）
+      ctx.fillStyle = '#1a5244';
+      for (let x = ax0; x < ax1 - 6; x += 22) {
+        ctx.beginPath();
+        ctx.arc(x + 11, 294, 12, 0, Math.PI);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(ax0, 304, ax1 - ax0, 5);
+
+      // 1 階の大きなガラス店先（下層。地上 G より上が見える）
+      const gx = x0 + 34;
+      const gy = 320;
+      const gw = bayW - 68;
+      const gh = 160;
+      ctx.fillStyle = 'rgba(44,20,16,0.35)';
+      ctx.fillRect(gx - 6, gy - 6, gw + 12, gh + 12);
+      const shopGrad = ctx.createLinearGradient(0, gy, 0, gy + gh);
+      shopGrad.addColorStop(0, '#ffe7bd');
+      shopGrad.addColorStop(0.55, '#efbf88');
+      shopGrad.addColorStop(1, '#b97c4d');
+      ctx.fillStyle = shopGrad;
+      ctx.fillRect(gx, gy, gw, gh);
+      // 店内の棚・商品・カウンターの抽象
+      ctx.fillStyle = 'rgba(84,46,24,0.34)';
+      ctx.fillRect(gx + 6, gy + gh * 0.68, gw - 12, 5);
+      ctx.fillRect(gx + 6, gy + gh * 0.84, gw - 12, 5);
+      const goods = ['#9c3a30', '#d8a545', '#3d7358', '#e8dcc0', '#5a7898'];
+      for (let k = 0; k < 8; k++) {
+        const px = gx + 14 + rng.range(0, gw - 28);
+        const py = gy + gh * (rng.chance(0.5) ? 0.60 : 0.78);
+        ctx.fillStyle = goods[Math.floor(rng.range(0, goods.length))];
+        ctx.fillRect(px, py - rng.range(10, 24), rng.range(6, 14), rng.range(14, 26));
+      }
+      // 人影風のシルエット
+      ctx.fillStyle = 'rgba(48,28,20,0.25)';
+      if (rng.chance(0.8)) {
+        const sx = gx + rng.range(20, gw - 30);
+        ctx.beginPath();
+        ctx.ellipse(sx, gy + gh * 0.6, 7, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(sx - 8, gy + gh * 0.64, 16, gh * 0.28);
+      }
+      // ガラスの映り込み
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(gx, gy, gw, gh);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      for (const off of [0.16, 0.32, 0.72]) {
+        ctx.beginPath();
+        ctx.moveTo(gx + gw * off, gy);
+        ctx.lineTo(gx + gw * off + 26, gy);
+        ctx.lineTo(gx + gw * off - 10, gy + gh);
+        ctx.lineTo(gx + gw * off - 36, gy + gh);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      // 濃色の建具枠（外枠・縦桟・横桟）
+      ctx.strokeStyle = '#3c2a20';
+      ctx.lineWidth = 9;
+      ctx.strokeRect(gx, gy, gw, gh);
+      ctx.fillStyle = '#3c2a20';
+      ctx.fillRect(gx + gw / 2 - 4, gy, 8, gh);
+      ctx.fillRect(gx, gy + gh * 0.3, gw, 7);
+      ctx.fillStyle = '#b98f4b';
+      ctx.fillRect(gx + gw / 2 - 14, gy + gh * 0.55, 5, gh * 0.22);
+      ctx.fillRect(gx + gw / 2 + 9, gy + gh * 0.55, 5, gh * 0.22);
+    }
+    // 底部の台座（B1 より下に見える部分）
+    ctx.fillStyle = '#9a6257';
+    ctx.fillRect(0, 486, w, 26);
+    ctx.fillStyle = 'rgba(255,235,220,0.18)';
+    ctx.fillRect(0, 486, w, 4);
+    // 冬の薄い汚れ・霜
+    for (let i = 0; i < 10; i++) {
+      const cx = rng.range(0, w);
+      const cy = rng.range(30, h - 20);
+      const rr = rng.range(30, 90);
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+      g.addColorStop(0, rng.chance(0.5) ? 'rgba(255,245,235,0.06)' : 'rgba(60,30,24,0.06)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+  });
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** R8.19: グラススクエアの明るい石＋大ガラスのファサード（512×512。横 12m で 4 ベイ、縦は 1 枚） */
+export function makeGlassSquareFacadeTexture(): THREE.CanvasTexture {
+  const tex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    const rng = createRng(1942);
+    // 淡いクリーム石のベース
+    const base = ctx.createLinearGradient(0, 0, 0, h);
+    base.addColorStop(0, '#e7dcc8');
+    base.addColorStop(0.55, '#dccfba');
+    base.addColorStop(1, '#c9bca6');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+    // 石積みの目地（細かめ）
+    for (let y = 0; y < h; y += 32) {
+      ctx.strokeStyle = 'rgba(90,72,54,0.14)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(w, y + 0.5);
+      ctx.stroke();
+    }
+    // 上部のコーニスとクレリオストリー風の小窓帯
+    ctx.fillStyle = '#f0e7d5';
+    ctx.fillRect(0, 0, w, 22);
+    ctx.fillStyle = 'rgba(80,60,40,0.24)';
+    ctx.fillRect(0, 22, w, 4);
+    ctx.fillStyle = '#cfc2ab';
+    ctx.fillRect(0, 26, w, 82);
+    for (let b = 0; b < 4; b++) {
+      const x = b * 128 + 42;
+      ctx.fillStyle = rng.chance(0.65) ? '#ffe3b5' : '#3a4452';
+      ctx.fillRect(x, 42, 44, 48);
+      ctx.strokeStyle = '#a9977e';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(x - 2.5, 42 - 2.5, 49, 53);
+      ctx.fillStyle = 'rgba(40,28,20,0.4)';
+      ctx.fillRect(x + 20, 42, 4, 48);
+      ctx.fillRect(x, 64, 44, 4);
+    }
+    // 下部の大きなガラス（白い細枠・暖色の室内）
+    const gy = 146;
+    const gh = 316;
+    for (let b = 0; b < 4; b++) {
+      const gx = b * 128 + 20;
+      const gw = 88;
+      ctx.fillStyle = 'rgba(60,44,30,0.3)';
+      ctx.fillRect(gx - 5, gy - 5, gw + 10, gh + 10);
+      const g = ctx.createLinearGradient(0, gy, 0, gy + gh);
+      g.addColorStop(0, '#fff0cf');
+      g.addColorStop(0.5, '#f3cc97');
+      g.addColorStop(1, '#c0915c');
+      ctx.fillStyle = g;
+      ctx.fillRect(gx, gy, gw, gh);
+      // 室内の植栽・人影・家具の抽象
+      ctx.fillStyle = 'rgba(58,92,64,0.42)';
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.ellipse(gx + rng.range(10, gw - 10), gy + gh * rng.range(0.55, 0.8), rng.range(8, 16), rng.range(12, 24), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(50,30,20,0.25)';
+      ctx.fillRect(gx + gw * rng.range(0.2, 0.6), gy + gh * 0.68, rng.range(10, 18), gh * 0.26);
+      // ガラスの映り込み
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(gx, gy, gw, gh);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(235,248,255,0.18)';
+      for (const off of [0.2, 0.52, 0.82]) {
+        ctx.beginPath();
+        ctx.moveTo(gx + gw * off, gy);
+        ctx.lineTo(gx + gw * off + 16, gy);
+        ctx.lineTo(gx + gw * off - 18, gy + gh);
+        ctx.lineTo(gx + gw * off - 34, gy + gh);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      // 白い細枠
+      ctx.strokeStyle = '#f3ede2';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(gx, gy, gw, gh);
+      ctx.fillStyle = '#f3ede2';
+      ctx.fillRect(gx + gw / 2 - 2.5, gy, 5, gh);
+      for (const f of [0.33, 0.66]) ctx.fillRect(gx, gy + gh * f, gw, 4);
+    }
+    // 下部の台座
+    ctx.fillStyle = '#b3a58e';
+    ctx.fillRect(0, 474, w, 38);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.fillRect(0, 474, w, 4);
+  });
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** R8.19: ローズ石のタイル（512×512。6×6 の目地入り。シネマ入口や壁パネル用） */
+export function makeRoseTileTexture(): THREE.CanvasTexture {
+  const tex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    const rng = createRng(1943);
+    const n = 6;
+    const ts = w / n;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const x = c * ts;
+        const y = r * ts;
+        const shade = rng.range(-8, 8);
+        const rr = Math.max(0, Math.min(255, 208 + shade));
+        const gg = Math.max(0, Math.min(255, 158 + shade * 0.7));
+        const bb = Math.max(0, Math.min(255, 144 + shade * 0.7));
+        ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+        ctx.fillRect(x, y, ts, ts);
+        // 石の微妙な筋・むら
+        const g = ctx.createLinearGradient(x, y, x + ts, y + ts);
+        g.addColorStop(0, 'rgba(255,240,230,0.16)');
+        g.addColorStop(0.5, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(90,45,36,0.14)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, ts, ts);
+        if (rng.chance(0.5)) {
+          ctx.strokeStyle = 'rgba(120,72,60,0.16)';
+          ctx.lineWidth = rng.range(0.8, 1.6);
+          ctx.beginPath();
+          ctx.moveTo(x + rng.range(6, ts * 0.4), y + rng.range(8, ts - 8));
+          ctx.lineTo(x + rng.range(ts * 0.6, ts - 6), y + rng.range(8, ts - 8));
+          ctx.stroke();
+        }
+        // 目地と面取り
+        ctx.strokeStyle = 'rgba(88,50,42,0.45)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 1.5, ts - 3, ts - 3);
+        ctx.fillStyle = 'rgba(255,244,234,0.24)';
+        ctx.fillRect(x + 4, y + 4, ts - 8, 3);
+        ctx.fillStyle = 'rgba(70,36,28,0.18)';
+        ctx.fillRect(x + 4, y + ts - 7, ts - 8, 3);
+      }
+    }
+    // 冬の薄い霜
+    for (let i = 0; i < 6; i++) {
+      const cx = rng.range(0, w);
+      const cy = rng.range(0, h);
+      const rr = rng.range(20, 60);
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+      g.addColorStop(0, 'rgba(230,240,250,0.12)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+  });
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** R8.19: 写真美術館の縦長サイン（128×512、創作の「PHOTO MUSEUM」縦組み） */
+export function makeMuseumVerticalSignTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    128,
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#1b2428';
+      ctx.fillRect(0, 0, w, h);
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, 'rgba(255,255,255,0.08)');
+      g.addColorStop(1, 'rgba(0,0,0,0.25)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      // 青緑の外枠
+      ctx.strokeStyle = '#2f8078';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.strokeStyle = 'rgba(47,128,120,0.5)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(13, 13, w - 26, h - 26);
+      // 縦組みの英字（PHOTO / MUSEUM）
+      const drawVertical = (word: string, startY: number, step: number) => {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = "700 44px Georgia, 'Times New Roman', serif";
+        ctx.fillStyle = '#f4eedf';
+        for (let i = 0; i < word.length; i++) {
+          ctx.fillText(word[i], w / 2, startY + i * step);
+        }
+      };
+      drawVertical('PHOTO', 64, 42);
+      // 区切りの真鍮ラインと小さな粋なアクセント
+      ctx.fillStyle = '#d8b77c';
+      ctx.fillRect(30, 260, w - 60, 4);
+      ctx.fillStyle = '#b3483d';
+      ctx.fillRect(36, 272, w - 72, 8);
+      drawVertical('MUSEUM', 304, 36);
+      // 下端の小さなサイン
+      ctx.fillStyle = '#9fc0d4';
+      ctx.font = "500 15px 'Hiragino Kaku Gothic ProN','Yu Gothic',system-ui,sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText('写真美術館', w / 2, 486);
+    },
+    { wrap: false, anisotropy: 8 },
+  );
+}
+
+/** R8.19: シネマのロビーガラス（512×384、暖色のロビー・ポスター・ダウンライト・ガラスの映り込み） */
+export function makeCinemaLobbyTexture(): THREE.CanvasTexture {
+  const tex = makeCanvasTexture(
+    512,
+    384,
+    (ctx, w, h) => {
+      const rng = createRng(1944);
+      // 暖色のロビー背景
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#4a3425');
+      bg.addColorStop(0.35, '#8a5a38');
+      bg.addColorStop(0.7, '#d39a5c');
+      bg.addColorStop(1, '#8c5a36');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      // 天井の帯とダウンライト
+      ctx.fillStyle = '#2c1f17';
+      ctx.fillRect(0, 0, w, 58);
+      for (let i = 0; i < 6; i++) {
+        const x = 44 + i * 82;
+        const g = ctx.createRadialGradient(x, 34, 2, x, 34, 26);
+        g.addColorStop(0, 'rgba(255,244,214,0.95)');
+        g.addColorStop(0.4, 'rgba(255,214,140,0.45)');
+        g.addColorStop(1, 'rgba(255,190,100,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, 34, 26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 奥の壁と暖色の額縁・カウンター
+      ctx.fillStyle = '#6d4a30';
+      ctx.fillRect(28, 76, w - 56, 214);
+      ctx.fillStyle = '#3b2819';
+      ctx.fillRect(28, 270, w - 56, 40);
+      // ポスター（映画ポスター風の抽象・創作）
+      const posters = [
+        { x: 58, y: 100, w: 96, h: 138, c1: '#1f4f5a', c2: '#d8b471', accent: '#f3d9a4' },
+        { x: 208, y: 92, w: 104, h: 150, c1: '#5a1f28', c2: '#e8c27b', accent: '#f5e2c0' },
+        { x: 362, y: 100, w: 96, h: 138, c1: '#2c3c52', c2: '#cfa46c', accent: '#e9d2a6' },
+      ];
+      for (const p of posters) {
+        ctx.fillStyle = '#221811';
+        ctx.fillRect(p.x - 5, p.y - 5, p.w + 10, p.h + 10);
+        const pg = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+        pg.addColorStop(0, p.c1);
+        pg.addColorStop(1, p.c2);
+        ctx.fillStyle = pg;
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        // 人物・太陽風の抽象
+        ctx.fillStyle = p.accent;
+        ctx.beginPath();
+        ctx.arc(p.x + p.w * 0.68, p.y + p.h * 0.3, p.w * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(18,14,12,0.55)';
+        ctx.fillRect(p.x + p.w * 0.3, p.y + p.h * 0.5, p.w * 0.26, p.h * 0.36);
+        ctx.fillStyle = 'rgba(255,245,225,0.85)';
+        ctx.fillRect(p.x + 8, p.y + p.h - 28, p.w * 0.72, 5);
+        ctx.fillRect(p.x + 8, p.y + p.h - 18, p.w * 0.5, 4);
+      }
+      // カウンターと暖色のランプ
+      ctx.fillStyle = '#c98b4a';
+      ctx.fillRect(150, 214, 210, 50);
+      ctx.fillStyle = '#3f2a1c';
+      ctx.fillRect(150, 214, 210, 8);
+      ctx.fillStyle = 'rgba(255,240,205,0.8)';
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.arc(184 + i * 36, 204, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 人影
+      ctx.fillStyle = 'rgba(30,20,14,0.55)';
+      for (const [x, hh] of [[120, 92], [410, 84]] as [number, number][]) {
+        ctx.beginPath();
+        ctx.arc(x, 300 - hh, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(x - 12, 300 - hh + 10, 24, hh);
+      }
+      // 床の照り返し
+      const fl = ctx.createLinearGradient(0, 306, 0, h);
+      fl.addColorStop(0, 'rgba(255,213,150,0.6)');
+      fl.addColorStop(0.4, 'rgba(200,140,80,0.32)');
+      fl.addColorStop(1, 'rgba(70,44,28,0.5)');
+      ctx.fillStyle = fl;
+      ctx.fillRect(0, 306, w, h - 306);
+      ctx.fillStyle = 'rgba(40,28,20,0.35)';
+      ctx.fillRect(0, 306, w, 3);
+      // ガラスの映り込み（斜めの淡い帯）
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const off of [0.12, 0.4, 0.72]) {
+        ctx.fillStyle = 'rgba(225,240,255,0.10)';
+        ctx.beginPath();
+        ctx.moveTo(w * off, 0);
+        ctx.lineTo(w * off + 46, 0);
+        ctx.lineTo(w * off - 18, h);
+        ctx.lineTo(w * off - 64, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      // ガラスの縁（濃色）
+      ctx.strokeStyle = '#2a1d15';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(7, 7, w - 14, h - 14);
+      // 雪・霜の薄い汚れ
+      for (let i = 0; i < 5; i++) {
+        const cx = rng.range(0, w);
+        const cy = rng.range(0, h);
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 50);
+        g.addColorStop(0, 'rgba(230,240,250,0.06)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - 50, cy - 50, 100, 100);
+      }
+    },
+    { wrap: false, anisotropy: 8 },
+  );
+  return tex;
+}
+
+/** R8.19: 写真美術館の入口ロビー（512×384、明るい白〜淡い石のロビー・展示ポスター・ガラス扉の映り込み） */
+export function makeMuseumLobbyTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    512,
+    384,
+    (ctx, w, h) => {
+      const rng = createRng(1945);
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#cfd6d8');
+      bg.addColorStop(0.4, '#e8e3d8');
+      bg.addColorStop(0.75, '#d8cfbe');
+      bg.addColorStop(1, '#9a9588');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      // 天井の帯とダウンライト
+      ctx.fillStyle = '#3a3f42';
+      ctx.fillRect(0, 0, w, 52);
+      for (let i = 0; i < 6; i++) {
+        const x = 44 + i * 82;
+        const g = ctx.createRadialGradient(x, 30, 2, x, 30, 24);
+        g.addColorStop(0, 'rgba(255,252,238,0.95)');
+        g.addColorStop(0.45, 'rgba(255,238,196,0.4)');
+        g.addColorStop(1, 'rgba(255,220,160,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, 30, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 奥の壁と展示ポスター（青緑・黄土・赤の抽象）
+      ctx.fillStyle = '#dcd5c6';
+      ctx.fillRect(26, 70, w - 52, 218);
+      ctx.fillStyle = 'rgba(80,70,55,0.25)';
+      ctx.fillRect(26, 282, w - 52, 8);
+      const posters = [
+        { x: 54, y: 94, w: 92, h: 132, c1: '#1d5a5e', c2: '#9fc7b8', ac: '#f1e7cf' },
+        { x: 200, y: 88, w: 104, h: 142, c1: '#6a3a2a', c2: '#e2b877', ac: '#f7ecd4' },
+        { x: 358, y: 94, w: 92, h: 132, c1: '#324a67', c2: '#c7d5dd', ac: '#fff6e4' },
+      ];
+      for (const p of posters) {
+        ctx.fillStyle = '#e9e2d5';
+        ctx.fillRect(p.x - 6, p.y - 6, p.w + 12, p.h + 12);
+        ctx.fillStyle = '#2a2824';
+        ctx.fillRect(p.x - 2, p.y - 2, p.w + 4, p.h + 4);
+        const pg = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
+        pg.addColorStop(0, p.c1);
+        pg.addColorStop(1, p.c2);
+        ctx.fillStyle = pg;
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        // 写真作品風の抽象的な図形
+        ctx.fillStyle = p.ac;
+        ctx.beginPath();
+        ctx.arc(p.x + p.w * 0.5, p.y + p.h * 0.38, p.w * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(20,20,20,0.55)';
+        ctx.fillRect(p.x + 8, p.y + p.h * 0.62, p.w - 16, 12);
+        ctx.fillRect(p.x + 8, p.y + p.h * 0.76, p.w * 0.55, 5);
+        ctx.fillStyle = p.ac;
+        ctx.fillRect(p.x + 8, p.y + p.h - 18, p.w * 0.42, 5);
+      }
+      // 受付カウンターと係員の影
+      ctx.fillStyle = '#d9d2c4';
+      ctx.fillRect(190, 196, 150, 42);
+      ctx.fillStyle = '#4a4640';
+      ctx.fillRect(190, 196, 150, 6);
+      ctx.fillStyle = 'rgba(30,30,28,0.55)';
+      ctx.beginPath();
+      ctx.arc(268, 196, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(256, 204, 24, 34);
+      ctx.fillStyle = 'rgba(30,30,28,0.4)';
+      ctx.beginPath();
+      ctx.arc(140, 218, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(130, 226, 20, 26);
+      // 床の照り返し
+      const fl = ctx.createLinearGradient(0, 290, 0, h);
+      fl.addColorStop(0, 'rgba(245,240,225,0.6)');
+      fl.addColorStop(0.5, 'rgba(190,185,170,0.3)');
+      fl.addColorStop(1, 'rgba(70,66,58,0.42)');
+      ctx.fillStyle = fl;
+      ctx.fillRect(0, 290, w, h - 290);
+      // 床の淡い格子
+      ctx.strokeStyle = 'rgba(90,82,68,0.18)';
+      ctx.lineWidth = 1.5;
+      for (let x = 0; x < w; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 290);
+        ctx.lineTo(x - 16, h);
+        ctx.stroke();
+      }
+      for (let y = 312; y < h; y += 24) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      // ガラスの映り込み
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const off of [0.14, 0.44, 0.74]) {
+        ctx.fillStyle = 'rgba(235,245,255,0.10)';
+        ctx.beginPath();
+        ctx.moveTo(w * off, 0);
+        ctx.lineTo(w * off + 44, 0);
+        ctx.lineTo(w * off - 20, h);
+        ctx.lineTo(w * off - 64, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      // 濃色の建具枠（縦桟・横桟）
+      ctx.strokeStyle = '#3b3d3f';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#34383b';
+      ctx.fillRect(w / 2 - 5, 0, 10, h);
+      ctx.fillRect(0, 232, w, 8);
+      // 薄い霜
+      for (let i = 0; i < 5; i++) {
+        const cx = rng.range(0, w);
+        const cy = rng.range(0, h);
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 54);
+        g.addColorStop(0, 'rgba(235,245,255,0.07)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - 54, cy - 54, 108, 108);
+      }
+    },
+    { wrap: false, anisotropy: 8 },
+  );
+}

@@ -760,3 +760,21 @@ Batch 3 の**第2段階**を実装した。第43章までの契約（順路・�
 6. **暗いフレームのシャンデリアケース**: フレームを `bronze` `#18262a`・`bronzeLight` `#30464c`（emissive `#0b1518`・`#142326`）の暗い濃緑ブロンズへ変更する。寸法・形状・45°回転の配置は維持する
 7. **維持したもの**: 屋根の範囲・半楕円形状、夜空の環境マップ・下地、鉄骨リブ・パーリン、背景ビル群、シャンデリア本体、順路81点、当たり判定（追加・削除なし）、ヒーロービュー5・6のカメラ、点光源22
 8. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **524コール／924,203三角形**、低 **260コール／441,029三角形**（最悪 north_gate）、テクスチャ概算 **90.07MB**、dist **3.68MB**（11ファイル）で上限内。ヒーロービュー5 mean=134.13・6 mean=137.33。比較画像は `artifacts/shots/r818-*.png`（参考画像は不使用）
+
+---
+
+## 45. R8.19 Batch 5（残りP1）（2026-12-23）— センタープラザ・グラススクエア・シネマ／プラタナス通り・写真美術館・BRICK END／坂道沿道・共通素材
+
+Batch 5（残りP1: #7・#9・#3・#12）を 1 回にまとめて実装した。第44章までの契約（順路・ウェイポイント81点・ヒーロービューのカメラ・ゾーン A〜G・看板の創作名・完全オフライン・予算上限・屋根の範囲と形状 `HALF_W=16.25`・`SPRING`・`VAULT_RISE`）は維持する（詳細は [`docs/R8_19_REFERENCE.md`](./docs/R8_19_REFERENCE.md)・`docs/FINAL_REPORT.md` 第35節）。
+
+1. **新テクスチャ（`textures.ts`／`materials.ts`）**: `centerPlazaFacade`（1024×512、ローズ石＋店先＋深緑の日除け）、`glassSquareFacade`（512×512、淡い石＋大ガラス）、`roseTile`（512×512、6×6のローズ石タイル）、`museumVerticalSign`（128×512、創作の縦長 `PHOTO / MUSEUM` サイン）、`cinemaLobby`（512×384、シネマのロビーガラス）、`museumLobby`（512×384、写真美術館の入口ロビー）を追加。`terrace2Facade` を暖かいベージュ寄り（`#937c6e`・litRatio 0.43）に変更し、R8.18 の `checkerTile` を写真美術館の市松床に再利用する
+2. **共通素材ルール（#12）**: `b5GreenAwning`（`#1f5a4a`）・`b5RoseStone`（`#d6a08f`・`stoneBlock` 共有）・`b5RoseTile`・`b5CreamTrim`（`#ead6ba`）・`b5TealSteel`（`#1f6a63`）・`b5RosePaving`（`stonePaving` 共有・`#e6c2ad`）・`cinemaLobby`／`museumLobby`・`sign_photoGalleryVertical` を `materials.ts` に追加し、水景の `b5Water` を `garden_street.ts` の `sharedMat` で共有する
+3. **センタープラザ（`garden_facilities.ts`）**: 外壁を専用の `centerPlazaFacade`（uScale 12・uvScale [1,1]・tint `#fff4ea`）に変更。西〜南西の見える辺（インデックス 0・21〜25、玄関の辺26は除外）に、3mおきのローズ石の付柱＋クリーム石の台座・柱頭、各ベイ中心の深緑の日除け＋垂れ飾り、中間ベルト（`G+4.28`〜`G+4.52`）と上部コーニス（`G+12.14`〜`G+12.6`）を追加（ポータル近傍はスキップ）。既存のアーチ玄関・看板・赤絨毯・ドーム・当たり判定は維持
+4. **グラススクエア（`garden_facilities.ts`）**: 外壁を `glassSquareFacade` に変更し、四辺にクリーム石のコーニス・ローズ石の台座、四隅にクリーム石の隅柱、北面に深緑の日除け＋垂れ飾りを追加。店先窓を単色 `glowWarm` から既存店先テクスチャ（`shop_flower`・`shop_lumi`／`shop_kasa`・`shop_record`）へ差し替え
+5. **シネマ／テラス弐番館（`garden_finale.ts`）**: 南面にローズ石の付柱4本・帯・ローズ石タイルのサイン板＋クリーム石の縁、ポスター用ライトボックス2台、ロビーを `cinemaLobby` にして濃色の扉枠・横桟・真鍮の取っ手を追加。2階窓を `windowWarm` 系8面へ変更。東面にローズ石の付柱5本・帯・サイン板とクリーム石の笠を追加し、上層窓を `windowWarm` 系8面へ変更。看板は南面 z=569.38・東面 x=517.28 に寄せた
+6. **プラタナス通り（`garden_street.ts`）**: 車道を `b5RosePaving` のローズ石畳にし、中央の白線を真鍮の象嵌ラインに変更、歩道を `#f3dac8` に。`(505.0, 590.0)` に浅い水景（ローズ石の縁 5.6×3.0m・水面 5.06×2.48m・`b5Water`・水中灯2・きらめき、当たり判定 `platanus-basin` 4.6×4.6m）を追加し、ベンチ5台とローズ石の植栽台2台（常緑＋雪）を並木の間の歩道外側へ追加
+7. **写真美術館（`garden_street.ts`）**: 入口ロビーを `museumLobby` に変更し、正面入口の上に青緑の鉄骨トラス（上下弦材・垂直材4・X斜材3パネル）、右側に縦長サイン `sign_photoGalleryVertical`（1.15×4.6m）＋濃色フレームを追加。入口前に `checkerTile` の市松床（5.8×4.2m）と真鍮の縁取りを追加（当たり判定なし）
+8. **BRICK END（`garden_street.ts`）**: 北東ファサードの店先3軒の上に `brickDark` の扁平アーチ＋クリーム石の要石・受石、中央前に赤レンガの3段階段＋段鼻、両脇にローズ石の植栽台＋常緑＋雪を追加。北西ファサードの窓2面を既存店先テクスチャ（`shop_wineShop`・`shop_record`）に差し替え、扁平アーチ2本＋要石・受石、3段階段＋段鼻、ローズ石の植栽台2台を追加（当たり判定なし）
+9. **ガーデンホール（#9）**: 既存の石の付柱・窓枠・コーニス・大窓・キャノピー・吊り灯・看板が参考の構成に近いため追加改修なし
+10. **坂道沿道（`garden_approach.ts`）**: `promenadeFacadeStone` を `#d7a892`、`promenadeFacadeTrim` を `#e6d0b6`、`slopePlanterBox` を `#e4c9b6` にしてローズ／クリーム系へ統一。形状・当たり判定・柵・植栽枡・ベンチは維持
+11. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **542コール／940,129三角形**、低 **269コール／448,613三角形**（最悪 north_gate）、テクスチャ概算 **97.73MB**、dist **3.70MB**（11ファイル）で上限内。ヒーロービュー8 mean=112.39・10 mean=93.33・4 mean=141.29。比較画像は `artifacts/shots/r819-*.png`（参考画像は不使用）

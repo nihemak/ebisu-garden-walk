@@ -31,18 +31,80 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
   // センタープラザ（OSM way 343173486 を簡略化した商業棟。B1〜3F 相当）
   // ============================================================
   {
-    const side = makeFacadeMat(tex.glassFacade, { tint: '#ffeed8' });
+    // R8.19: ローズ石＋大きなガラス店先の専用ファサードへ（横12mで4ベイ・縦1枚）
+    const side = makeFacadeMat(tex.centerPlazaFacade, { tint: '#fff4ea' });
     addPrism(scene, {
       pts: CENTER_PLAZA_BLDG,
       y0: B1_Y,
       y1: G + 12.6,
       side,
       top: mats.roofDark,
-      uScale: 20,
-      uvScale: [1.4, 1.2],
+      uScale: 12,
+      uvScale: [1.0, 1.0],
       name: 'center-plaza-building',
     });
     addPolygonColliders(collision, CENTER_PLAZA_BLDG, 'center-plaza-building');
+    // R8.19: 見える西〜南西ファサードにローズ石の付柱・クリーム石の帯・深緑の日除けを追加（当たり判定なし）
+    {
+      const bldg = CENTER_PLAZA_BLDG;
+      const nPts = bldg.length;
+      const cx = bldg.reduce((a, p) => a + p.x, 0) / nPts;
+      const cz = bldg.reduce((a, p) => a + p.z, 0) / nPts;
+      const selectedEdges = new Set([0, 21, 22, 23, 24, 25]);
+      const portal = { x: 366.78, z: 467.95 };
+      let cum = 0;
+      for (let i = 0; i < nPts; i++) {
+        const a = bldg[i];
+        const b = bldg[(i + 1) % nPts];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1e-6;
+        const tx = dx / len;
+        const tz = dz / len;
+        const edgeMid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+        let nx = tz;
+        let nz = -tx;
+        if (nx * (edgeMid.x - cx) + nz * (edgeMid.z - cz) < 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        if (selectedEdges.has(i)) {
+          const rot = -Math.atan2(tz, tx);
+          const at = (d: number, out: number): { x: number; z: number } => ({ x: a.x + tx * d + nx * out, z: a.z + tz * d + nz * out });
+          // 付柱（3m おき＝テクスチャのベイ境界に合わせる）
+          const k0 = Math.ceil(cum / 3 - 1e-4);
+          const k1 = Math.floor((cum + len) / 3 + 1e-4);
+          for (let k = k0; k <= k1; k++) {
+            const d = k * 3 - cum;
+            if (d < 0.12 || d > len - 0.12) continue;
+            const q = at(d, 0.14);
+            if (Math.hypot(q.x - portal.x, q.z - portal.z) < 2.6) continue;
+            addBox(scene, { material: mats.b5RoseStone, cx: q.x, cz: q.z, sx: 0.36, sy: 0.36, sz: 0.28, y0: G, y1: G + 12.5, rotY: rot, name: 'center-plaza-pilaster' });
+            const qb = at(d, 0.17);
+            addBox(scene, { material: mats.b5CreamTrim, cx: qb.x, cz: qb.z, sx: 0.54, sy: 0.44, sz: 0.42, y0: G, y1: G + 0.48, rotY: rot, name: 'center-plaza-pilaster-base' });
+            addBox(scene, { material: mats.b5CreamTrim, cx: qb.x, cz: qb.z, sx: 0.52, sy: 0.4, sz: 0.4, y0: G + 12.05, y1: G + 12.45, rotY: rot, name: 'center-plaza-pilaster-cap' });
+          }
+          // 深緑の日除けと垂れ飾り（各ベイ中心）
+          const m0 = Math.ceil((cum - 1.5) / 3 - 1e-4);
+          const m1 = Math.floor((cum + len - 1.5) / 3 + 1e-4);
+          for (let m = m0; m <= m1; m++) {
+            const d = 1.5 + m * 3 - cum;
+            if (d < 1.2 || d > len - 1.2) continue;
+            const q = at(d, 0.5);
+            if (Math.hypot(q.x - portal.x, q.z - portal.z) < 3.2) continue;
+            addBox(scene, { material: mats.b5GreenAwning, cx: q.x, cz: q.z, sx: 2.5, sy: 0.1, sz: 0.84, y0: G + 2.86, y1: G + 2.98, rotY: rot, name: 'center-plaza-awning' });
+            const qv = at(d, 0.91);
+            addBox(scene, { material: mats.b5GreenAwning, cx: qv.x, cz: qv.z, sx: 2.5, sy: 0.2, sz: 0.07, y0: G + 2.72, y1: G + 2.92, rotY: rot, name: 'center-plaza-awning-valance' });
+          }
+          // 中間のクリーム石帯と上部コーニス
+          const midQ = at(len / 2, 0.15);
+          addBox(scene, { material: mats.b5CreamTrim, cx: midQ.x, cz: midQ.z, sx: len + 0.25, sy: 0.24, sz: 0.22, y0: G + 4.28, y1: G + 4.52, rotY: rot, name: 'center-plaza-belt' });
+          const topQ = at(len / 2, 0.19);
+          addBox(scene, { material: mats.b5CreamTrim, cx: topQ.x, cz: topQ.z, sx: len + 0.35, sy: 0.46, sz: 0.4, y0: G + 12.14, y1: G + 12.6, rotY: rot, name: 'center-plaza-cornice' });
+        }
+        cum += len;
+      }
+    }
     // 屋上のスカイライト（3 連のガラスドーム）と植栽
     for (const [x, z, w, d] of [
       [399, 512, 11, 8],
@@ -228,8 +290,45 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
   // グラススクエア（ガラス張りのアトリウム。ブルーノートの南西隣）
   // ============================================================
   {
-    const side = makeFacadeMat(tex.glassFacade, { tint: '#ffeed8' });
-    addPrism(scene, { pts: GLASS_SQUARE_POLY, y0: G, y1: G + 11.6, side, top: mats.roofDark, uScale: 15, uvScale: [1.1, 1.6], name: 'glass-square-atrium' });
+    // R8.19: 明るい石＋大ガラスの専用ファサードへ
+    const side = makeFacadeMat(tex.glassSquareFacade, { tint: '#ffffff' });
+    addPrism(scene, { pts: GLASS_SQUARE_POLY, y0: G, y1: G + 11.6, side, top: mats.roofDark, uScale: 12, uvScale: [1.0, 1.0], name: 'glass-square-atrium' });
+    // R8.19: 淡い石のコーニス・台座・隅柱と北面の深緑日除け（当たり判定なし）
+    {
+      const pts = GLASS_SQUARE_POLY;
+      const nPts = pts.length;
+      const cx = pts.reduce((a, p) => a + p.x, 0) / nPts;
+      const cz = pts.reduce((a, p) => a + p.z, 0) / nPts;
+      for (let i = 0; i < nPts; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % nPts];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1e-6;
+        const tx = dx / len;
+        const tz = dz / len;
+        const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+        let nx = tz;
+        let nz = -tx;
+        if (nx * (mid.x - cx) + nz * (mid.z - cz) < 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        const rot = -Math.atan2(tz, tx);
+        addBox(scene, { material: mats.b5CreamTrim, cx: mid.x + nx * 0.16, cz: mid.z + nz * 0.16, sx: len + 0.25, sy: 0.24, sz: 0.38, y0: G + 11.24, y1: G + 11.6, rotY: rot, name: 'glass-square-cornice' });
+        addBox(scene, { material: mats.b5RoseStone, cx: mid.x + nx * 0.13, cz: mid.z + nz * 0.13, sx: len + 0.1, sy: 0.24, sz: 0.26, y0: G, y1: G + 0.55, rotY: rot, name: 'glass-square-plinth' });
+        // 北面（インデックス0）に深緑の日除け
+        if (i === 0) {
+          const q = { x: mid.x + nx * 0.52, z: mid.z + nz * 0.52 };
+          addBox(scene, { material: mats.b5GreenAwning, cx: q.x, cz: q.z, sx: 11.2, sy: 0.1, sz: 0.86, y0: G + 4.34, y1: G + 4.46, rotY: rot, name: 'glass-square-awning' });
+          const qv = { x: mid.x + nx * 0.92, z: mid.z + nz * 0.92 };
+          addBox(scene, { material: mats.b5GreenAwning, cx: qv.x, cz: qv.z, sx: 11.2, sy: 0.2, sz: 0.07, y0: G + 4.2, y1: G + 4.4, rotY: rot, name: 'glass-square-awning-valance' });
+        }
+      }
+      for (const p of pts) {
+        addBox(scene, { material: mats.b5CreamTrim, cx: p.x, cz: p.z, sx: 0.56, sy: 0.56, sz: 0.56, y0: G, y1: G + 11.1, name: 'glass-square-corner-pier' });
+      }
+    }
     // ガラスのピラミッド屋根 + 頂部のランタン
     const c = polyCenter(GLASS_SQUARE_POLY);
     const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT2, 1, 4, 1), mats.glassRoof);
@@ -241,8 +340,8 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     addBox(scene, { material: mats.glowSoft, cx: c.x, cz: c.z, sx: 2.6, sy: 0.16, sz: 2.6, y0: G + 14.95, y1: G + 15.11, name: 'glass-square-lantern' });
     ctx.addSparkle(c.x, G + 15.2, c.z);
     // 1 階の明るい店先（北面・東面）
-    addLitWindows(scene, { a: { x: GLASS_SQUARE_POLY[0].x + 0.8, z: GLASS_SQUARE_POLY[0].z - 0.05 }, b: { x: GLASS_SQUARE_POLY[1].x - 0.8, z: GLASS_SQUARE_POLY[1].z - 0.05 }, nx: 0, nz: -1, y: G + 2.5, height: 3.6, count: 2, material: mats.glowWarm, margin: 0.4, offset: 0.08, aspect: 1.25, name: 'glass-square-shop-n' });
-    addLitWindows(scene, { a: { x: GLASS_SQUARE_POLY[1].x + 0.05, z: GLASS_SQUARE_POLY[1].z + 0.8 }, b: { x: GLASS_SQUARE_POLY[2].x + 0.05, z: GLASS_SQUARE_POLY[2].z - 0.8 }, nx: 1, nz: 0, y: G + 2.5, height: 3.6, count: 2, material: mats.glowWarm, margin: 0.4, offset: 0.08, aspect: 1.25, name: 'glass-square-shop-e' });
+    addLitWindows(scene, { a: { x: GLASS_SQUARE_POLY[0].x + 0.8, z: GLASS_SQUARE_POLY[0].z - 0.05 }, b: { x: GLASS_SQUARE_POLY[1].x - 0.8, z: GLASS_SQUARE_POLY[1].z - 0.05 }, nx: 0, nz: -1, y: G + 2.5, height: 3.6, count: 2, material: mats.shop_flower, materials: [mats.shop_flower, mats.shop_lumi], margin: 0.4, offset: 0.08, aspect: 1.45, name: 'glass-square-shop-n' });
+    addLitWindows(scene, { a: { x: GLASS_SQUARE_POLY[1].x + 0.05, z: GLASS_SQUARE_POLY[1].z + 0.8 }, b: { x: GLASS_SQUARE_POLY[2].x + 0.05, z: GLASS_SQUARE_POLY[2].z - 0.8 }, nx: 1, nz: 0, y: G + 2.5, height: 3.6, count: 2, material: mats.shop_kasa, materials: [mats.shop_kasa, mats.shop_record], margin: 0.4, offset: 0.08, aspect: 1.45, name: 'glass-square-shop-e' });
     addGardenSign(ctx, 'glassSquare', 3.6, 0.95, c.x, G + 8.2, c.z - 7.1, Math.PI);
     addPolygonColliders(collision, GLASS_SQUARE_POLY, 'glass-square');
     const gl = new THREE.PointLight('#e8f3ff', 260, 26, 1.55);

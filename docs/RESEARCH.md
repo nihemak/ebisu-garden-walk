@@ -971,3 +971,24 @@
 - 北東側・南東寄り（`sAx=14.8m`・`lat=-8.8m`）に8.7×5.8mの市松床と真鍮の縁取りを追加した（当たり判定なし）。店先の庇を深緑 `#1f5a4a` にして奥行き0.82m・垂れ飾り0.15mを追加し、シャンデリアケースのフレームを `#18262a`・`#30464c` の暗い濃緑ブロンズに変えた。
 - 屋根の範囲・半楕円形状、夜空の環境マップ・下地、鉄骨リブ・パーリン、背景ビル群、シャンデリア本体、当たり判定、順路81点、ヒーロービュー5・6のカメラ、点光源22は変更していない。
 - 詳細は [`docs/R8_18_REFERENCE.md`](./R8_18_REFERENCE.md)。ヒーロービュー5 mean=134.13・6 mean=137.33、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算は高 524コール／924,203三角形、低 260コール／441,029三角形、テクスチャ概算 90.07MB、dist 3.68MB。
+
+---
+
+## 33. R8.19 Batch 5（残りP1）の調査・実装メモ（2026-12-23）
+
+### 33.1 参考写真で確認したこと
+
+- `/tmp/opencode/egp-refs/commons/` の `glass_cinema_terrace/`・`museum/`・`gallery_street/`・`central/` を再確認した。
+- センタープラザはピンク〜ローズの石の外壁に大きなガラス窓・店先・柱・深緑の日除けが並ぶ商業建築。グラススクエアは明るい石＋大ガラス＋白い骨組みの屋根。シネマ入口はローズ石タイルに金属文字風サイン・ガラス扉・ポスタースタンド。
+- プラタナス通りはローズ系の石畳の歩道、低い石の植栽帯・ベンチ・街灯、浅い水景。写真美術館はグレーの箱に青緑の鉄骨トラス＋縦長サイン＋ガラス入口＋白黒市松の床。BRICK ENDは赤レンガのアーチ・階段・店先。
+
+### 33.2 実装・検証メモ
+
+- `textures.ts` に `centerPlazaFacade`（1024×512）・`glassSquareFacade`（512×512）・`roseTile`（512×512）・`museumVerticalSign`（128×512、創作の `PHOTO / MUSEUM`）・`cinemaLobby`（512×384）・`museumLobby`（512×384）を追加。`terrace2Facade` を `#937c6e`・litRatio 0.43 に変更した。
+- `materials.ts` に共通素材 `b5GreenAwning`・`b5RoseStone`・`b5RoseTile`・`b5CreamTrim`・`b5TealSteel`・`b5RosePaving`・`cinemaLobby`・`museumLobby`・`sign_photoGalleryVertical` を追加した。水景は `garden_street.ts` の `sharedMat('b5Water')` にした。
+- `garden_facilities.ts` でセンタープラザを専用ファサード（uScale 12・uvScale [1,1]）にし、辺 0・21〜25 に3mおきの付柱・クリーム石の台座/柱頭/帶/コーニス・深緑の日除けを追加。グラススクエアは専用ファサード＋コーニス/台座/隅柱/北面日除けとし、店先窓を既存店先テクスチャに差し替えた。
+- `garden_finale.ts` でシネマ南面・東面にローズ石の付柱・帯・ローズ石タイルのサイン板・クリーム石の笠・ポスター灯・扉枠・真鍮取っ手を追加し、ロビーを `cinemaLobby`、2階窓・上層窓を `windowWarm` 系8面に変更した。看板を南面 z=569.38・東面 x=517.28 に寄せた。
+- `garden_street.ts` でプラタナス通りの車道を `b5RosePaving`、中央線を真鍮象嵌にし、`(505.0, 590.0)` に浅い水景（5.6×3.0mの縁・5.06×2.48mの水面・水中灯2・当たり判定4.6×4.6m）、ベンチ5台、ローズ石の植栽台2台を追加した。当初 `(532.5, 597.5)` に置いた水景は外周 `GARDEN_PRECINCT` の外で地面がなく青く抜けたため `(505.0, 590.0)` に移動した。
+- 写真美術館は入口ロビーを `museumLobby` にし、青緑の鉄骨トラス（弦材・垂直材4・X斜材3パネル）・縦長サイン＋フレーム・`checkerTile` の市松床（5.8×4.2m）＋真鍮縁取りを追加した。BRICK ENDは北東・北西両ファサードに扁平アーチ・要石・受石・3段階段・段鼻・ローズ石の植栽台を追加し、北西窓を店先テクスチャに差し替えた。ガーデンホールは既存のまま。
+- `garden_approach.ts` は `promenadeFacadeStone` を `#d7a892`、`promenadeFacadeTrim` を `#e6d0b6`、`slopePlanterBox` を `#e4c9b6` に変更した。
+- 詳細は [`docs/R8_19_REFERENCE.md`](./R8_19_REFERENCE.md)。ヒーロービュー8 mean=112.39・10 mean=93.33・4 mean=141.29、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算は高 542コール／940,129三角形、低 269コール／448,613三角形（最悪 north_gate）、テクスチャ概算 97.73MB、dist 3.70MB。

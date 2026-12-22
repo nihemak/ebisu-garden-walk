@@ -123,7 +123,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
   // 恵比寿ガーデンテラス弐番館（OSM way 93182036。低層にシネマ・ショップ）
   // ============================================================
   {
-    const side = makeFacadeMat(tex.terrace2Facade, { tint: '#ffeed8' });
+    const side = makeFacadeMat(tex.terrace2Facade, { tint: '#ffe9dc' });
     addPrism(scene, { pts: TERRACE2_POLY, y0: G, y1: G + 44.5, side, top: mats.roofDark, uScale: 20, uvScale: [1.5, 1.15], name: 'terrace2-building' });
     addPolygonColliders(collision, TERRACE2_POLY, 'terrace2-building');
     // 屋上の塔屋・植栽・スカイライト
@@ -137,10 +137,10 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       const nz = 1;
       const rotY = Math.atan2(nx, nz);
       // 大きなガラス戸（シネマ入口）と店先 2 軒
-      addPlane(scene, mats.glowWarm, 5.6, 4.0, 492.5, G + 2.4, 569.35, rotY, 0, 'terrace2-cinema-lobby-glass');
+      addPlane(scene, mats.cinemaLobby, 5.6, 4.0, 492.5, G + 2.4, 569.35, rotY, 0, 'terrace2-cinema-lobby-glass');
       addPlane(scene, mats.shop_mimosa, 4.6, 3.8, 483.8, G + 2.3, 569.3, rotY, 0, 'terrace2-shop-s1');
       addPlane(scene, mats.shop_flower2, 4.6, 3.8, 501.2, G + 2.3, 569.3, rotY, 0, 'terrace2-shop-s2');
-      addLitWindows(scene, { a: { x: 481.0, z: 569.35 }, b: { x: 504.0, z: 569.35 }, nx, nz, y: G + 7.3, height: 2.4, count: 4, material: mats.glowSoft, margin: 1.6, offset: 0.02, aspect: 1.2, name: 'terrace2-2f-window' });
+      addLitWindows(scene, { a: { x: 481.0, z: 569.35 }, b: { x: 504.0, z: 569.35 }, nx, nz, y: G + 7.25, height: 2.0, count: 8, material: mats.windowWarm, materials: [mats.windowWarm, mats.windowCool, mats.windowWarm2, mats.windowDim], margin: 1.3, offset: 0.02, aspect: 1.08, name: 'terrace2-2f-window' });
       // シネマのマーキー（庇）と電飾
       addBox(scene, { material: mats.metalDark, cx: 492.5, cz: 570.6, sx: 25.5, sy: 0.36, sz: 2.8, y0: G + 4.6, y1: G + 4.96, name: 'terrace2-marquee' });
       addBox(scene, { material: mats.glowWarm, cx: 492.5, cz: 570.8, sx: 24.5, sy: 0.06, sz: 0.2, y0: G + 4.52, y1: G + 4.58, name: 'terrace2-marquee-light' });
@@ -149,7 +149,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
         ctx.addGold(492.5 + t, G + 4.95, 571.96);
         if (i % 2 === 0) ctx.addSparkle(492.5 + t, G + 5.0, 571.96);
       }
-      addGardenSign(ctx, 'cinema', 6.4, 1.5, 492.5, G + 5.95, 569.55, rotY);
+      addGardenSign(ctx, 'cinema', 6.4, 1.5, 492.5, G + 5.95, 569.38, rotY);
     }
     // 東面（プラタナス通り向き）
     {
@@ -159,13 +159,57 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       const nz = 0;
       const rotY = Math.atan2(nx, nz);
       addLitWindows(scene, { a, b, nx, nz, y: G + 2.5, height: 3.8, count: 3, material: mats.shop_lumi, margin: 1.0, offset: 0.12, aspect: 1.2, name: 'terrace2-east-shop' });
-      addLitWindows(scene, { a, b, nx, nz, y: G + 7.2, height: 2.4, count: 4, material: mats.glowWarm, margin: 1.0, offset: 0.1, aspect: 1.1, name: 'terrace2-east-window' });
+      addLitWindows(scene, { a, b, nx, nz, y: G + 7.2, height: 2.2, count: 8, material: mats.windowWarm, materials: [mats.windowWarm2, mats.windowCool, mats.windowWarm, mats.windowDim], margin: 1.2, offset: 0.1, aspect: 1.05, name: 'terrace2-east-window' });
       addBox(scene, { material: mats.metalDark, cx: 518.2, cz: 548.0, sx: 2.4, sy: 0.22, sz: 26.5, y0: G + 4.65, y1: G + 4.87, name: 'terrace2-east-canopy' });
       for (let i = 0; i <= 20; i++) {
         ctx.addGold(519.3, G + 4.82, 534.5 + i * 1.35);
       }
-      addGardenSign(ctx, 'cinema', 5.2, 1.25, 518.6, G + 5.9, 548.0, rotY);
+      addGardenSign(ctx, 'cinema', 5.2, 1.25, 517.28, G + 5.9, 548.0, rotY);
       void rotY;
+    }
+    // R8.19: シネマ入口のローズ石タイル・石のまぐさ・ポスター灯・ガラス扉の建具（当たり判定なし）
+    {
+      const roseStone = mats.b5RoseStone;
+      const roseTile = mats.b5RoseTile;
+      const cream = mats.b5CreamTrim;
+      const metal = mats.metalDark;
+      // 南面（z=568.8）のローズ石の付柱と帯
+      for (const px of [480.0, 487.0, 497.2, 504.7]) {
+        addBox(scene, { material: roseStone, cx: px, cz: 569.05, sx: 0.55, sz: 0.34, y0: G, y1: G + 4.28, name: 'terrace2-cinema-pilaster' });
+        addBox(scene, { material: cream, cx: px, cz: 569.10, sx: 0.75, sz: 0.42, y0: G, y1: G + 0.4, name: 'terrace2-cinema-pilaster-base' });
+        addBox(scene, { material: cream, cx: px, cz: 569.10, sx: 0.7, sz: 0.4, y0: G + 3.92, y1: G + 4.32, name: 'terrace2-cinema-pilaster-cap' });
+      }
+      addBox(scene, { material: roseStone, cx: 492.5, cz: 569.02, sx: 25.3, sz: 0.34, y0: G + 4.28, y1: G + 4.6, name: 'terrace2-cinema-lintel' });
+      addBox(scene, { material: cream, cx: 492.5, cz: 569.08, sx: 25.7, sz: 0.42, y0: G + 4.6, y1: G + 4.74, name: 'terrace2-cinema-lintel-cap' });
+      // 入口上のローズ石タイルのサイン板とクリーム石の縁
+      addBox(scene, { material: roseTile, cx: 492.5, cz: 569.02, sx: 7.1, sz: 0.3, y0: G + 5.12, y1: G + 6.78, name: 'terrace2-cinema-sign-panel' });
+      addBox(scene, { material: cream, cx: 492.5, cz: 569.12, sx: 7.4, sz: 0.36, y0: G + 5.12, y1: G + 5.26, name: 'terrace2-cinema-sign-panel-trim-bottom' });
+      addBox(scene, { material: cream, cx: 492.5, cz: 569.12, sx: 7.4, sz: 0.36, y0: G + 6.64, y1: G + 6.8, name: 'terrace2-cinema-sign-panel-trim-top' });
+      // ポスター用ライトボックス 2 台（柱間の壁面）
+      for (const [px, mat] of [[488.35, mats.windowWarm], [495.95, mats.windowCool]] as [number, THREE.Material][]) {
+        addBox(scene, { material: metal, cx: px, cz: 569.08, sx: 1.06, sz: 0.1, y0: G + 0.92, y1: G + 2.38, name: 'terrace2-cinema-poster-frame' });
+        addPlane(scene, mat, 0.9, 1.3, px, G + 1.65, 569.16, 0, 0, 'terrace2-cinema-poster');
+      }
+      // ロビーのガラス扉の建具（縦枠・横桟・真鍮の取っ手）
+      for (const px of [489.72, 491.57, 493.43, 495.28]) {
+        addBox(scene, { material: metal, cx: px, cz: 569.42, sx: 0.1, sz: 0.14, y0: G + 0.4, y1: G + 4.4, name: 'terrace2-cinema-door-frame' });
+      }
+      addBox(scene, { material: metal, cx: 492.5, cz: 569.42, sx: 5.66, sz: 0.14, y0: G + 3.46, y1: G + 3.58, name: 'terrace2-cinema-door-transom' });
+      addBox(scene, { material: metal, cx: 492.5, cz: 569.42, sx: 5.66, sz: 0.14, y0: G + 0.36, y1: G + 0.46, name: 'terrace2-cinema-door-bottom' });
+      for (const px of [492.1, 492.9]) {
+        addBox(scene, { material: mats.metalBrass, cx: px, cz: 569.5, sx: 0.05, sz: 0.08, y0: G + 1.55, y1: G + 2.3, name: 'terrace2-cinema-door-handle' });
+      }
+      // 東面（プラタナス通り向き、x=516.9）のローズ石の付柱・帯・台座
+      for (const pz of [533.2, 540.6, 548.0, 555.4, 562.2]) {
+        addBox(scene, { material: roseStone, cx: 517.03, cz: pz, sx: 0.3, sz: 0.52, y0: G, y1: G + 4.28, name: 'terrace2-east-pilaster' });
+        addBox(scene, { material: cream, cx: 517.08, cz: pz, sx: 0.4, sz: 0.72, y0: G, y1: G + 0.4, name: 'terrace2-east-pilaster-base' });
+        addBox(scene, { material: cream, cx: 517.08, cz: pz, sx: 0.38, sz: 0.68, y0: G + 3.92, y1: G + 4.32, name: 'terrace2-east-pilaster-cap' });
+      }
+      addBox(scene, { material: roseStone, cx: 517.02, cz: 548.0, sx: 0.3, sz: 31.6, y0: G + 4.28, y1: G + 4.6, name: 'terrace2-east-lintel' });
+      addBox(scene, { material: cream, cx: 517.08, cz: 548.0, sx: 0.4, sz: 31.9, y0: G + 4.6, y1: G + 4.74, name: 'terrace2-east-lintel-cap' });
+      addBox(scene, { material: roseTile, cx: 517.02, cz: 548.0, sx: 0.28, sz: 2.2, y0: G + 5.15, y1: G + 6.65, name: 'terrace2-east-sign-panel' });
+      addBox(scene, { material: cream, cx: 517.06, cz: 548.0, sx: 0.34, sz: 2.44, y0: G + 5.02, y1: G + 5.15, name: 'terrace2-east-sign-panel-trim-bottom' });
+      addBox(scene, { material: cream, cx: 517.06, cz: 548.0, sx: 0.34, sz: 2.44, y0: G + 6.65, y1: G + 6.78, name: 'terrace2-east-sign-panel-trim-top' });
     }
     const tl = new THREE.PointLight('#ffe0b6', 480, 36, 1.42);
     tl.position.set(493.0, G + 4.9, 573.0);

@@ -1946,3 +1946,40 @@
 - 黒白市松の床は参考写真の矩形区画を手がかりにした創作の市松で、配置は南東寄りの1区画のみ。床全体の大きな幾何学模様は既存のまま。
 - 新テクスチャ `checkerTile`（512×512）を追加。テクスチャメモリは R8.17 の88.73MBからわずかに増えたが上限128MB内。
 - 次は Batch 5（残りP1: センタープラザ・グラススクエア・シネマ、プラタナス通り・ガーデンホール・美術館・BRICK END、坂道沿道の共通素材ルール）→ Batch 6（P2・LOD）の順を予定。タワー1階ロビー（R9）は引き続き保留。
+
+---
+
+## 2026-12-23 R8.19 Batch 5（残りP1）（センタープラザ・グラススクエア・シネマ／プラタナス通り・写真美術館・BRICK END／坂道沿道・共通素材）（完了）
+
+- **状況**: Batch 5（#7・#9・#3・#12）をユーザー了承のもと1回にまとめて実装・検証・公開した。当初の3段階（R8.19〜R8.21）案は一括実施に統合した（詳細は `docs/R8_19_REFERENCE.md`）。
+- **新テクスチャ（`textures.ts`／`materials.ts`）**: `centerPlazaFacade`（1024×512）・`glassSquareFacade`（512×512）・`roseTile`（512×512）・`museumVerticalSign`（128×512、創作の縦長サイン）・`cinemaLobby`（512×384）・`museumLobby`（512×384）を追加。`terrace2Facade` を `#937c6e`・litRatio 0.43 に変更。R8.18 の `checkerTile` を写真美術館の市松床に再利用。
+- **共通素材（#12）**: `b5GreenAwning`（`#1f5a4a`）・`b5RoseStone`（`#d6a08f`）・`b5RoseTile`・`b5CreamTrim`（`#ead6ba`）・`b5TealSteel`（`#1f6a63`）・`b5RosePaving`（`#e6c2ad`）・`cinemaLobby`・`museumLobby`・`sign_photoGalleryVertical` を追加し、水景は `sharedMat('b5Water')` で共有した。
+- **センタープラザ（`garden_facilities.ts`）**: 専用の `centerPlazaFacade`（uScale 12・uvScale [1,1]・tint `#fff4ea`）に変更。見える西〜南西の辺（0・21〜25、玄関の辺26は除外）に3mおきの付柱＋クリーム石の台座/柱頭、各ベイ中心の深緑の日除け＋垂れ飾り、中間ベルト（`G+4.28`〜`G+4.52`）、上部コーニス（`G+12.14`〜`G+12.6`）を追加（ポータル近傍はスキップ）。既存のアーチ玄関・看板・赤絨毯・ドーム・当たり判定は維持。
+- **グラススクエア（`garden_facilities.ts`）**: `glassSquareFacade` に変更し、四辺にクリーム石のコーニス・ローズ石の台座、四隅にクリーム石の隅柱、北面に深緑の日除け＋垂れ飾りを追加。店先窓を既存店先テクスチャ（`shop_flower`・`shop_lumi`／`shop_kasa`・`shop_record`）へ差し替えた。
+- **シネマ／テラス弐番館（`garden_finale.ts`）**: 南面にローズ石の付柱4本・帯・ローズ石タイルのサイン板＋クリーム石の縁、ポスター用ライトボックス2台、ロビーを `cinemaLobby` にして濃色の扉枠・横桟・真鍮取っ手を追加、2階窓を `windowWarm` 系8面に変更。東面にローズ石の付柱5本・帯・サイン板＋クリーム石の笠を追加し、上層窓を `windowWarm` 系8面に変更。看板を南面 z=569.38・東面 x=517.28 に寄せた。
+- **プラタナス通り（`garden_street.ts`）**: 車道を `b5RosePaving` のローズ石畳にし、中央の白線を真鍮の象嵌ラインに変更、歩道を `#f3dac8` に。`(505.0, 590.0)` に浅い水景（ローズ石の縁5.6×3.0m・水面5.06×2.48m・`b5Water`・水中灯2・きらめき・当たり判定 `platanus-basin` 4.6×4.6m）を追加し、ベンチ5台とローズ石の植栽台2台を追加。当初の `(532.5, 597.5)` は外周 `GARDEN_PRECINCT` の外で地面がなく青く抜けたため移動した。
+- **写真美術館（`garden_street.ts`）**: 入口ロビーを `museumLobby` にし、青緑の鉄骨トラス（上下弦材・垂直材4・X斜材3パネル）・縦長サイン `sign_photoGalleryVertical`（1.15×4.6m）＋濃色フレーム・`checkerTile` の市松床（5.8×4.2m）＋真鍮の縁取りを追加（当たり判定なし）。
+- **BRICK END（`garden_street.ts`）**: 北東ファサードに `brickDark` の扁平アーチ・要石・受石、中央前の赤レンガ3段階段＋段鼻、両脇のローズ石の植栽台＋常緑＋雪を追加。北西ファサードの窓2面を既存店先テクスチャ（`shop_wineShop`・`shop_record`）に差し替え、扁平アーチ2本・要石・受石・3段階段＋段鼻・ローズ石の植栽台2台を追加（当たり判定なし）。
+- **ガーデンホール**: 既存の石の付柱・窓枠・コーニス・大窓・キャノピー・吊り灯・看板が参考構成に近いため追加改修なし。
+- **坂道沿道（`garden_approach.ts`）**: `promenadeFacadeStone` `#d2be9f`→`#d7a892`、`promenadeFacadeTrim` `#d8c8a8`→`#e6d0b6`、`slopePlanterBox` `#d8c9ac`→`#e4c9b6` に統一。形状・当たり判定・柵・植栽枡・ベンチは維持。
+- **ドキュメント**: `docs/R8_19_REFERENCE.md` を新規作成し、`SPEC.md` 第45章、`README.md`、`docs/PROGRESS.md`、`docs/FINAL_REPORT.md` 第35節、`docs/EXTERIOR_GAP_ANALYSIS.md` 第14節、`docs/RESEARCH.md` 第33章、`CREDITS.md` を更新した。
+
+### 検証結果（R8.19）
+
+- `npm run verify`: **成功（exit 0）**、ログ: `artifacts/verify-r8_19.log`
+  - `typecheck`: 成功
+  - `test`（vitest）: **30 / 30 成功**
+  - `build`: 成功（dist **3.70MB**・11ファイル）
+  - `smoke`: **79 / 79 成功**（ヒーロービュー8 mean=112.39・10 mean=93.33・4 mean=141.29、全ヒーロービューの輝度基準、予算チェック、エラー0）
+  - `smoke:mobile`: **33 / 33 成功**
+  - `traverse`: **8 / 8 成功**（**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0）
+  - `budget`: 高 **542コール／940,129三角形**、中 **542コール／940,129三角形**、低 **269コール／448,613三角形**（いずれも north_gate）、テクスチャ概算 **97.73MB**、点光源22、金色ポイント **39,258**、きらめき **6,845**、赤307、エラー0
+- 比較画像: `artifacts/shots/r819-hero08.png`、`r819-hero10.png`、`r819-hero04.png`、`r819-glass-square.png`、`r819-cinema-south.png`、`r819-cinema-east.png`、`r819-museum-truss.png`、`r819-museum-checker.png`、`r819-brick-end-nw.png`、`r819-brick-end-nw2.png`、`r819-platanus-basin.png`、`r819-platanus-overview.png`
+
+### 残る作業・申し送り
+
+- 屋根の範囲・架かり方・断面は R8.17 から変更していない（ユーザー了承済みで屋根の範囲は後ほど）。別途検討する。
+- BRICK END の北東ファサードは既存の写真美術館の多角形と一部重なるため、見る角度によって隠れる。今回の装飾は北東・北西の両ファサードに追加した。
+- 水景は浅い長方形の水面＋ローズ石の縁＋水中灯の簡略表現で、壁から落ちる水・細かい波紋・噴水は再現していない。当たり判定は水景（`platanus-basin` 4.6×4.6m）のみ追加。
+- 新テクスチャ6枚（合計で概算 +7.66MB 前後）。テクスチャ概算は 90.07MB → 97.73MB で上限128MB内。
+- 次は Batch 6（P2: 背景の高層ビル、看板・街灯・植栽、雪、LOD）。タワー1階ロビー（R9）は引き続き保留。

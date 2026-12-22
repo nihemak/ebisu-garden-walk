@@ -1748,7 +1748,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(1.2, 1.9);
       t.needsUpdate = true;
-      return new THREE.MeshStandardMaterial({ map: t, color: '#d2be9f', roughness: 0.8, metalness: 0.03, emissive: '#3e3020', emissiveIntensity: 0.28 });
+      return new THREE.MeshStandardMaterial({ map: t, color: '#d7a892', roughness: 0.8, metalness: 0.03, emissive: '#3d241d', emissiveIntensity: 0.28 });
     }) as THREE.Material;
     const facadeBrickMat = sharedMat('promenadeFacadeBrick', () => {
       const t = tex.brickWall.clone();
@@ -1760,7 +1760,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     }) as THREE.Material;
     const roofFlatMat = sharedMat('promenadeRoofFlat', () => new THREE.MeshStandardMaterial({ color: '#333a3b', roughness: 0.72, metalness: 0.12, emissive: '#141a1b', emissiveIntensity: 0.25 })) as THREE.Material;
     const awningGreenMat = sharedMat('promenadeAwningGreen', () => new THREE.MeshStandardMaterial({ color: '#1f5a4a', roughness: 0.55, metalness: 0.08, emissive: '#0b2a22', emissiveIntensity: 0.4 })) as THREE.Material;
-    const facadeSillMat = sharedMat('promenadeFacadeTrim', () => new THREE.MeshStandardMaterial({ color: '#d8c8a8', roughness: 0.7, metalness: 0.04, emissive: '#463a26', emissiveIntensity: 0.26 })) as THREE.Material;
+    const facadeSillMat = sharedMat('promenadeFacadeTrim', () => new THREE.MeshStandardMaterial({ color: '#e6d0b6', roughness: 0.7, metalness: 0.04, emissive: '#4a3626', emissiveIntensity: 0.26 })) as THREE.Material;
     const snowMat = sharedSnowMat();
     const windowKeys = ['windowWarm', 'windowWarm2', 'windowCool', 'windowDim'];
     const addBay = (o: {
@@ -2027,7 +2027,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   }
   // 柵際の低いプランター（花付き・樹間の3か所×両側）と側帯のテラコッタの丸鉢（左右 5 か所ずつ）
   {
-    const planterBoxMat = sharedMat('slopePlanterBox', () => new THREE.MeshStandardMaterial({ color: '#d8c9ac', roughness: 0.7, metalness: 0.03, emissive: '#463722', emissiveIntensity: 0.25 })) as THREE.Material;
+    const planterBoxMat = sharedMat('slopePlanterBox', () => new THREE.MeshStandardMaterial({ color: '#e4c9b6', roughness: 0.7, metalness: 0.03, emissive: '#4a3226', emissiveIntensity: 0.25 })) as THREE.Material;
     const flowerItems: InstanceItem[] = [];
     const flowerColors = ['#d6493a', '#f0c14b', '#e8843c', '#f5e9cf', '#c95c7a', '#e0a13a'];
     const boxRng = createRng(6311);

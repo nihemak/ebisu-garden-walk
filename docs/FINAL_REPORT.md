@@ -1654,3 +1654,57 @@ M4 の簡略モデルに対してユーザーから「マップが実際と違�
 - 黒白市松の床は参考写真の矩形区画（濃緑がかった濃色とクリーム）を手がかりにした創作の市松で、配置は南東寄りの1区画のみ。床全体の大きな幾何学模様（三角形・放射状の石畳）は既存の床テクスチャと象嵌ラインのまま。
 - テクスチャは `checkerTile`（512×512）を1枚追加した。テクスチャ概算は88.73MB→90.07MBで、既存上限内。
 - 次は Batch 5（残りP1: センタープラザ・グラススクエア・シネマ、プラタナス通り・ガーデンホール・美術館・BRICK END、坂道沿道の共通素材ルール）→ Batch 6（P2・LOD）の順を予定。タワー1階ロビー（Zone G）の再建は R9 に保留したまま。
+
+---
+
+## 35. R8.19 Batch 5（残りP1）（センタープラザ・グラススクエア・シネマ／プラタナス通り・写真美術館・BRICK END／坂道沿道・共通素材）（2026-12-23）— 実施結果
+
+### 35.1 概要
+
+- Batch 5（残りP1: #7・#9・#3・#12）を、ユーザー了承のもと当初の3段階（R8.19〜R8.21）案を一括実施に統合して実装した。
+- センタープラザ・グラススクエア・シネマをローズ石＋ガラス＋店先のリズムへ改修し、プラタナス通りをローズ石畳の歩行者空間＋浅い水景・ベンチ・植栽台に変更、写真美術館に青緑の鉄骨トラス・縦長サイン・ロビー・市松床を追加、BRICK ENDに赤レンガの扁平アーチ・階段・植栽台を追加、坂道沿道の色味をローズ／クリーム系に統一した。ガーデンホールは既存のまま維持した。
+- 屋根の範囲・形状、建物外形、順路81点、ヒーロービュー11視点のカメラ、点光源22、既存の当たり判定は維持し、追加した当たり判定は水景 `platanus-basin` のみ。
+
+### 35.2 主な変更
+
+| 対象 | 内容 |
+|---|---|
+| 新テクスチャ（`src/world/textures.ts`・`materials.ts`） | `centerPlazaFacade`（1024×512、ローズ石＋4ベイの店先・上階窓・深緑の日除け）、`glassSquareFacade`（512×512、淡い石＋大ガラス）、`roseTile`（512×512、6×6ローズ石タイル）、`museumVerticalSign`（128×512、創作の `PHOTO / MUSEUM` 縦長サイン）、`cinemaLobby`（512×384）、`museumLobby`（512×384）を追加。`terrace2Facade` を `#937c6e`・litRatio 0.43 に変更。R8.18 の `checkerTile` を写真美術館の市松床に再利用 |
+| 共通素材ルール（#12） | `b5GreenAwning`（`#1f5a4a`）・`b5RoseStone`（`#d6a08f`・`stoneBlock` 共有）・`b5RoseTile`・`b5CreamTrim`（`#ead6ba`）・`b5TealSteel`（`#1f6a63`）・`b5RosePaving`（`stonePaving` 共有・`#e6c2ad`）・`cinemaLobby`・`museumLobby`・`sign_photoGalleryVertical` を `materials.ts` に追加し、水景を `sharedMat('b5Water')` で共有した |
+| センタープラザ（`garden_facilities.ts`） | 外壁を専用の `centerPlazaFacade`（uScale 12・uvScale [1,1]・tint `#fff4ea`）に変更。見える西〜南西の辺（インデックス 0・21〜25、玄関の辺26は除外）に3mおきのローズ石の付柱＋クリーム石の台座/柱頭、各ベイ中心の深緑の日除け＋垂れ飾り、中間ベルト（`G+4.28`〜`G+4.52`）、上部コーニス（`G+12.14`〜`G+12.6`）を追加（ポータル近傍はスキップ）。既存のアーチ玄関・看板・赤絨毯・ドーム・当たり判定は維持 |
+| グラススクエア（`garden_facilities.ts`） | 外壁を `glassSquareFacade` に変更し、四辺にクリーム石のコーニス・ローズ石の台座、四隅にクリーム石の隅柱、北面に深緑の日除け＋垂れ飾りを追加。店先窓を単色 `glowWarm` から既存店先テクスチャ（`shop_flower`・`shop_lumi`／`shop_kasa`・`shop_record`）へ差し替えた |
+| シネマ／テラス弐番館（`garden_finale.ts`） | 南面にローズ石の付柱4本（x=480.0/487.0/497.2/504.7）・帯・ローズ石タイルのサイン板＋クリーム石の縁、ポスター灯2台（x=488.35/495.95）、`cinemaLobby` のロビー＋濃色扉枠4本・横桟・下枠・真鍮取っ手2本、2階窓を `windowWarm` 系8面に変更。東面にローズ石の付柱5本（z=533.2〜562.2）・帯・サイン板＋クリーム石の笠、上層窓を `windowWarm` 系8面に変更。看板を南面 z=569.38・東面 x=517.28 に寄せた |
+| プラタナス通り（`garden_street.ts`） | 車道を `b5RosePaving` のローズ石畳にし、中央の白線を真鍮の象嵌ラインに変更、歩道を `#f3dac8` に。`(505.0, 590.0)` に浅い水景（ローズ石の縁5.6×3.0m・水面5.06×2.48m・`b5Water`・水中灯2・きらめき・当たり判定 `platanus-basin` 4.6×4.6m）を追加。ベンチ5台とローズ石の植栽台2台（常緑＋雪）を追加。当初の `(532.5, 597.5)` は外周 `GARDEN_PRECINCT` の外で地面がなく青く抜けたため移動した |
+| 写真美術館（`garden_street.ts`） | 入口ロビーを `museumLobby` にし、正面入口の上に青緑の鉄骨トラス（上下弦材・垂直材4本・X斜材3パネル、`addChordBox`）、右側に縦長サイン `sign_photoGalleryVertical`（1.15×4.6m）＋濃色フレーム、入口前に `checkerTile` の市松床（5.8×4.2m）＋真鍮の縁取りを追加（当たり判定なし） |
+| BRICK END（`garden_street.ts`） | 北東ファサードの店先3軒の上に `brickDark` の扁平アーチ＋クリーム石の要石・受石、中央前に赤レンガ3段階段＋段鼻、両脇にローズ石の植栽台＋常緑＋雪を追加。北西ファサードの窓2面を既存店先テクスチャ（`shop_wineShop`・`shop_record`）に差し替え、扁平アーチ2本＋要石・受石・3段階段＋段鼻・ローズ石の植栽台2台を追加（当たり判定なし） |
+| ガーデンホール（#9） | 既存の石の付柱・窓枠・コーニス・大窓・キャノピー・吊り灯・看板が参考の構成に近いため追加改修なし |
+| 坂道沿道（`garden_approach.ts`） | `promenadeFacadeStone` `#d2be9f`→`#d7a892`、`promenadeFacadeTrim` `#d8c8a8`→`#e6d0b6`、`slopePlanterBox` `#d8c9ac`→`#e4c9b6` に統一。形状・当たり判定・柵・植栽枡・ベンチは維持 |
+| テスト・ドキュメント | 追加した当たり判定は水景のみ。`docs/R8_19_REFERENCE.md` を新規作成し、`SPEC.md` 第45章・`README.md`・`docs/EXTERIOR_GAP_ANALYSIS.md` 第14節・`docs/RESEARCH.md` 第33章・`docs/PROGRESS.md`・`docs/FINAL_REPORT.md` 第35節・`CREDITS.md` を更新した |
+
+### 35.3 最終検証（R8.19・`npm run verify` 成功・exit 0）
+
+| 項目 | 結果 |
+|---|---|
+| `typecheck` | 成功（`tsc --noEmit`） |
+| `test`（vitest） | **30 / 30 成功** |
+| `build` | 成功。dist **3.70MB**（11ファイル、≤100MB） |
+| `smoke`（デスクトップ） | **79 / 79 成功**（ヒーロービュー8 mean=112.39・10 mean=93.33・4 mean=141.29、全11視点の輝度基準、予算チェック650コール／1,500,000三角形、エラー0） |
+| `smoke:mobile` | **33 / 33 成功** |
+| `traverse`（実入力踏破） | **8 / 8 成功**。**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0 |
+| `budget` 高画質 | 最大 **542コール／940,129三角形**（最悪 north_gate） |
+| `budget` 中画質 | 最大 **542コール／940,129三角形**（最悪 north_gate） |
+| `budget` 低画質 | 最大 **269コール／448,613三角形**（最悪 north_gate） |
+| テクスチャ | 概算 **97.73MB**（高71／中102／低88枚、≤128MB） |
+| 点光源・光の粒 | 点光源 **22**、金色ポイント **39,258**、きらめき **6,845**、赤307 |
+| コンソール/ページエラー・失敗・HTTP 4xx/5xx・外部リクエスト | 0 |
+
+- 証跡: `artifacts/verify-r8_19.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`、`artifacts/shots/r819-*.png`
+- 比較画像（`artifacts/shots/`）: `r819-hero08.png`、`r819-hero10.png`、`r819-hero04.png`、`r819-glass-square.png`、`r819-cinema-south.png`、`r819-cinema-east.png`、`r819-museum-truss.png`、`r819-museum-checker.png`、`r819-brick-end-nw.png`、`r819-brick-end-nw2.png`、`r819-platanus-basin.png`、`r819-platanus-overview.png`
+
+### 35.4 既知の限界・次の候補
+
+- BRICK END の北東ファサードは既存の写真美術館の多角形と一部重なるため、見る角度によって美術館の壁に隠れる。今回の装飾は北東・北西の両ファサードに追加した。
+- 水景は「浅い長方形の水面＋ローズ石の縁＋水中灯」の創作的な簡略表現で、参考の壁から落ちる水・細かい波紋・噴水は再現していない。
+- センタープラザの 3D 装飾は主要な西〜南西の辺（インデックス 0・21〜25）に限定し、全周には付けていない。
+- テクスチャは6枚追加（概算 90.07MB → 97.73MB、上限128MB内）。予算は既存上限（高650コール／1,500,000三角形・低300コール・128MB・100MB）内。
+- 次は Batch 6（P2: 背景の高層ビル、看板・街灯・植栽、雪、LOD）を予定。タワー1階ロビー（Zone G）の再建は R9 に保留したまま。

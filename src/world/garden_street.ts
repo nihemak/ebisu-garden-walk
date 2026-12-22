@@ -18,7 +18,7 @@ import {
 } from './layout';
 import type { GardenProps } from './garden_common';
 import { addGardenSign, createPlaneMat } from './garden_common';
-import { addBlock, addLitWindows, addPavingPlane, addPolygonColliders, addPrism, makeFacadeMat, polyCenter, sharedMat, sharedPavingMat, sharedSnowMat } from './garden_util';
+import { addBlock, addChordBox, addLitWindows, addPavingPlane, addPolygonColliders, addPrism, makeFacadeMat, polyCenter, sharedMat, sharedPavingMat, sharedSnowMat } from './garden_util';
 import { createRng } from './rng';
 
 const G = GARDEN_Y;
@@ -850,13 +850,13 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
   // プラタナス通り（くすのき通りから南西へカーブする並木道）
   // ============================================================
   {
-    const roadMat = new THREE.MeshStandardMaterial({ color: '#343a44', roughness: 0.9, emissive: '#272b33', emissiveIntensity: 0.45 });
-    addRibbon(scene, { material: roadMat, points: PLATANUS_POINTS, halfW: PLATANUS_HALF_W, y: () => G - 0.36, vScale: 4, name: 'platanus-road' });
-    // 中央の破線風ライン
-    addRibbon(scene, { material: new THREE.MeshStandardMaterial({ color: '#d9d0bc', roughness: 0.9, emissive: '#4a4436', emissiveIntensity: 0.35 }), points: PLATANUS_POINTS, halfW: 0.08, y: () => G - 0.345, vScale: 3, name: 'platanus-center-line' });
-    // 両側の歩道と縁石
+    // R8.19: 車道のアスファルトをやめ、ローズ系の石畳の歩行者空間へ（共通素材 b5RosePaving）
+    addRibbon(scene, { material: mats.b5RosePaving, points: PLATANUS_POINTS, halfW: PLATANUS_HALF_W, y: () => G - 0.36, vScale: 4, uvAcross: 2.2, name: 'platanus-road' });
+    // 中央の白線はやめて、真鍮の細い象嵌ラインに
+    addRibbon(scene, { material: mats.metalBrass, points: PLATANUS_POINTS, halfW: 0.055, y: () => G - 0.345, vScale: 4, name: 'platanus-center-inlay' });
+    // 両側の歩道と縁石（ローズがかったクリーム石）
     for (const off of [PLATANUS_HALF_W + 1.35, -(PLATANUS_HALF_W + 1.35)]) {
-      addRibbon(scene, { material: createPlaneMat(tex.stonePaving, 1, 1, { roughness: 0.84 }), points: offsetPoints(PLATANUS_POINTS, off), halfW: 1.35, y: () => G - 0.05, vScale: 2.4, uvAcross: 1.2, name: 'platanus-sidewalk' });
+      addRibbon(scene, { material: createPlaneMat(tex.stonePaving, 1, 1, { roughness: 0.84, color: '#f3dac8' }), points: offsetPoints(PLATANUS_POINTS, off), halfW: 1.35, y: () => G - 0.05, vScale: 2.4, uvAcross: 1.2, name: 'platanus-sidewalk' });
       addRibbon(scene, { material: mats.stoneLight, points: offsetPoints(PLATANUS_POINTS, off + (off > 0 ? -1.3 : 1.3)), halfW: 0.12, y: () => G - 0.02, vScale: 4, name: 'platanus-curb' });
     }
     // R8: 車道と歩道の段差の側面（縁石の立ち上がり）と下敷きを足し、背景色（青）が線状に透けるのを防ぐ
@@ -939,6 +939,69 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       const side = i % 2 === 0 ? 1 : -1;
       ctx.addGold(p.x - p.tz * side * (PLATANUS_HALF_W + 0.4), G + 5.0 + Math.sin(i * 0.8) * 0.25, p.z + p.tx * side * (PLATANUS_HALF_W + 0.4));
     }
+    // R8.19: 浅い水景（ホテル西側の広場）・ベンチ・ローズ石の植栽台（順路から離れた位置・当たり判定は水景のみ）
+    {
+      const bx = 505.0;
+      const bz = 590.0;
+      const basinRot = -Math.atan2(0.832, -0.555);
+      const c = Math.cos(basinRot);
+      const sn = Math.sin(basinRot);
+      const local = (lx: number, lz: number): { x: number; z: number } => ({ x: bx + lx * c + lz * sn, z: bz - lx * sn + lz * c });
+      const waterMat = sharedMat('b5Water', () =>
+        new THREE.MeshStandardMaterial({ color: '#223b44', roughness: 0.08, metalness: 0.32, emissive: '#0d2026', emissiveIntensity: 0.5, envMap: tex.nightEnv, envMapIntensity: 0.95 }),
+      ) as THREE.Material;
+      // ローズ石の低い縁（長辺 5.6m・短辺 3.0m・高さ 0.30m）
+      for (const lz of [-1.37, 1.37]) {
+        const q = local(0, lz);
+        addBox(scene, { material: mats.b5RoseStone, cx: q.x, cz: q.z, sx: 5.6, sz: 0.26, y0: G, y1: G + 0.3, rotY: basinRot, name: 'platanus-basin-rim' });
+      }
+      for (const lx of [-2.67, 2.67]) {
+        const q = local(lx, 0);
+        addBox(scene, { material: mats.b5RoseStone, cx: q.x, cz: q.z, sx: 0.26, sz: 2.48, y0: G, y1: G + 0.3, rotY: basinRot, name: 'platanus-basin-rim' });
+      }
+      // 水面（やや暗い反射）
+      addBox(scene, { material: waterMat, cx: bx, cz: bz, sx: 5.06, sz: 2.48, y0: G + 0.06, y1: G + 0.16, rotY: basinRot, name: 'platanus-basin-water' });
+      // 水中の小さな灯りと波紋風のきらめき
+      for (const lx of [-1.6, 1.6]) {
+        const q = local(lx, 0);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), mats.glowWarm);
+        lamp.position.set(q.x, G + 0.19, q.z);
+        lamp.name = 'platanus-basin-lamp';
+        scene.add(lamp);
+        ctx.addSparkle(q.x, G + 0.25, q.z);
+      }
+      ctx.addSparkle(bx - 1.0, G + 0.22, bz + 0.4);
+      ctx.addSparkle(bx + 1.2, G + 0.22, bz - 0.5);
+      collision.addBoxCenter(bx, bz, 4.6, 4.6, 'platanus-basin');
+      // ベンチ（並木の間の歩道外側）
+      const benchSpots: [number, 1 | -1][] = [[125, 1], [165.5, -1], [206, -1], [247, 1], [287, -1]];
+      for (const [bs, side] of benchSpots) {
+        const p = pointAtS(PLATANUS_POINTS, bs);
+        const nx = -p.tz;
+        const nz = p.tx;
+        const d = side * (PLATANUS_HALF_W + 2.1);
+        props.addBench(p.x + nx * d, p.z + nz * d, -Math.atan2(p.tz, p.tx), G - 0.05);
+      }
+      // ローズ石の低い植栽台（常緑と雪）
+      const planterSpots: [number, 1 | -1][] = [[138.8, 1], [233.3, -1]];
+      for (const [ps, side] of planterSpots) {
+        const p = pointAtS(PLATANUS_POINTS, ps);
+        const nx = -p.tz;
+        const nz = p.tx;
+        const d = side * (PLATANUS_HALF_W + 2.3);
+        const px = p.x + nx * d;
+        const pz = p.z + nz * d;
+        const rot = -Math.atan2(p.tz, p.tx);
+        addBox(scene, { material: mats.b5RoseStone, cx: px, cz: pz, sx: 1.8, sz: 0.72, y0: G - 0.05, y1: G + 0.55, rotY: rot, name: 'platanus-rose-planter' });
+        addBox(scene, { material: mats.foliageLit, cx: px, cz: pz, sx: 1.56, sz: 0.52, y0: G + 0.55, y1: G + 1.02, rotY: rot, name: 'platanus-rose-planter-hedge' });
+        const snow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 5), sharedSnowMat());
+        snow.scale.set(1.45, 0.2, 0.55);
+        snow.position.set(px, G + 1.06, pz);
+        snow.rotation.y = rot;
+        snow.name = 'platanus-rose-planter-snow';
+        scene.add(snow);
+      }
+    }
     // 通りを照らす街灯の光
     const pl = new THREE.PointLight('#ffd6a0', 360, 44, 1.45);
     pl.position.set(529.0, G + 6.0, 570.0);
@@ -975,8 +1038,8 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     const fwd = { x: 0.91, z: -0.41 }; // 通り（北東）向きの法線
     const frontC = { x: vest.x + fwd.x * 1.86, z: vest.z + fwd.z * 1.86 };
     const tvec = { x: Math.cos(vestRot), z: -Math.sin(vestRot) }; // 壁の接線（南東向き）
-    addPlane(scene, mats.glowSoft, 3.2, 3.6, frontC.x + fwd.x * 0.03, G + 2.0, frontC.z + fwd.z * 0.03, Math.atan2(fwd.x, fwd.z), 0, 'museum-entrance-glass');
-    addPlane(scene, mats.glowWarm, 2.6, 3.2, frontC.x + fwd.x * 0.06 + tvec.x * 2.1, G + 2.0, frontC.z + fwd.z * 0.06 + tvec.z * 2.1, Math.atan2(fwd.x, fwd.z), 0, 'museum-entrance-glass-side');
+    addPlane(scene, mats.museumLobby, 3.2, 3.6, frontC.x + fwd.x * 0.03, G + 2.0, frontC.z + fwd.z * 0.03, Math.atan2(fwd.x, fwd.z), 0, 'museum-entrance-glass');
+    addPlane(scene, mats.museumLobby, 2.6, 3.2, frontC.x + fwd.x * 0.06 + tvec.x * 2.1, G + 2.0, frontC.z + fwd.z * 0.06 + tvec.z * 2.1, Math.atan2(fwd.x, fwd.z), 0, 'museum-entrance-glass-side');
     addBox(scene, { material: mats.metalDark, cx: frontC.x + fwd.x * 0.42, cz: frontC.z + fwd.z * 0.42, sx: 10.6, sy: 0.22, sz: 2.0, y0: G + 4.7, y1: G + 4.92, rotY: vestRot, name: 'museum-entrance-canopy' });
     addBox(scene, { material: mats.glowWarm, cx: frontC.x + fwd.x * 0.4, cz: frontC.z + fwd.z * 0.4, sx: 9.6, sy: 0.06, sz: 0.16, y0: G + 4.63, y1: G + 4.69, rotY: vestRot, name: 'museum-canopy-light' });
     for (let i = 0; i <= 14; i++) {
@@ -984,6 +1047,48 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       ctx.addGold(frontC.x + fwd.x * 1.0 + tvec.x * t, G + 4.6, frontC.z + fwd.z * 1.0 + tvec.z * t);
     }
     addGardenSign(ctx, 'photoGallery', 5.6, 1.4, frontC.x + fwd.x * 0.09, G + 6.25, frontC.z + fwd.z * 0.09, Math.atan2(fwd.x, fwd.z));
+    // R8.19: 青緑の鉄骨トラス・縦長サイン・市松の床（当たり判定なし）
+    {
+      const teal = mats.b5TealSteel;
+      const trussAt = (t: number, y: number, out = 0.22): { x: number; y: number; z: number } => ({
+        x: frontC.x + fwd.x * out + tvec.x * t,
+        y,
+        z: frontC.z + fwd.z * out + tvec.z * t,
+      });
+      const half = 5.1;
+      for (const y of [G + 7.65, G + 11.55]) {
+        addChordBox(scene, trussAt(-half, y), trussAt(half, y), 0.16, 0.18, teal, 'museum-truss-chord');
+      }
+      const ts = [-half, -half / 3, half / 3, half];
+      for (const t of ts) {
+        addChordBox(scene, trussAt(t, G + 7.65), trussAt(t, G + 11.55), 0.14, 0.16, teal, 'museum-truss-vertical');
+      }
+      for (let i = 0; i < ts.length - 1; i++) {
+        addChordBox(scene, trussAt(ts[i], G + 7.65), trussAt(ts[i + 1], G + 11.55), 0.1, 0.12, teal, 'museum-truss-diagonal');
+        addChordBox(scene, trussAt(ts[i], G + 11.55), trussAt(ts[i + 1], G + 7.65), 0.1, 0.12, teal, 'museum-truss-diagonal');
+      }
+      // 縦長の創作サイン（右側に吊る）
+      const vSignT = 3.75;
+      const vp = trussAt(vSignT, G + 9.95, 0.34);
+      addPlane(scene, mats.sign_photoGalleryVertical, 1.15, 4.6, vp.x, vp.y, vp.z, Math.atan2(fwd.x, fwd.z), 0, 'sign-photoGalleryVertical');
+      const frameBack = trussAt(vSignT, G + 9.95, 0.29);
+      addBox(scene, { material: mats.metalDark, cx: frameBack.x, cz: frameBack.z, sx: 1.3, sz: 0.08, y0: G + 7.56, y1: G + 12.34, rotY: vestRot, name: 'museum-vertical-sign-frame' });
+      // 入口前の市松の床（R8.18 の checkerTile を再利用）
+      const checkerMat = sharedMat('courtCheckerFloor', () =>
+        new THREE.MeshStandardMaterial({ map: tex.checkerTile, color: '#f4f1ea', roughness: 0.46, metalness: 0.1, emissive: '#2e2a24', emissiveIntensity: 0.26, envMap: tex.nightEnv, envMapIntensity: 0.25 }),
+      ) as THREE.Material;
+      const fp = { x: frontC.x + fwd.x * 1.9, z: frontC.z + fwd.z * 1.9 };
+      addBox(scene, { material: checkerMat, cx: fp.x, cz: fp.z, sx: 5.8, sz: 4.2, y0: G + 0.022, y1: G + 0.048, rotY: vestRot, name: 'museum-checker-floor' });
+      // 真鍮の縁取り（前後・左右の細い枠）
+      for (const lat of [-2.96, 2.96]) {
+        const e = { x: fp.x + tvec.x * lat, z: fp.z + tvec.z * lat };
+        addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 0.06, sz: 4.34, y0: G + 0.046, y1: G + 0.06, rotY: vestRot, name: 'museum-checker-trim' });
+      }
+      for (const dep of [-2.16, 2.16]) {
+        const e = { x: fp.x + fwd.x * dep, z: fp.z + fwd.z * dep };
+        addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 5.92, sz: 0.06, y0: G + 0.046, y1: G + 0.06, rotY: vestRot, name: 'museum-checker-trim' });
+      }
+    }
     const ml = new THREE.PointLight('#e9f2ff', 420, 34, 1.45);
     ml.position.set(frontC.x + fwd.x * 2.4, G + 4.4, frontC.z + fwd.z * 2.4);
     scene.add(ml);
@@ -1017,8 +1122,42 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       for (let i = 0; i < shopMats.length; i++) {
         const d = margin + bay * (i + 0.5);
         addPlane(scene, shopMats[i], bay * 0.82, 3.7, a.x + tx * d + n.x * 0.1, G + 2.55, a.z + tz * d + n.z * 0.1, Math.atan2(n.x, n.z), 0, 'brick-end-shopfront');
+        // R8.19: 赤レンガの迫り石風の扁平アーチと要石・受石
+        const faceRot = Math.atan2(n.x, n.z);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 6, 22, Math.PI), mats.brickDark);
+        arch.position.set(a.x + tx * d + n.x * 0.14, G + 4.36, a.z + tz * d + n.z * 0.14);
+        arch.rotation.y = faceRot;
+        arch.scale.set(1, 0.36, 1);
+        arch.name = 'brick-end-arch';
+        scene.add(arch);
+        addBox(scene, { material: mats.b5CreamTrim, cx: a.x + tx * d + n.x * 0.32, cz: a.z + tz * d + n.z * 0.32, sx: 0.36, sz: 0.34, y0: G + 5.02, y1: G + 5.32, rotY: faceRot, name: 'brick-end-arch-keystone' });
+        for (const off of [-2.12, 2.12]) {
+          addBox(scene, { material: mats.b5CreamTrim, cx: a.x + tx * (d + off) + n.x * 0.26, cz: a.z + tz * (d + off) + n.z * 0.26, sx: 0.34, sz: 0.32, y0: G + 4.18, y1: G + 4.46, rotY: faceRot, name: 'brick-end-arch-springer' });
+        }
       }
       addLitWindows(scene, { a, b, nx: n.x, nz: n.z, y: G + 7.0, height: 2.0, count: 3, material: mats.glowWarm, margin: 1.5, offset: 0.1, aspect: 1.15, name: 'brick-end-upper-window' });
+      // R8.19: 中央ベイ前の低い赤レンガ階段とローズ石の植栽台（当たり判定なし・順路から離れている）
+      {
+        const cd = margin + bay * 1.5;
+        const rot = -Math.atan2(tz, tx);
+        for (const [out, w, dep, h] of [[0.55, 4.6, 1.1, 0.3], [1.15, 4.9, 0.6, 0.2], [1.65, 5.2, 0.5, 0.1]] as [number, number, number, number][]) {
+          const px = a.x + tx * cd + n.x * out;
+          const pz = a.z + tz * cd + n.z * out;
+          addBox(scene, { material: mats.brick, cx: px, cz: pz, sx: w, sz: dep, y0: G, y1: G + h, rotY: rot, name: 'brick-end-step' });
+          addBox(scene, { material: mats.b5CreamTrim, cx: px + n.x * (dep / 2 + 0.04), cz: pz + n.z * (dep / 2 + 0.04), sx: w + 0.06, sz: 0.12, y0: G + h - 0.05, y1: G + h + 0.02, rotY: rot, name: 'brick-end-step-nosing' });
+        }
+        for (const t of [-3.25, 3.25]) {
+          const px = a.x + tx * (cd + t) + n.x * 0.95;
+          const pz = a.z + tz * (cd + t) + n.z * 0.95;
+          addBox(scene, { material: mats.b5RoseStone, cx: px, cz: pz, sx: 1.25, sz: 1.25, y0: G, y1: G + 0.62, rotY: rot, name: 'brick-end-planter' });
+          addBox(scene, { material: mats.foliageLit, cx: px, cz: pz, sx: 1.05, sz: 1.05, y0: G + 0.62, y1: G + 1.12, rotY: rot, name: 'brick-end-planter-hedge' });
+          const snow = new THREE.Mesh(new THREE.SphereGeometry(0.52, 8, 5), sharedSnowMat());
+          snow.scale.set(1.02, 0.2, 1.02);
+          snow.position.set(px, G + 1.16, pz);
+          snow.name = 'brick-end-planter-snow';
+          scene.add(snow);
+        }
+      }
       const mx = a.x + dx * 0.5 + n.x * 0.3;
       const mz = a.z + dz * 0.5 + n.z * 0.3;
       addGardenSign(ctx, 'brickEnd', 4.8, 1.2, mx, G + 5.95, mz, Math.atan2(n.x, n.z));
@@ -1037,13 +1176,57 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
         ctx.addSparkle(px, G + 2.5, pz);
       }
     }
-    // 北西のファサード（JR線路沿いプロムナードに面する）: 入口の灯りと窓
+    // 北西のファサード（JR線路沿いプロムナードに面する）: 入口の灯りと窓・アーチ・階段
     {
       const a = BRICK_END_POLY[3];
       const b = BRICK_END_POLY[0];
       const n = { x: -0.84, z: -0.54 };
-      addLitWindows(scene, { a, b, nx: n.x, nz: n.z, y: G + 2.7, height: 3.6, count: 2, material: mats.glowWarm, margin: 0.8, offset: 0.12, aspect: 1.25, name: 'brick-end-nw-window' });
-      addGardenSign(ctx, 'brickEnd', 3.6, 0.95, (a.x + b.x) / 2 + n.x * 0.3, G + 6.3, (a.z + b.z) / 2 + n.z * 0.3, Math.atan2(n.x, n.z));
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz);
+      const tx = dx / len;
+      const tz = dz / len;
+      const faceRot = Math.atan2(n.x, n.z);
+      const margin = 0.8;
+      const bay = (len - margin * 2) / 2;
+      addLitWindows(scene, { a, b, nx: n.x, nz: n.z, y: G + 2.55, height: 3.3, count: 2, material: mats.shop_wineShop, materials: [mats.shop_wineShop, mats.shop_record], margin, offset: 0.12, aspect: 1.25, name: 'brick-end-nw-window' });
+      addGardenSign(ctx, 'brickEnd', 3.6, 0.95, (a.x + b.x) / 2 + n.x * 0.3, G + 6.3, (a.z + b.z) / 2 + n.z * 0.3, faceRot);
+      // R8.19: 北西ファサードの扁平アーチ・要石・受石と玄関前の低い階段・植栽台
+      for (let i = 0; i < 2; i++) {
+        const d = margin + bay * (i + 0.5);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.15, 6, 20, Math.PI), mats.brickDark);
+        arch.position.set(a.x + tx * d + n.x * 0.16, G + 4.25, a.z + tz * d + n.z * 0.16);
+        arch.rotation.y = faceRot;
+        arch.scale.set(1, 0.34, 1);
+        arch.name = 'brick-end-nw-arch';
+        scene.add(arch);
+        addBox(scene, { material: mats.b5CreamTrim, cx: a.x + tx * d + n.x * 0.32, cz: a.z + tz * d + n.z * 0.32, sx: 0.34, sz: 0.32, y0: G + 4.78, y1: G + 5.08, rotY: faceRot, name: 'brick-end-nw-arch-keystone' });
+        for (const off of [-1.84, 1.84]) {
+          addBox(scene, { material: mats.b5CreamTrim, cx: a.x + tx * (d + off) + n.x * 0.28, cz: a.z + tz * (d + off) + n.z * 0.28, sx: 0.32, sz: 0.3, y0: G + 4.06, y1: G + 4.34, rotY: faceRot, name: 'brick-end-nw-arch-springer' });
+        }
+      }
+      {
+        const cd = len / 2;
+        const rot = -Math.atan2(tz, tx);
+        for (const [out, w, dep, h] of [[0.55, 4.4, 1.0, 0.28], [1.1, 4.7, 0.55, 0.18], [1.55, 4.9, 0.45, 0.09]] as [number, number, number, number][]) {
+          const px = a.x + tx * cd + n.x * out;
+          const pz = a.z + tz * cd + n.z * out;
+          addBox(scene, { material: mats.brick, cx: px, cz: pz, sx: w, sz: dep, y0: G, y1: G + h, rotY: rot, name: 'brick-end-nw-step' });
+          addBox(scene, { material: mats.b5CreamTrim, cx: px + n.x * (dep / 2 + 0.035), cz: pz + n.z * (dep / 2 + 0.035), sx: w + 0.06, sz: 0.1, y0: G + h - 0.04, y1: G + h + 0.02, rotY: rot, name: 'brick-end-nw-step-nosing' });
+        }
+        for (const t of [-2.75, 2.75]) {
+          const px = a.x + tx * (cd + t) + n.x * 0.9;
+          const pz = a.z + tz * (cd + t) + n.z * 0.9;
+          addBox(scene, { material: mats.b5RoseStone, cx: px, cz: pz, sx: 1.05, sz: 0.85, y0: G, y1: G + 0.58, rotY: rot, name: 'brick-end-nw-planter' });
+          addBox(scene, { material: mats.foliageLit, cx: px, cz: pz, sx: 0.86, sz: 0.66, y0: G + 0.58, y1: G + 1.02, rotY: rot, name: 'brick-end-nw-planter-hedge' });
+          const snow = new THREE.Mesh(new THREE.SphereGeometry(0.44, 8, 5), sharedSnowMat());
+          snow.scale.set(1.02, 0.2, 0.72);
+          snow.position.set(px, G + 1.06, pz);
+          snow.rotation.y = rot;
+          snow.name = 'brick-end-nw-planter-snow';
+          scene.add(snow);
+        }
+      }
     }
     const bl = new THREE.PointLight('#ffcb96', 420, 32, 1.45);
     bl.position.set(348.5 + 0.49 * 2.6, G + 4.4, 603.0 - 0.872 * 2.6);
