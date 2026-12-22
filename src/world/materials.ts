@@ -61,6 +61,8 @@ export interface WorldTextures {
   chateauWall: THREE.CanvasTexture;
   slateRoof: THREE.CanvasTexture;
   chateauWindow: THREE.CanvasTexture;
+  vaultSky: THREE.CanvasTexture;
+  vaultRoofSky: THREE.CanvasTexture;
   cityA: THREE.CanvasTexture;
   cityB: THREE.CanvasTexture;
   cityC: THREE.CanvasTexture;
@@ -324,6 +326,119 @@ export function createWorldTextures(): WorldTextures {
     ctx.fillRect(0, 0, w, 20);
   });
   chateauWindow.anisotropy = 8;
+  // R8.17: 大屋根ガラス用の夜空のみの環境マップ（街の窓明かりやビルのシルエットを映さない）
+  const vaultSky = makeCanvasTexture(1024, 512, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#030919');
+    g.addColorStop(0.24, '#071735');
+    g.addColorStop(0.42, '#102b58');
+    g.addColorStop(0.5, '#284a77');
+    g.addColorStop(0.55, '#3a425b');
+    g.addColorStop(0.64, '#171a28');
+    g.addColorStop(1, '#05070c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // 地平線のうっすらした暖色の照り返し（街の明かりの雰囲気だけを残し、建物は描かない）
+    const hg = ctx.createLinearGradient(0, h * 0.44, 0, h * 0.62);
+    hg.addColorStop(0, 'rgba(255,170,100,0)');
+    hg.addColorStop(0.42, 'rgba(255,175,105,0.12)');
+    hg.addColorStop(1, 'rgba(255,150,80,0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, h * 0.44, w, h * 0.18);
+    const rng = createRng(8617);
+    // 星（天頂〜地平線の上側）
+    for (let i = 0; i < 300; i++) {
+      const x = rng.range(0, w);
+      const y = rng.range(0, h * 0.46);
+      const a = rng.range(0.16, 0.78);
+      ctx.fillStyle = `rgba(220,232,255,${a.toFixed(3)})`;
+      const r = rng.range(0.6, 1.7);
+      ctx.fillRect(x, y, r, r);
+    }
+    // 月の青白い光（やわらかなグロー）
+    const mx = w * 0.76;
+    const my = h * 0.26;
+    const mg = ctx.createRadialGradient(mx, my, 3, mx, my, 125);
+    mg.addColorStop(0, 'rgba(238,245,255,0.9)');
+    mg.addColorStop(0.12, 'rgba(214,230,255,0.45)');
+    mg.addColorStop(0.42, 'rgba(140,176,236,0.16)');
+    mg.addColorStop(1, 'rgba(90,130,210,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(mx - 135, my - 135, 270, 270);
+    const moon = ctx.createRadialGradient(mx, my, 1, mx, my, 22);
+    moon.addColorStop(0, 'rgba(250,252,255,0.95)');
+    moon.addColorStop(0.55, 'rgba(225,236,255,0.72)');
+    moon.addColorStop(1, 'rgba(190,215,255,0)');
+    ctx.fillStyle = moon;
+    ctx.fillRect(mx - 24, my - 24, 48, 48);
+    // うっすらした雲の帯
+    const clouds = ctx.createLinearGradient(0, h * 0.34, 0, h * 0.52);
+    clouds.addColorStop(0, 'rgba(110,140,200,0)');
+    clouds.addColorStop(0.5, 'rgba(120,150,210,0.09)');
+    clouds.addColorStop(1, 'rgba(110,140,200,0)');
+    ctx.fillStyle = clouds;
+    for (let i = 0; i < 7; i++) {
+      const y = h * (0.34 + i * 0.025);
+      ctx.fillRect(0, y + rng.range(-4, 4), w, rng.range(10, 24));
+    }
+  });
+  vaultSky.anisotropy = 8;
+  // R8.17: 大屋根の内側から見える夜空の下地（グラデーション＋星＋淡い天の川。ビルは描かない）
+  const vaultRoofSky = makeCanvasTexture(1024, 512, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#25527f');
+    g.addColorStop(0.16, '#173a66');
+    g.addColorStop(0.42, '#0a1d40');
+    g.addColorStop(0.5, '#061634');
+    g.addColorStop(0.58, '#0a1d40');
+    g.addColorStop(0.84, '#173a66');
+    g.addColorStop(1, '#25527f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // 天頂の青み
+    const zenith = ctx.createRadialGradient(w * 0.52, h * 0.46, 12, w * 0.52, h * 0.46, w * 0.55);
+    zenith.addColorStop(0, 'rgba(44,100,166,0.34)');
+    zenith.addColorStop(0.5, 'rgba(24,58,110,0.14)');
+    zenith.addColorStop(1, 'rgba(8,20,44,0)');
+    ctx.fillStyle = zenith;
+    ctx.fillRect(0, 0, w, h);
+    // 天の川風の淡い帯
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.rotate(-0.42);
+    const band = ctx.createLinearGradient(0, -90, 0, 90);
+    band.addColorStop(0, 'rgba(120,160,220,0)');
+    band.addColorStop(0.5, 'rgba(120,160,220,0.11)');
+    band.addColorStop(1, 'rgba(120,160,220,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(-w * 0.9, -90, w * 1.8, 180);
+    ctx.restore();
+    const rng = createRng(8618);
+    for (let i = 0; i < 480; i++) {
+      const x = rng.range(0, w);
+      const y = rng.range(0, h);
+      const a = rng.range(0.18, 0.85);
+      ctx.fillStyle = `rgba(228,238,255,${a.toFixed(3)})`;
+      const r = rng.range(0.6, 1.8);
+      ctx.fillRect(x, y, r, r);
+      if (i % 37 === 0) {
+        ctx.fillStyle = 'rgba(230,240,255,0.16)';
+        ctx.fillRect(x - 2, y, r + 4, 1);
+        ctx.fillRect(x, y - 2, 1, r + 4);
+      }
+    }
+    // 小さな月の光（左右に1つずつ。u をクランプして使うため単発で見える）
+    const mx = w * 0.3;
+    const my = h * 0.36;
+    const mg = ctx.createRadialGradient(mx, my, 2, mx, my, 78);
+    mg.addColorStop(0, 'rgba(236,244,255,0.88)');
+    mg.addColorStop(0.12, 'rgba(208,226,255,0.4)');
+    mg.addColorStop(0.5, 'rgba(130,170,230,0.14)');
+    mg.addColorStop(1, 'rgba(90,130,210,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(mx - 82, my - 82, 164, 164);
+  });
+  vaultRoofSky.anisotropy = 8;
   const headquartersFacade = makeHeadquartersFacadeTexture();
   const cityA = makeCityBlockTexture(501, 0.42, '#101624');
   const cityB = makeCityBlockTexture(502, 0.38, '#131a28');
@@ -418,6 +533,8 @@ export function createWorldTextures(): WorldTextures {
     chateauWall,
     slateRoof,
     chateauWindow,
+    vaultSky,
+    vaultRoofSky,
     cityA,
     cityB,
     cityC,

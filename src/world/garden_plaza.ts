@@ -119,12 +119,16 @@ function createVaultGlassMaterial(
         vec3 env = sampleEnv(R);
         float cosT = clamp(dot(N, V), 0.0, 1.0);
         float fres = 0.035 + 0.965 * pow(1.0 - cosT, 5.0);
-        vec3 body = uTint * mix(0.65, 1.25, lum);
-        float trans = clamp(uOpacity + dirt * 0.12 + fres * 0.14, 0.12, 0.62);
-        vec3 refl = env * (0.42 + 0.9 * fres) * mix(1.0, 0.82, dirt) * uReflect;
-        refl += vec3(0.22, 0.27, 0.32) * frost * 0.55;
+        // 上空ほど明るい青空が透けるよう、ガラス本体の色に高さ方向のグラデーションを付ける
+        float skyT = clamp((vWorldPos.y - 18.5) / 11.0, 0.0, 1.0);
+        vec3 body = uTint * mix(0.7, 1.16, lum) * mix(0.84, 1.2, skyT);
+        float trans = clamp(uOpacity + dirt * 0.08 + fres * 0.1, 0.16, 0.86);
+        vec3 refl = env * (0.28 + 0.62 * fres) * mix(1.0, 0.84, dirt) * uReflect;
+        refl += vec3(0.16, 0.22, 0.28) * frost * 0.5;
+        // 空の青をうっすら乗せる（街の窓の映り込みに頼らない透明感）
+        refl += vec3(0.1, 0.19, 0.27) * (0.22 + 0.4 * skyT) * (0.35 + 0.65 * fres);
         vec3 H = normalize(V + normalize(vec3(-0.35, 0.85, 0.38)));
-        refl += vec3(0.52, 0.64, 0.82) * pow(max(dot(n2, H), 0.0), 160.0) * 0.45;
+        refl += vec3(0.52, 0.64, 0.82) * pow(max(dot(n2, H), 0.0), 160.0) * 0.32;
         vec3 col = body * trans + refl;
         gl_FragColor = vec4(col, trans);
       }
@@ -525,8 +529,8 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   // ============================================================
   // ガラスの大屋根（半楕円のバレルヴォールト）と鉄骨のリブ
   // ============================================================
-  const archSegs = 18;
-  const lenSegs = 12;
+  const archSegs = 22;
+  const lenSegs = 14;
   {
     // ガラス面
     const positions: number[] = [];
@@ -556,13 +560,50 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const glassMat = createVaultGlassMaterial(tex.nightEnv, tex.vaultGlass, '#2b5662', 1.0, 0.3);
+    const glassMat = createVaultGlassMaterial(tex.vaultSky, tex.vaultGlass, '#2f707f', 0.42, 0.46);
     const vault = new THREE.Mesh(geo, glassMat);
     vault.name = 'center-plaza-vault-glass';
     scene.add(vault);
+
+    // R8.17: ガラスのすぐ外側に夜空の下地を敷き、背景のビル窓が屋根いっぱいに透けて見える
+    // 「密閉トンネル」感をなくす（端の開口はふさがない）。
+    {
+      const skyPos: number[] = [];
+      const skyUvs: number[] = [];
+      const skyIdx: number[] = [];
+      const skyRows = archSegs + 1;
+      const skyLen = lenSegs + 2;
+      for (let i = 0; i <= skyLen; i++) {
+        const s = (i / skyLen) * vaultLen;
+        for (let j = 0; j <= archSegs; j++) {
+          const t = (-HALF_W + (j / archSegs) * HALF_W * 2) * 1.012;
+          const y = archY(t) + 0.24;
+          skyPos.push(M_NW.x + axis.x * s + qn.x * t, y, M_NW.z + axis.z * s + qn.z * t);
+          skyUvs.push(s / vaultLen, j / archSegs);
+        }
+      }
+      for (let i = 0; i < skyLen; i++) {
+        for (let j = 0; j < archSegs; j++) {
+          const a = i * skyRows + j;
+          const b = a + 1;
+          const c = a + skyRows;
+          const d = c + 1;
+          skyIdx.push(a, c, b, b, c, d);
+        }
+      }
+      const skyGeo = new THREE.BufferGeometry();
+      skyGeo.setAttribute('position', new THREE.Float32BufferAttribute(skyPos, 3));
+      skyGeo.setAttribute('uv', new THREE.Float32BufferAttribute(skyUvs, 2));
+      skyGeo.setIndex(skyIdx);
+      skyGeo.computeVertexNormals();
+      const skyMat = new THREE.MeshBasicMaterial({ map: tex.vaultRoofSky, side: THREE.DoubleSide, fog: false });
+      const skyLining = new THREE.Mesh(skyGeo, skyMat);
+      skyLining.name = 'center-plaza-vault-sky-lining';
+      scene.add(skyLining);
+    }
   }
   // 鉄骨のリブ（アーチ）とパーテン（縦のつなぎ材）
-  const ribMat = new THREE.MeshStandardMaterial({ color: '#275245', roughness: 0.45, metalness: 0.55, emissive: '#14342b', emissiveIntensity: 0.55 });
+  const ribMat = new THREE.MeshStandardMaterial({ color: '#1f4a3e', roughness: 0.42, metalness: 0.55, emissive: '#12352c', emissiveIntensity: 0.5 });
   {
     // 2 点間を結ぶ角材（ローカル X 軸を線分方向へクォータニオンで合わせる）。リブとパーテンで共用
     const fromX = new THREE.Vector3(1, 0, 0);
@@ -579,7 +620,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       mesh.name = name;
       scene.add(mesh);
     };
-    const ribCount = 10;
+    const ribCount = 12;
     for (let i = 0; i < ribCount; i++) {
       const s = (i / (ribCount - 1)) * vaultLen;
       for (let j = 0; j < archSegs; j++) {
@@ -609,8 +650,10 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         );
       }
     }
-    // 縦のつなぎ材（5 本のパーテン。アーチに沿って分割した弦でつなぐ）
-    for (const frac of [-0.82, -0.5, 0, 0.5, 0.82]) {
+    // 縦のつなぎ材（パーリン）。R8.17 で本数を増やし、参考写真の細かいガラス格子に寄せる
+    const mainPurlinFracs = [-0.88, -0.72, -0.54, -0.36, -0.18, 0, 0.18, 0.36, 0.54, 0.72, 0.88];
+    const thinPurlinFracs = [-0.81, -0.63, -0.45, -0.27, -0.09, 0.09, 0.27, 0.45, 0.63, 0.81];
+    for (const frac of mainPurlinFracs) {
       const t = frac * HALF_W;
       const y = archY(t) + 0.17;
       for (let i = 0; i < ribCount - 1; i++) {
@@ -619,12 +662,12 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         addChord(
           M_NW.x + axis.x * s0 + qn.x * t, y, M_NW.z + axis.z * s0 + qn.z * t,
           M_NW.x + axis.x * s1 + qn.x * t, y, M_NW.z + axis.z * s1 + qn.z * t,
-          0.22, 0.24, 'center-vault-purlin',
+          0.2, 0.24, 'center-vault-purlin',
         );
       }
     }
-    // R5: 中間の細いパーリン（ガラス面の格子を細かく）
-    for (const frac of [-0.66, -0.33, 0.33, 0.66]) {
+    // 中間の細いパーリン（ガラス面の格子をさらに細かく）
+    for (const frac of thinPurlinFracs) {
       const t = frac * HALF_W;
       const y = archY(t) + 0.12;
       for (let i = 0; i < ribCount - 1; i++) {
@@ -633,7 +676,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         addChord(
           M_NW.x + axis.x * s0 + qn.x * t, y, M_NW.z + axis.z * s0 + qn.z * t,
           M_NW.x + axis.x * s1 + qn.x * t, y, M_NW.z + axis.z * s1 + qn.z * t,
-          0.085, 0.1, 'center-vault-purlin-thin',
+          0.08, 0.1, 'center-vault-purlin-thin',
         );
       }
     }
@@ -655,8 +698,8 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     for (const frac of [-0.82, -0.5, 0, 0.5, 0.82]) {
       const t = frac * HALF_W;
       const y = archY(t) + 0.24;
-      for (let i = 0; i <= 44; i++) {
-        const s = (i / 44) * vaultLen;
+      for (let i = 0; i <= 48; i++) {
+        const s = (i / 48) * vaultLen;
         ctx.addGold(M_NW.x + axis.x * s + qn.x * t, y, M_NW.z + axis.z * s + qn.z * t);
         if (i % 8 === 0) ctx.addSparkle(M_NW.x + axis.x * s + qn.x * t, y + 0.04, M_NW.z + axis.z * s + qn.z * t);
       }
@@ -670,7 +713,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   }
 
   // ガラスの妻壁（北西端と南東端）: 中央に坂道 / スロープの入口開口を空けたアーチ壁
-  const glassEndMat = createVaultGlassMaterial(tex.nightEnv, tex.vaultGlass, '#315d68', 0.9, 0.26);
+  const glassEndMat = createVaultGlassMaterial(tex.vaultSky, tex.vaultGlass, '#2f707f', 0.4, 0.44);
   const addEndRib = (center: Vec2): void => {
     const wdir = { x: qn.x, z: qn.z };
     const segGeo = new THREE.BoxGeometry(1, 0.34, 0.5);
@@ -699,7 +742,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   const addEndWall = (center: Vec2, openHalf: number, openingBottom: number, openingTop: number): void => {
     const wdir = { x: qn.x, z: qn.z };
     const addPiece = (t0: number, t1: number, bottomAt: (t: number) => number): void => {
-      const steps = 18;
+      const steps = archSegs;
       const pos: number[] = [];
       const uvs: number[] = [];
       const idx: number[] = [];
