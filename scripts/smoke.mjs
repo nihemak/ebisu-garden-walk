@@ -317,21 +317,25 @@ async function main() {
     let lvE = await page.evaluate(() => window.__ew.getAudioLevels());
     check('センター広場 B1 に入ると屋内の環境音レイヤーが切り替わる', lvE.zone === 'E' && lvE.layerGains.indoor > 0.55 && lvE.layerGains.outdoor < 0.25, `indoor=${lvE.layerGains.indoor} outdoor=${lvE.layerGains.outdoor} crowd=${lvE.layerGains.crowd}`);
 
-    // サッポロ広場（Zone C）では噴水の環境音が中心になる
-    await page.evaluate(() => window.__ew.teleport(520, 430, 160, 0));
+    // サッポロ広場（Zone C）は大型噴水の撤去（R8.13）に合わせ、屋外＋広場の環境音へ切り替える
+    await page.evaluate(() => window.__ew.teleport(519, 449, 160, 0));
     // 固定待ち時間ではなく、レイヤーのクロスフェードが基準を満たすまで待つ（低フレームレート対策）
     await page
       .waitForFunction(
         () => {
           const lv = window.__ew.getAudioLevels();
-          return lv.zone === 'C' && lv.layerGains.fountain > 0.55 && lv.layerGains.indoor < 0.2;
+          return lv.zone === 'C' && lv.layerGains.outdoor > 0.65 && lv.layerGains.fountain < 0.1 && lv.layerGains.indoor < 0.2;
         },
         null,
         { timeout: 6000 },
       )
       .catch(() => {});
     const lvC = await page.evaluate(() => window.__ew.getAudioLevels());
-    check('サッポロ広場では噴水の環境音レイヤーが切り替わる', lvC.zone === 'C' && lvC.layerGains.fountain > 0.55 && lvC.layerGains.indoor < 0.2, `fountain=${lvC.layerGains.fountain} indoor=${lvC.layerGains.indoor}`);
+    check(
+      'サッポロ広場では屋外と広場の環境音レイヤーに切り替わる（噴水音はオフ）',
+      lvC.zone === 'C' && lvC.layerGains.outdoor > 0.65 && lvC.layerGains.fountain < 0.1 && lvC.layerGains.indoor < 0.2,
+      `outdoor=${lvC.layerGains.outdoor} crowd=${lvC.layerGains.crowd} fountain=${lvC.layerGains.fountain} indoor=${lvC.layerGains.indoor}`,
+    );
     check('エリアで BGM の編成が変わる（センター広場 B1 = gallery / サッポロ広場 = promenade）', lvE.bgmStyle === 'gallery' && lvC.bgmStyle === 'promenade', `center=${lvE.bgmStyle} sapporo=${lvC.bgmStyle}`);
 
     // センター広場 B1 の屋外を見るため、以降のテストは屋外へ戻す

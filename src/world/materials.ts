@@ -22,6 +22,7 @@ import {
   makeCarpetNormal,
   makeNightEnvironmentTexture,
   makeDuskEnvironmentTexture,
+  makeHeadquartersFacadeTexture,
 } from './textures';
 
 export interface WorldTextures {
@@ -52,6 +53,7 @@ export interface WorldTextures {
   terrace2Facade: THREE.CanvasTexture;
   brickFacade: THREE.CanvasTexture;
   brickFacadeDark: THREE.CanvasTexture;
+  headquartersFacade: THREE.CanvasTexture;
   glassFacade: THREE.CanvasTexture;
   museumFacade: THREE.CanvasTexture;
   hallFacade: THREE.CanvasTexture;
@@ -237,6 +239,7 @@ export function createWorldTextures(): WorldTextures {
       ctx.stroke();
     }
   });
+  const headquartersFacade = makeHeadquartersFacadeTexture();
   const cityA = makeCityBlockTexture(501, 0.42, '#101624');
   const cityB = makeCityBlockTexture(502, 0.38, '#131a28');
   const cityC = makeCityBlockTexture(503, 0.5, '#0e1420');
@@ -255,6 +258,8 @@ export function createWorldTextures(): WorldTextures {
     photoGallery: { text: 'PHOTO GALLERY', sub: '写真美術館', bg: '#1b222c', fg: '#e8eff7', accent: '#a8c1d8' },
     brickEnd: { text: 'BRICK END', sub: 'RESTAURANT & BAR', bg: '#2c1814', fg: '#ffe2b4', accent: '#dc9a63' },
     brewery: { text: 'BREWERY', sub: '醸造所・ミュージアム', bg: '#2a1914', fg: '#ffe0b0', accent: '#d99b5c' },
+    // R8.13: サッポロ本社の屋上に載せる創作サイン（実在ロゴ・実在社名は使わない）
+    gardenBrewery: { text: 'GARDEN BREWERY', sub: 'ビールと庭の博物館', bg: '#2a1a14', fg: '#ffe6bc', accent: '#d7a463', w: 1024, h: 192, font: "700 64px Georgia, 'Times New Roman', serif" },
     towerLobby: { text: 'TOWER LOBBY', sub: 'タワー1階', bg: '#1d232c', fg: '#f2ead9', accent: '#cbb78d' },
     platanus: { text: 'PLATANUS STREET', sub: 'プラタナス通り', bg: '#251c15', fg: '#ffe7be', accent: '#e5bd7e' },
     chateauPlaza: { text: 'CHATEAU PLAZA', sub: 'シャトー広場', bg: '#2a2118', fg: '#fff1d6', accent: '#e6c58d' },
@@ -321,6 +326,7 @@ export function createWorldTextures(): WorldTextures {
     terrace2Facade,
     brickFacade,
     brickFacadeDark,
+    headquartersFacade,
     glassFacade,
     museumFacade,
     hallFacade,
@@ -404,6 +410,7 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     terrace2Facade: get('terrace2Facade', () => new THREE.MeshBasicMaterial({ map: tex.terrace2Facade })),
     brickFacade: get('brickFacade', () => new THREE.MeshBasicMaterial({ map: tex.brickFacade })),
     brickFacadeDark: get('brickFacadeDark', () => new THREE.MeshBasicMaterial({ map: tex.brickFacadeDark })),
+    headquartersFacade: get('headquartersFacade', () => new THREE.MeshBasicMaterial({ map: tex.headquartersFacade })),
     glassFacade: get('glassFacade', () => new THREE.MeshBasicMaterial({ map: tex.glassFacade })),
     museumFacade: get('museumFacade', () => new THREE.MeshBasicMaterial({ map: tex.museumFacade })),
     hallFacade: get('hallFacade', () => new THREE.MeshBasicMaterial({ map: tex.hallFacade })),

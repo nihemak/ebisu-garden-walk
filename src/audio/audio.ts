@@ -38,7 +38,8 @@ export type BgmStyle = 'festive' | 'promenade' | 'gallery' | 'musicbox' | 'lobby
 const LAYER_TARGETS: Record<ZoneId, Partial<Record<LayerKey, number>>> = {
   A: { outdoor: 0.85, crowd: 0.25 },
   B: { outdoor: 0.55, crowd: 0.9, fountain: 0.12 },
-  C: { outdoor: 0.8, crowd: 0.45, fountain: 1.0 },
+  // R8.13: サッポロ広場の大型噴水を撤去し、屋外＋広場の環境音へ（水音レイヤーはオフ）
+  C: { outdoor: 0.85, crowd: 0.55, fountain: 0.0 },
   D: { outdoor: 0.82, crowd: 0.2 },
   E: { indoor: 0.92, crowd: 0.55, fountain: 0.28 },
   F: { outdoor: 0.78, crowd: 0.55, fountain: 0.32 },
@@ -604,7 +605,7 @@ export class AudioEngine {
       air.start();
     });
 
-    // 噴水の水音（サッポロ広場・センター広場など。高域のシャーを避け、低めの帯域に抑える）
+    // 水音の環境音（時計広場・センター広場など。高域のシャーを避け、低めの帯域に抑える）
     mkLayer('fountain', (out) => {
       const water = this.makeLoopSource(ctx, this.pinkBuffer);
       const bp = ctx.createBiquadFilter();

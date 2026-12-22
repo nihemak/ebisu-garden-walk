@@ -234,7 +234,7 @@ export const SAPPORO_HQ_POLY: Vec2[] = [
   { x: 448.7, z: 448.8 },
 ];
 
-/** サッポロ広場（本社ビルの北〜北東。芝生と半円の噴水） */
+/** サッポロ広場（本社ビルの北〜北東。レンガ舗装・彫刻・植栽帯） */
 export const SAPPO_SQUARE = { xMin: 438, xMax: 540, zMin: 398, zMax: 468 };
 
 /**
@@ -721,7 +721,7 @@ export function areaInfoAt(x: number, z: number, y: number): AreaInfo {
 
   // サッポロ広場・本社／ブリュワリー → Zone C
   if (x >= SAPPO_SQUARE.xMin && x <= SAPPO_SQUARE.xMax && z >= SAPPO_SQUARE.zMin && z <= SAPPO_SQUARE.zMax) {
-    return { zone: 'C', name: 'サッポロ広場', sub: '芝生と噴水' };
+    return { zone: 'C', name: 'サッポロ広場', sub: 'レンガの広場と彫刻' };
   }
 
   // ガーデンテラス弐番館・シネマ前／シャトー広場 → Zone F
