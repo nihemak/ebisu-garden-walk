@@ -272,8 +272,11 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       { x: 592, z: 438, w: 26, d: 24, h: 40, mat: 'cityB', rotY: 0.35 },
       { x: 636, z: 378, w: 30, d: 28, h: 56, mat: 'cityA', rotY: 0.2 },
       { x: 560, z: 356, w: 24, d: 24, h: 34, mat: 'cityC', rotY: 0.1 },
-      // R8.12: 時計広場の北西側は暗い高層ビルではなく、黄土色の低層商業棟と青緑のガラスアーチを
-      // garden_approach.ts 側で専用に描くため、この 2 棟（(322,380)・(278,350)）は撤去した。
+      // R8.14: 時計広場の北西背景に置いていた疑似の黄土色商業棟＋ガラスアーチを撤去したため、
+      // 北西側の背景を汎用の街並み（元の 2 棟）に戻す。黄土色の建物とガラス屋根は本来の
+      // センター広場・センタープラザ側（実座標）で別途扱う。
+      { x: 322, z: 380, w: 26, d: 26, h: 26, mat: 'cityC', rotY: -0.15 },
+      { x: 278, z: 350, w: 24, d: 24, h: 22, mat: 'cityB', rotY: 0.0 },
     ];
     // 背景用の専用マテリアル（低画質では非表示にするため cityA/B と屋上設備のマテリアルを複製して lowHide を付ける）
     const bgMatA = markLowHide((mats.cityA as THREE.MeshBasicMaterial).clone());

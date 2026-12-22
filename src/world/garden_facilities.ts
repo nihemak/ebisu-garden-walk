@@ -17,7 +17,7 @@ import {
 } from './layout';
 import type { GardenProps } from './garden_common';
 import { addGardenSign, createPlaneMat } from './garden_common';
-import { addBlock, addFacadeBlock, addLitWindows, addLightPool, addPolygonColliders, addPrism, makeFacadeMat, polyCenter, sharedMat, sharedSnowMat } from './garden_util';
+import { addBlock, addChordBox, addFacadeBlock, addLitWindows, addLightPool, addPolygonColliders, addPrism, makeFacadeMat, polyCenter, sharedMat, sharedSnowMat } from './garden_util';
 import { createRng } from './rng';
 
 const G = GARDEN_Y;
@@ -252,107 +252,574 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
   }
 
   // ============================================================
-  // ブルーノート・プレイス（ライブ・ダイニング。2 階建て・暖色の店先）
+  // ブルーノート・プレイス（旧ビヤステーション恵比寿。時計広場に面する赤レンガの歴史的ファサード）
   // ============================================================
   {
-    const side = makeFacadeMat(tex.brickFacadeDark, { tint: '#ffe7d2' });
-    addPrism(scene, { pts: BLUE_NOTE_POLY, y0: G, y1: G + 9.6, side, top: mats.roofDark, uScale: 16, uvScale: [1.35, 0.95], name: 'blue-note-place' });
+    const bnA = BLUE_NOTE_POLY[0];
+    const bnB = BLUE_NOTE_POLY[1];
+    const dx = bnB.x - bnA.x;
+    const dz = bnB.z - bnA.z;
+    const len = Math.hypot(dx, dz);
+    const tx = dx / len;
+    const tz = dz / len;
+    const nx = tz;
+    const nz = -tx;
+    const nRot = Math.atan2(nx, nz);
+    const faceRot = -Math.atan2(tz, tx);
+    const bnAt = (d: number, out: number): { x: number; z: number } => ({ x: bnA.x + tx * d + nx * out, z: bnA.z + tz * d + nz * out });
+
+    const brickTex = tex.brickWall.clone();
+    brickTex.wrapS = THREE.RepeatWrapping;
+    brickTex.wrapT = THREE.RepeatWrapping;
+    brickTex.needsUpdate = true;
+    const brickMat = sharedMat('blueNoteBrickWall', () =>
+      new THREE.MeshStandardMaterial({
+        map: brickTex,
+        color: '#ffd4bd',
+        roughness: 0.9,
+        emissive: '#552919',
+        emissiveIntensity: 0.44,
+        side: THREE.DoubleSide,
+      }),
+    ) as THREE.Material;
+    const stoneTrim = sharedMat('blueNoteStoneTrim', () =>
+      new THREE.MeshStandardMaterial({ color: '#d9c9ad', roughness: 0.76, metalness: 0.03, emissive: '#4a3c28', emissiveIntensity: 0.3 }),
+    ) as THREE.Material;
+    const roofSlate = sharedMat('blueNoteRoofSlate', () =>
+      new THREE.MeshStandardMaterial({
+        color: '#3b4b57',
+        roughness: 0.56,
+        metalness: 0.26,
+        emissive: '#1b2832',
+        emissiveIntensity: 0.36,
+        side: THREE.DoubleSide,
+      }),
+    ) as THREE.Material;
+    const frameMat = sharedMat('blueNoteFrame', () =>
+      new THREE.MeshStandardMaterial({ color: '#43545e', roughness: 0.46, metalness: 0.38, emissive: '#1f303a', emissiveIntensity: 0.35 }),
+    ) as THREE.Material;
+    const gableBrickMat = sharedMat('blueNoteGableBrick', () =>
+      new THREE.MeshStandardMaterial({ color: '#874936', roughness: 0.86, metalness: 0.03, emissive: '#4c2719', emissiveIntensity: 0.4 }),
+    ) as THREE.Material;
+    const towerBrickTex = tex.brickWall.clone();
+    towerBrickTex.wrapS = THREE.RepeatWrapping;
+    towerBrickTex.wrapT = THREE.RepeatWrapping;
+    towerBrickTex.repeat.set(2.2, 8.0);
+    towerBrickTex.needsUpdate = true;
+    const towerBrickMat = sharedMat('blueNoteTowerBrick', () =>
+      new THREE.MeshStandardMaterial({
+        map: towerBrickTex,
+        color: '#ffd4bd',
+        roughness: 0.9,
+        emissive: '#552919',
+        emissiveIntensity: 0.44,
+      }),
+    ) as THREE.Material;
+    const drumBrickMat = sharedMat('blueNoteDrumBrick', () =>
+      new THREE.MeshStandardMaterial({ color: '#844936', roughness: 0.86, metalness: 0.03, emissive: '#4b2619', emissiveIntensity: 0.4 }),
+    ) as THREE.Material;
+
+    // 本体（以前の 9.6m から 11.2m へ。外形・当たり判定は従来のまま）
+    addPrism(scene, { pts: BLUE_NOTE_POLY, y0: G, y1: G + 11.2, side: brickMat, top: mats.roofDark, uScale: 2.0, uvScale: [1, 5.2], name: 'blue-note-place' });
     addPolygonColliders(collision, BLUE_NOTE_POLY, 'blue-note-place');
-    // 屋根の銅板風のアクセントと採光
-    const c = polyCenter(BLUE_NOTE_POLY);
-    addBlock(scene, { cx: c.x, cz: c.z, sx: 16, sz: 11, y0: G + 9.6, y1: G + 11.0, rotY: -Math.PI / 4 + 0.1, material: sharedMat('roofCopperGreen', () => new THREE.MeshStandardMaterial({ color: '#315a4a', roughness: 0.5, metalness: 0.45, emissive: '#16382c', emissiveIntensity: 0.45 })), name: 'blue-note-roof' });
-    // 北東のファサード（時計広場向き）: 店先 + 大きなサイン + テラス
+
+    const bnBox = (material: THREE.Material, d: number, y0: number, out: number, w: number, h: number, depth: number, name: string): void => {
+      const p = bnAt(d, out);
+      addBox(scene, { material, cx: p.x, cz: p.z, sx: w, sy: h, sz: depth, y0, y1: y0 + h, rotY: faceRot, name });
+    };
+
+    const addPolyMesh = (points: [number, number, number][], material: THREE.Material, name: string): void => {
+      const geo = new THREE.BufferGeometry();
+      const pos: number[] = [];
+      const idx: number[] = [];
+      for (const p of points) pos.push(p[0], p[1], p[2]);
+      for (let i = 1; i < points.length - 1; i++) idx.push(0, i, i + 1);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((points.length) * 2).fill(0), 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.name = name;
+      scene.add(mesh);
+    };
+
+    // アーチ窓を 1 つ作る（ガラス、半円欄間、石の枠・迫り石、桟）。青年会館風の赤レンガと青灰色の建具。
+    const addStationArch = (
+      cx: number,
+      cz: number,
+      txv: number,
+      tzv: number,
+      nxv: number,
+      nzv: number,
+      yBottom: number,
+      w: number,
+      hRect: number,
+      glassMat: THREE.Material,
+      name: string,
+    ): void => {
+      const rot = Math.atan2(nxv, nzv);
+      const boxRot = -Math.atan2(tzv, txv);
+      const r = w / 2;
+      addPlane(scene, glassMat, w, hRect, cx + nxv * 0.06, yBottom + hRect / 2, cz + nzv * 0.06, rot, 0, `${name}-glass`);
+      const fan = new THREE.Mesh(new THREE.CircleGeometry(r, 20, 0, Math.PI), glassMat);
+      fan.position.set(cx + nxv * 0.06, yBottom + hRect, cz + nzv * 0.06);
+      fan.rotation.y = rot;
+      fan.renderOrder = 1;
+      fan.name = `${name}-fanlight`;
+      scene.add(fan);
+      // 石の左右枠・窓台・半円アーチ・迫り石
+      for (const side of [-1, 1]) {
+        addBox(scene, {
+          material: stoneTrim,
+          cx: cx + txv * side * (r + 0.1) + nxv * 0.15,
+          cz: cz + tzv * side * (r + 0.1) + nzv * 0.15,
+          sx: 0.2,
+          sy: hRect + 0.14,
+          sz: 0.25,
+          y0: yBottom - 0.04,
+          y1: yBottom + hRect + 0.1,
+          rotY: boxRot,
+          name: `${name}-jamb`,
+        });
+      }
+      addBox(scene, {
+        material: stoneTrim,
+        cx: cx + nxv * 0.13,
+        cz: cz + nzv * 0.13,
+        sx: w + 0.5,
+        sy: 0.15,
+        sz: 0.3,
+        y0: yBottom - 0.14,
+        y1: yBottom + 0.01,
+        rotY: boxRot,
+        name: `${name}-sill`,
+      });
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(r + 0.07, 0.09, 6, 18, Math.PI), stoneTrim);
+      arch.position.set(cx + nxv * 0.16, yBottom + hRect, cz + nzv * 0.16);
+      arch.rotation.y = rot;
+      arch.name = `${name}-arch`;
+      scene.add(arch);
+      addBox(scene, {
+        material: stoneTrim,
+        cx: cx + nxv * 0.19,
+        cz: cz + nzv * 0.19,
+        sx: 0.26,
+        sy: 0.28,
+        sz: 0.22,
+        y0: yBottom + hRect + r - 0.02,
+        y1: yBottom + hRect + r + 0.26,
+        rotY: boxRot,
+        name: `${name}-keystone`,
+      });
+      // 青灰色の建具（縦桟・横桟）
+      addBox(scene, {
+        material: frameMat,
+        cx: cx + nxv * 0.085,
+        cz: cz + nzv * 0.085,
+        sx: 0.055,
+        sy: hRect,
+        sz: 0.05,
+        y0: yBottom,
+        y1: yBottom + hRect,
+        rotY: boxRot,
+        name: `${name}-mullion`,
+      });
+      addBox(scene, {
+        material: frameMat,
+        cx: cx + nxv * 0.085,
+        cz: cz + nzv * 0.085,
+        sx: w,
+        sy: 0.055,
+        sz: 0.05,
+        y0: yBottom + hRect * 0.62,
+        y1: yBottom + hRect * 0.62 + 0.055,
+        rotY: boxRot,
+        name: `${name}-transom`,
+      });
+    };
+
+    // 基壇・石の帯・コーニス
+    bnBox(mats.stoneDark, len / 2, G, 0.08, len + 0.3, 0.78, 0.36, 'blue-note-plinth');
+    bnBox(stoneTrim, len / 2, G + 5.5, 0.06, len + 0.2, 0.2, 0.26, 'blue-note-belt');
+    bnBox(stoneTrim, len / 2, G + 10.72, 0.08, len + 0.4, 0.46, 0.5, 'blue-note-cornice');
+
+    // 中央の大アーチ入口（暖色のガラス扉＋半円欄間）
     {
-      const a = BLUE_NOTE_POLY[0];
-      const b = BLUE_NOTE_POLY[1];
-      const nx = 0.707;
-      const nz = -0.707;
-      const shopMats = [mats.shop_record, mats.shop_wineShop, mats.shop_lumi];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const len = Math.hypot(dx, dz);
-      const tx = dx / len;
-      const tz = dz / len;
-      const margin = 1.4;
-      const bay = (len - margin * 2) / shopMats.length;
-      for (let i = 0; i < shopMats.length; i++) {
-        const d = margin + bay * (i + 0.5);
-        addPlane(scene, shopMats[i], bay * 0.82, 3.9, a.x + tx * d + nx * 0.1, G + 2.75, a.z + tz * d + nz * 0.1, Math.atan2(nx, nz), 0, 'blue-note-shopfront');
+      const cD = len / 2;
+      const c = bnAt(cD, 0);
+      const yBottom = G + 0.85;
+      const w = 5.0;
+      const hRect = 3.8;
+      addPlane(scene, mats.windowWarm, w, hRect, c.x + nx * 0.06, yBottom + hRect / 2, c.z + nz * 0.06, nRot, 0, 'blue-note-entrance-doors');
+      const fan = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 24, 0, Math.PI), mats.glowWarm);
+      fan.position.set(c.x + nx * 0.06, yBottom + hRect, c.z + nz * 0.06);
+      fan.rotation.y = nRot;
+      fan.name = 'blue-note-entrance-fanlight';
+      scene.add(fan);
+      // 石のアーチ枠
+      for (const side of [-1, 1]) {
+        addBox(scene, {
+          material: stoneTrim,
+          cx: c.x + tx * side * (w / 2 + 0.14) + nx * 0.15,
+          cz: c.z + tz * side * (w / 2 + 0.14) + nz * 0.15,
+          sx: 0.3,
+          sy: hRect + 0.2,
+          sz: 0.42,
+          y0: yBottom - 0.08,
+          y1: yBottom + hRect + 0.12,
+          rotY: faceRot,
+          name: 'blue-note-entrance-jamb',
+        });
       }
-      // R5: ファサードの柱・胴長押・庇・窓台の植栽（空白の壁をなくす）
-      {
-        const facadeRot = Math.atan2(-tz, tx);
-        const trimMat = sharedMat('blueNoteTrim', () =>
-          new THREE.MeshStandardMaterial({ color: '#c8b28d', roughness: 0.78, emissive: '#463626', emissiveIntensity: 0.26 }),
-        ) as THREE.Material;
-        // 店先の間の付柱（4 本）
-        for (let i = 0; i <= 3; i++) {
-          const d = margin + bay * i;
-          if (i === 0) continue;
-          addBox(scene, { material: mats.woodDark, cx: a.x + tx * d + nx * 0.16, cz: a.z + tz * d + nz * 0.16, sx: 0.24, sy: 0.28, sz: 0.3, y0: G + 0.9, y1: G + 4.6, rotY: facadeRot, name: 'blue-note-pilaster' });
-        }
-        // 店先の上のマリオン（連続した木調の帯）
-        addBox(scene, { material: mats.woodDark, cx: a.x + dx * 0.5 + nx * 0.24, cz: a.z + dz * 0.5 + nz * 0.24, sx: len - margin * 2 + 0.4, sy: 0.24, sz: 0.32, y0: G + 4.55, y1: G + 4.79, rotY: facadeRot, name: 'blue-note-shop-lintel' });
-        // 屋根まわりのコーニス（銅屋根の下の石の帯）
-        addBox(scene, { material: trimMat, cx: a.x + dx * 0.5 + nx * 0.22, cz: a.z + dz * 0.5 + nz * 0.22, sx: len + 0.3, sy: 0.24, sz: 0.52, y0: G + 9.26, y1: G + 9.5, rotY: facadeRot, name: 'blue-note-cornice' });
-        // 腰の石の帯（地面からの立上がり）
-        addBox(scene, { material: mats.stoneDark, cx: a.x + dx * 0.5 + nx * 0.12, cz: a.z + dz * 0.5 + nz * 0.12, sx: len + 0.1, sy: 0.62, sz: 0.32, y0: G, y1: G + 0.62, rotY: facadeRot, name: 'blue-note-plinth' });
-        // 上階の窓台（バルコニー風の張り出し）と植栽
-        const bayUp = (len - 1.6 * 2) / 4;
-        addBox(scene, { material: trimMat, cx: a.x + dx * 0.5 + nx * 0.3, cz: a.z + dz * 0.5 + nz * 0.3, sx: len - 2.4, sy: 0.16, sz: 0.72, y0: G + 5.82, y1: G + 5.98, rotY: facadeRot, name: 'blue-note-balcony-ledge' });
-        const planters: InstanceItem[] = [];
-        const planterGreens: InstanceItem[] = [];
-        for (let i = 0; i < 4; i++) {
-          const d = 1.6 + bayUp * (i + 0.5);
-          const px = a.x + tx * d + nx * 0.36;
-          const pz = a.z + tz * d + nz * 0.36;
-          planters.push({ x: px, y: G + 6.2, z: pz, sx: bayUp * 0.68, sy: 0.36, sz: 0.5, rotY: facadeRot });
-          planterGreens.push({ x: px, y: G + 6.5, z: pz, sx: bayUp * 0.6, sy: 0.34, sz: 0.42, rotY: facadeRot });
-          ctx.addGold(px, G + 6.7, pz);
-          if (i % 2 === 0) ctx.addSparkle(px, G + 6.74, pz);
-        }
-        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.creamStone, planters, 'blue-note-window-planters');
-        addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, planterGreens, 'blue-note-window-greens');
-        // 屋根の電飾（コーニスに沿って）
-        for (let i = 0; i <= 24; i++) {
-          const tt = i / 24;
-          const px = a.x + dx * tt + nx * 0.56;
-          const pz = a.z + dz * tt + nz * 0.56;
-          if (i % 2 === 0) ctx.addGold(px, G + 9.16, pz);
-          if (i % 6 === 0) ctx.addSparkle(px, G + 9.2, pz);
-        }
+      const entranceArch = new THREE.Mesh(new THREE.TorusGeometry(w / 2 + 0.12, 0.17, 6, 26, Math.PI), stoneTrim);
+      entranceArch.position.set(c.x + nx * 0.18, yBottom + hRect, c.z + nz * 0.18);
+      entranceArch.rotation.y = nRot;
+      entranceArch.name = 'blue-note-entrance-arch';
+      scene.add(entranceArch);
+      addBox(scene, {
+        material: stoneTrim,
+        cx: c.x + nx * 0.2,
+        cz: c.z + nz * 0.2,
+        sx: 0.5,
+        sy: 0.44,
+        sz: 0.3,
+        y0: yBottom + hRect + w / 2 - 0.05,
+        y1: yBottom + hRect + w / 2 + 0.39,
+        rotY: faceRot,
+        name: 'blue-note-entrance-key',
+      });
+      // 青灰色の建具（縦枠・欄間・取っ手）
+      for (const side of [-1.55, -0.55, 0.55, 1.55]) {
+        addBox(scene, {
+          material: frameMat,
+          cx: c.x + tx * side + nx * 0.1,
+          cz: c.z + tz * side + nz * 0.1,
+          sx: 0.12,
+          sy: hRect,
+          sz: 0.14,
+          y0: yBottom,
+          y1: yBottom + hRect,
+          rotY: faceRot,
+          name: 'blue-note-door-frame',
+        });
       }
-      // 上階の窓（暖色）
-      addLitWindows(scene, { a, b, nx, nz, y: G + 7.1, height: 2.2, count: 4, material: mats.windowWarm, materials: [mats.windowWarm, mats.windowCool, mats.windowWarm2, mats.windowDim], margin: 1.6, offset: 0.1, aspect: 1.1, name: 'blue-note-upper-window' });
-      // サインと電飾
-      const mx = a.x + dx * 0.5 + nx * 0.35;
-      const mz = a.z + dz * 0.5 + nz * 0.35;
-      addGardenSign(ctx, 'blueNote', 5.4, 1.35, mx, G + 6.1, mz, Math.atan2(nx, nz));
-      for (let i = 0; i <= 20; i++) {
-        const t = i / 20;
-        ctx.addGold(a.x + dx * t + nx * 0.55, G + 9.7, a.z + dz * t + nz * 0.55);
-        if (i % 5 === 0) ctx.addSparkle(a.x + dx * t + nx * 0.58, G + 9.72, a.z + dz * t + nz * 0.58);
+      addBox(scene, { material: frameMat, cx: c.x + nx * 0.1, cz: c.z + nz * 0.1, sx: w, sy: 0.14, sz: 0.14, y0: yBottom + hRect * 0.5, y1: yBottom + hRect * 0.5 + 0.14, rotY: faceRot, name: 'blue-note-door-transom' });
+      for (const side of [-0.32, 0.32]) {
+        addBox(scene, {
+          material: mats.metalBrass,
+          cx: c.x + tx * side + nx * 0.22,
+          cz: c.z + tz * side + nz * 0.22,
+          sx: 0.07,
+          sy: 0.7,
+          sz: 0.07,
+          y0: yBottom + 1.2,
+          y1: yBottom + 1.9,
+          rotY: faceRot,
+          name: 'blue-note-door-handle',
+        });
       }
-      // テラスの小さな日除けとランタン（店先の前を歩けるよう collider はなし）
-      for (let i = 0; i < 3; i++) {
-        const d = margin + bay * (i + 0.5);
-        const px = a.x + tx * d + nx * 0.85;
-        const pz = a.z + tz * d + nz * 0.85;
-        addBox(scene, { material: mats.roofRed, cx: px, cz: pz, sx: bay * 0.84, sy: 0.1, sz: 1.45, y0: G + 4.75, y1: G + 4.85, rotY: Math.atan2(-tz, tx), name: 'blue-note-awning' });
-        addBox(scene, { material: mats.glowSoft, cx: px, cz: pz, sx: 0.22, sy: 0.3, sz: 0.22, y0: G + 3.7, y1: G + 4.0, name: 'blue-note-lantern' });
-        ctx.addSparkle(px, G + 3.85, pz);
+      // 欄間の縦桟
+      for (const off of [-1.35, -0.45, 0.45, 1.35]) {
+        addBox(scene, {
+          material: frameMat,
+          cx: c.x + tx * off + nx * 0.1,
+          cz: c.z + tz * off + nz * 0.1,
+          sx: 0.08,
+          sy: 2.0,
+          sz: 0.1,
+          y0: yBottom + hRect,
+          y1: yBottom + hRect + 2.0,
+          rotY: faceRot,
+          name: 'blue-note-fanlight-bar',
+        });
       }
+      bnBox(mats.stoneTrim, cD, yBottom - 0.22, 0.18, w + 0.9, 0.28, 0.55, 'blue-note-entrance-step');
     }
-    // 南西側（プロムナードから見える白い壁）の窓と小さなサイン
+
+    // 左右の地上階アーチ窓
+    {
+      const xs = [5.7, 11.4, len - 11.4, len - 5.7];
+      const matsList = [mats.windowWarm2, mats.windowCool, mats.windowWarm, mats.windowDim];
+      xs.forEach((d, i) => {
+        const p = bnAt(d, 0);
+        addStationArch(p.x, p.z, tx, tz, nx, nz, G + 1.15, 2.4, 2.7, matsList[i % matsList.length], 'blue-note-ground-window');
+      });
+    }
+    // 上階のアーチ窓
+    {
+      const xs = [6.0, 11.7, len - 11.7, len - 6.0];
+      const matsList = [mats.windowCool, mats.windowWarm, mats.windowWarm2, mats.windowDim];
+      xs.forEach((d, i) => {
+        const p = bnAt(d, 0);
+        addStationArch(p.x, p.z, tx, tz, nx, nz, G + 6.85, 2.2, 2.7, matsList[i % matsList.length], 'blue-note-upper-window');
+      });
+    }
+
+    // 正面の看板（既存の創作サイン）と電飾
+    {
+      bnBox(mats.woodDark, len / 2, G + 7.68, 0.14, 5.62, 1.44, 0.13, 'blue-note-sign-backing');
+      const sp = bnAt(len / 2, 0.29);
+      addGardenSign(ctx, 'blueNote', 5.4, 1.35, sp.x, G + 8.4, sp.z, nRot);
+    }
+
+    // 中央の切妻破風（赤レンガ）と円形の飾り
+    {
+      const cD = len / 2;
+      const gHalf = 4.65;
+      const eaveY = 11.15;
+      const apexY = 14.8;
+      const shape = new THREE.Shape();
+      shape.moveTo(-gHalf, eaveY);
+      shape.lineTo(gHalf, eaveY);
+      shape.lineTo(0, apexY);
+      shape.closePath();
+      const gableGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.38, bevelEnabled: false });
+      const gable = new THREE.Mesh(gableGeo, gableBrickMat);
+      const gp = bnAt(cD, 0.02);
+      gable.position.set(gp.x, G, gp.z);
+      gable.rotation.y = nRot;
+      gable.name = 'blue-note-gable';
+      scene.add(gable);
+
+      const apexP = bnAt(cD, 0.42);
+      const leftP = bnAt(cD - gHalf, 0.42);
+      const rightP = bnAt(cD + gHalf, 0.42);
+      addChordBox(scene, { x: leftP.x, y: G + eaveY + 0.05, z: leftP.z }, { x: apexP.x, y: G + apexY + 0.05, z: apexP.z }, 0.24, 0.3, stoneTrim, 'blue-note-gable-barge-left');
+      addChordBox(scene, { x: rightP.x, y: G + eaveY + 0.05, z: rightP.z }, { x: apexP.x, y: G + apexY + 0.05, z: apexP.z }, 0.24, 0.3, stoneTrim, 'blue-note-gable-barge-right');
+      // 円形の飾り（エンブレム）
+      const emX = apexP.x - tx * 0; // 中央
+      const em = bnAt(cD, 0.45);
+      void emX;
+      const emblemRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.12, 8, 24), stoneTrim);
+      emblemRing.position.set(em.x, G + 12.15, em.z);
+      emblemRing.rotation.y = nRot;
+      emblemRing.name = 'blue-note-gable-emblem-ring';
+      scene.add(emblemRing);
+      const emblemCore = new THREE.Mesh(new THREE.CircleGeometry(0.46, 24), mats.glowGold);
+      emblemCore.position.set(em.x + nx * 0.01, G + 12.15, em.z + nz * 0.01);
+      emblemCore.rotation.y = nRot;
+      emblemCore.name = 'blue-note-gable-emblem-core';
+      scene.add(emblemCore);
+      const emblemDot = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 6, 16), mats.metalBrass);
+      emblemDot.position.set(em.x + nx * 0.03, G + 12.15, em.z + nz * 0.03);
+      emblemDot.rotation.y = nRot;
+      emblemDot.name = 'blue-note-gable-emblem-dot';
+      scene.add(emblemDot);
+      ctx.addSparkle(em.x, G + 12.15, em.z);
+      // 頂部の小尖塔
+      const apexTop = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.05, 4).rotateY(Math.PI / 4), roofSlate);
+      apexTop.position.set(apexP.x, G + apexY + 0.6, apexP.z);
+      apexTop.name = 'blue-note-gable-finial';
+      scene.add(apexTop);
+    }
+
+    // スレートの切妻屋根（正面・背面）と妻壁
+    {
+      const eaveOut = 0.55;
+      const ridgeOut = -6.2;
+      const backOut = -12.85;
+      const eaveY = G + 11.2;
+      const ridgeY = G + 15.6;
+      const roofPt = (d: number, out: number, y: number): [number, number, number] => {
+        const p = bnAt(d, out);
+        return [p.x, y, p.z];
+      };
+      addPolyMesh(
+        [roofPt(0, eaveOut, eaveY), roofPt(len, eaveOut, eaveY), roofPt(len, ridgeOut, ridgeY), roofPt(0, ridgeOut, ridgeY)],
+        roofSlate,
+        'blue-note-roof-front',
+      );
+      addPolyMesh(
+        [roofPt(0, ridgeOut, ridgeY), roofPt(len, ridgeOut, ridgeY), roofPt(len, backOut, eaveY), roofPt(0, backOut, eaveY)],
+        roofSlate,
+        'blue-note-roof-back',
+      );
+      addPolyMesh([roofPt(0, eaveOut, eaveY), roofPt(0, ridgeOut, ridgeY), roofPt(0, backOut, eaveY)], gableBrickMat, 'blue-note-gable-end-a');
+      addPolyMesh([roofPt(len, eaveOut, eaveY), roofPt(len, ridgeOut, ridgeY), roofPt(len, backOut, eaveY)], gableBrickMat, 'blue-note-gable-end-b');
+      // 轩の笠と棟飾り
+      bnBox(stoneTrim, len / 2, G + 11.08, eaveOut - 0.05, len + 0.35, 0.26, 0.3, 'blue-note-eave-fascia');
+      const ridgeL = bnAt(0, ridgeOut);
+      const ridgeR = bnAt(len, ridgeOut);
+      addChordBox(
+        scene,
+        { x: ridgeL.x, y: ridgeY + 0.1, z: ridgeL.z },
+        { x: ridgeR.x, y: ridgeY + 0.1, z: ridgeR.z },
+        0.38,
+        0.2,
+        roofSlate,
+        'blue-note-ridge',
+      );
+      // 棟の小さなスパイク 3 本
+      for (const t of [0.27, 0.5, 0.73]) {
+        const p = bnAt(len * t, ridgeOut);
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 1.3, 4).rotateY(Math.PI / 4), mats.metalDark);
+        spike.position.set(p.x, ridgeY + 0.85, p.z);
+        spike.name = 'blue-note-ridge-spike';
+        scene.add(spike);
+      }
+      // 屋根の雪だまり
+      const snowItems: InstanceItem[] = [];
+      const srng = createRng(8817);
+      for (let i = 0; i < 18; i++) {
+        if (srng.chance(0.16)) continue;
+        const d = ((i + 0.5) / 18) * len;
+        const p = bnAt(d, eaveOut - 0.02);
+        snowItems.push({
+          x: p.x,
+          y: G + 11.47,
+          z: p.z,
+          sx: srng.range(0.45, 0.95),
+          sy: srng.range(0.08, 0.14),
+          sz: srng.range(0.26, 0.42),
+          rotY: faceRot + srng.range(-0.25, 0.25),
+        });
+      }
+      for (let i = 0; i < 9; i++) {
+        const d = ((i + 0.5) / 9) * len;
+        const q = bnAt(d, ridgeOut);
+        snowItems.push({ x: q.x, y: ridgeY + 0.26, z: q.z, sx: srng.range(0.55, 0.9), sy: 0.1, sz: 0.28, rotY: faceRot + srng.range(-0.2, 0.2) });
+      }
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'blue-note-roof-snow');
+    }
+
+    // 角塔屋（北西端の角、既存の建物外形内に収める）。赤レンガの塔身＋八角の鐘楼＋スレートの尖塔。
+    {
+      const halfT = 2.2;
+      const towerCenter = { x: bnA.x + tx * halfT - nx * halfT, z: bnA.z + tz * halfT - nz * halfT };
+      const towerTop = G + 16.8;
+      addBlock(scene, { cx: towerCenter.x, cz: towerCenter.z, sx: 4.4, sz: 4.4, y0: G, y1: towerTop, rotY: faceRot, material: towerBrickMat, name: 'blue-note-tower-shaft' });
+      for (const yb of [5.4, 10.9, 15.95]) {
+        addBox(scene, { material: stoneTrim, cx: towerCenter.x, cz: towerCenter.z, sx: 4.64, sy: 0.36, sz: 4.64, y0: G + yb, y1: G + yb + 0.36, rotY: faceRot, name: 'blue-note-tower-band' });
+      }
+      addBox(scene, { material: stoneTrim, cx: towerCenter.x, cz: towerCenter.z, sx: 5.0, sy: 0.5, sz: 5.0, y0: towerTop, y1: towerTop + 0.5, rotY: faceRot, name: 'blue-note-tower-cornice' });
+      // 白い隅石（4 隅 × 32 段をインスタンス 1 回で描く）
+      {
+        const quoins: InstanceItem[] = [];
+        for (const su of [-1, 1]) {
+          for (const sv of [-1, 1]) {
+            for (let q = 0; q < 32; q++) {
+              const wq = q % 2 === 0 ? 0.54 : 0.4;
+              const offU = su * (halfT + 0.03);
+              const offV = sv * (halfT + 0.03);
+              quoins.push({
+                x: towerCenter.x + tx * offU + nx * offV,
+                y: G + 1.17 + q * 0.5,
+                z: towerCenter.z + tz * offU + nz * offV,
+                sx: wq,
+                sy: 0.34,
+                sz: wq,
+                rotY: faceRot,
+              });
+            }
+          }
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), stoneTrim, quoins, 'blue-note-tower-quoins');
+      }
+      // 四面のアーチ窓（2 段）と小さな円窓
+      const towerFaces: { n: { x: number; z: number }; t: { x: number; z: number } }[] = [
+        { n: { x: nx, z: nz }, t: { x: tx, z: tz } },
+        { n: { x: -nx, z: -nz }, t: { x: tx, z: tz } },
+        { n: { x: tx, z: tz }, t: { x: nx, z: nz } },
+        { n: { x: -tx, z: -tz }, t: { x: nx, z: nz } },
+      ];
+      const towerGlass = [mats.windowWarm2, mats.windowDim, mats.windowCool, mats.windowWarm];
+      towerFaces.forEach((face, fi) => {
+        const cxw = towerCenter.x + face.n.x * halfT;
+        const czw = towerCenter.z + face.n.z * halfT;
+        addStationArch(cxw, czw, face.t.x, face.t.z, face.n.x, face.n.z, G + 4.9, 1.45, 3.0, towerGlass[fi % towerGlass.length], 'blue-note-tower-window-low');
+        addStationArch(cxw, czw, face.t.x, face.t.z, face.n.x, face.n.z, G + 10.2, 1.45, 2.7, towerGlass[(fi + 1) % towerGlass.length], 'blue-note-tower-window-mid');
+        // 小さな円窓
+        const oculus = new THREE.Mesh(new THREE.CircleGeometry(0.48, 16), mats.windowDim);
+        oculus.position.set(cxw + face.n.x * 0.06, G + 14.75, czw + face.n.z * 0.06);
+        oculus.rotation.y = Math.atan2(face.n.x, face.n.z);
+        oculus.name = 'blue-note-tower-oculus';
+        scene.add(oculus);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.08, 6, 16), stoneTrim);
+        ring.position.set(cxw + face.n.x * 0.1, G + 14.75, czw + face.n.z * 0.1);
+        ring.rotation.y = Math.atan2(face.n.x, face.n.z);
+        ring.name = 'blue-note-tower-oculus-ring';
+        scene.add(ring);
+      });
+      // 八角の鐘楼（ドラム）
+      const drumBaseY = towerTop + 0.5;
+      const drumH = 3.0;
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 2.25, drumH, 8), drumBrickMat);
+      drum.position.set(towerCenter.x, drumBaseY + drumH / 2, towerCenter.z);
+      drum.name = 'blue-note-tower-drum';
+      scene.add(drum);
+      // 8 面の小さなアーチ窓
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const wx = towerCenter.x + Math.sin(a) * 2.08;
+        const wz = towerCenter.z + Math.cos(a) * 2.08;
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.45), i % 3 === 0 ? mats.windowWarm : mats.windowDim);
+        win.position.set(wx, drumBaseY + 1.25, wz);
+        win.rotation.y = a;
+        win.name = 'blue-note-tower-belfry-window';
+        scene.add(win);
+        const archRing = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.075, 5, 12, Math.PI), stoneTrim);
+        archRing.position.set(wx + Math.sin(a) * 0.02, drumBaseY + 1.25 + 0.725, wz + Math.cos(a) * 0.02);
+        archRing.rotation.y = a;
+        archRing.name = 'blue-note-tower-belfry-arch';
+        scene.add(archRing);
+      }
+      // 八角の笠とスレートの尖塔
+      const drumCapY = drumBaseY + drumH;
+      const drumCap = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.45, 0.34, 8), stoneTrim);
+      drumCap.position.set(towerCenter.x, drumCapY + 0.17, towerCenter.z);
+      drumCap.name = 'blue-note-tower-drum-cap';
+      scene.add(drumCap);
+      const spireBaseY = drumCapY + 0.34;
+      const spireH = 4.35;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.5, spireH, 8), roofSlate);
+      spire.position.set(towerCenter.x, spireBaseY + spireH / 2, towerCenter.z);
+      spire.rotation.y = Math.PI / 8;
+      spire.name = 'blue-note-tower-spire';
+      scene.add(spire);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.15, 8), mats.metalBrass);
+      rod.position.set(towerCenter.x, spireBaseY + spireH + 0.45, towerCenter.z);
+      rod.name = 'blue-note-tower-finial-rod';
+      scene.add(rod);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mats.glowGold);
+      finial.position.set(towerCenter.x, spireBaseY + spireH + 1.03, towerCenter.z);
+      finial.name = 'blue-note-tower-finial';
+      scene.add(finial);
+      ctx.addSparkle(towerCenter.x, spireBaseY + spireH + 1.03, towerCenter.z);
+      // 塔の笠に雪
+      const towerSnow: InstanceItem[] = [];
+      for (let k = 0; k < 4; k++) {
+        const a2 = (k / 4) * Math.PI * 2 + 0.5;
+        towerSnow.push({
+          x: towerCenter.x + Math.cos(a2) * 1.9,
+          y: towerTop + 0.52,
+          z: towerCenter.z + Math.sin(a2) * 1.9,
+          sx: 0.5,
+          sy: 0.09,
+          sz: 0.45,
+          rotY: a2,
+        });
+      }
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), towerSnow, 'blue-note-tower-snow');
+    }
+
+    // 軒・破風・塔を彩る控えめな金色の電飾
+    for (let i = 0; i <= 30; i++) {
+      const d = (i / 30) * len;
+      const p = bnAt(d, 0.66);
+      ctx.addGold(p.x, G + 11.24, p.z);
+      if (i % 6 === 0) ctx.addSparkle(p.x, G + 11.28, p.z);
+    }
+    // 南西側（プロムナードから見える側）の窓
     {
       const a = { x: 309.0, z: 531.6 };
       const b = { x: 322.9, z: 547.8 };
-      addLitWindows(scene, { a, b, nx: -0.78, nz: -0.62, y: G + 2.6, height: 3.2, count: 2, material: mats.windowWarm, materials: [mats.windowWarm2, mats.windowDim], margin: 1.0, offset: 0.12, aspect: 1.2, name: 'blue-note-sw-window' });
+      addLitWindows(scene, { a, b, nx: -0.78, nz: -0.62, y: G + 2.9, height: 3.2, count: 2, material: mats.windowWarm, materials: [mats.windowWarm2, mats.windowDim], margin: 1.0, offset: 0.12, aspect: 1.2, name: 'blue-note-sw-window' });
     }
-    const bl = new THREE.PointLight('#ffd0a2', 330, 28, 1.5);
-    bl.position.set(341, G + 4.6, 500);
+    const bl = new THREE.PointLight('#ffd2a2', 360, 32, 1.5);
+    const blPos = bnAt(len * 0.5, 2.5);
+    bl.position.set(blPos.x, G + 5.4, blPos.z);
     scene.add(bl);
-    ctx.addPointLight(bl, 330, 230);
+    ctx.addPointLight(bl, 360, 250);
   }
 
   // ============================================================
@@ -413,27 +880,40 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         addBox(scene, { material: mats.foliageLit, cx: rp.x, cz: rp.z, sx: 3.0, sy: 0.85, sz: 3.0, y0: G + 33.6, y1: G + 34.45, rotY: -Math.PI / 4, name: 'sapporo-roof-garden' });
         addBox(scene, { material: sharedSnowMat(), cx: rp.x, cz: rp.z, sx: 2.7, sy: 0.06, sz: 2.7, y0: G + 34.44, y1: G + 34.5, rotY: -Math.PI / 4, name: 'sapporo-roof-garden-snow' });
       }
-      // 屋上サイン（北東のサッポロ広場側を向く創作名。実在ロゴは使わない）
+      // 屋上サイン（北西＝くすのき通り／本社正面を向く創作名。実在ロゴは使わない）
+      // R8.14: 屋根の奥に置くと北側の地上から屋根の縁に隠れるため、北西の軒先（パラペット際）に載せる。
       {
-        const mid = { x: (SAPPORO_HQ_POLY[4].x + SAPPORO_HQ_POLY[3].x) / 2, z: (SAPPORO_HQ_POLY[4].z + SAPPORO_HQ_POLY[3].z) / 2 };
-        const signX = mid.x - nH.x * 2.6;
-        const signZ = mid.z - nH.z * 2.6;
-        const faceRot = -Math.PI / 4;
-        const backX = signX - nH.x * 0.18;
-        const backZ = signZ - nH.z * 0.18;
-        addBox(scene, { material: mats.woodDark, cx: backX, cz: backZ, sx: 11.5, sy: 2.42, sz: 0.24, y0: G + 34.25, y1: G + 36.67, rotY: faceRot, name: 'sapporo-rooftop-sign-backing' });
-        addGardenSign(ctx, 'gardenBrewery', 11.1, 2.08, signX, G + 35.46, signZ, Math.atan2(nH.x, nH.z));
-        // 屋上の支持フレーム
-        for (const off of [-4.9, -1.65, 1.65, 4.9]) {
-          const px = backX + tH.x * off - nH.x * 0.14;
-          const pz = backZ + tH.z * off - nH.z * 0.14;
-          addBox(scene, { material: mats.metalDark, cx: px, cz: pz, sx: 0.15, sy: 1.4, sz: 0.15, y0: G + 33.6, y1: G + 35.0, rotY: faceRot, name: 'sapporo-rooftop-sign-post' });
+        const p0 = SAPPORO_HQ_POLY[0];
+        const p1 = SAPPORO_HQ_POLY[1];
+        const edx = p1.x - p0.x;
+        const edz = p1.z - p0.z;
+        const elen = Math.hypot(edx, edz);
+        const etx = edx / elen;
+        const etz = edz / elen;
+        const enx = etz; // 北西向きの外向き法線
+        const enz = -etx;
+        const emx = (p0.x + p1.x) / 2;
+        const emz = (p0.z + p1.z) / 2;
+        const faceRot = -Math.atan2(etz, etx);
+        // 看板面（外向き）・背板・支柱の奥行きを軒先からの張り出しで決める
+        const signX = emx + enx * 0.45;
+        const signZ = emz + enz * 0.45;
+        const backX = emx + enx * 0.22;
+        const backZ = emz + enz * 0.22;
+        addBox(scene, { material: mats.woodDark, cx: backX, cz: backZ, sx: 9.1, sy: 1.95, sz: 0.24, y0: G + 34.375, y1: G + 36.325, rotY: faceRot, name: 'sapporo-rooftop-sign-backing' });
+        addGardenSign(ctx, 'gardenBrewery', 8.8, 1.65, signX, G + 35.35, signZ, Math.atan2(enx, enz));
+        for (const off of [-3.8, -1.3, 1.3, 3.8]) {
+          const px = emx + etx * off + enx * 0.06;
+          const pz = emz + etz * off + enz * 0.06;
+          addBox(scene, { material: mats.metalDark, cx: px, cz: pz, sx: 0.15, sy: 2.75, sz: 0.15, y0: G + 33.6, y1: G + 36.35, rotY: faceRot, name: 'sapporo-rooftop-sign-post' });
+          // 屋根側へ渡す控え柱（風対策の斜め材の代わりの短い支柱）
+          addBox(scene, { material: mats.metalDark, cx: emx + etx * off - enx * 0.55, cz: emz + etz * off - enz * 0.55, sx: 0.12, sy: 1.1, sz: 0.12, y0: G + 33.6, y1: G + 34.7, rotY: faceRot, name: 'sapporo-rooftop-sign-brace' });
         }
-        addBox(scene, { material: mats.metalBrass, cx: backX - nH.x * 0.15, cz: backZ - nH.z * 0.15, sx: 11.3, sy: 0.1, sz: 0.1, y0: G + 36.55, y1: G + 36.65, rotY: faceRot, name: 'sapporo-rooftop-sign-rod' });
+        addBox(scene, { material: mats.metalBrass, cx: emx + enx * 0.36, cz: emz + enz * 0.36, sx: 8.95, sy: 0.09, sz: 0.1, y0: G + 36.22, y1: G + 36.31, rotY: faceRot, name: 'sapporo-rooftop-sign-rod' });
         for (let i = 0; i <= 10; i++) {
-          const off = -5.4 + (i / 10) * 10.8;
-          ctx.addGold(backX + tH.x * off + nH.x * 0.16, G + 36.78, backZ + tH.z * off + nH.z * 0.16);
-          if (i % 4 === 0) ctx.addSparkle(backX + tH.x * off + nH.x * 0.2, G + 36.82, backZ + tH.z * off + nH.z * 0.2);
+          const off = -4.25 + (i / 10) * 8.5;
+          ctx.addGold(emx + etx * off + enx * 0.5, G + 36.42, emz + etz * off + enz * 0.5);
+          if (i % 4 === 0) ctx.addSparkle(emx + etx * off + enx * 0.54, G + 36.46, emz + etz * off + enz * 0.54);
         }
       }
     }
@@ -536,14 +1016,18 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
   }
 
   // ============================================================
-  // R8.13: サッポロ広場（大型噴水を撤去し、黒い抽象彫刻＋低い植栽帯＋花壇のレンガ広場へ）
-  // 既存の歩行ルート・ホットワインのワゴンは維持し、彫刻・花壇・ベンチの当たり判定はルートから離す。
+  // R8.14: サッポロ本社前の記念物広場（北西側）と、本社北東側の水辺の庭園
+  // OSM: historic=monument（約 443,422）／ leisure=garden＋natural=water（本社北東側）
+  // 大型の円形噴水や、本社北東に張り出す建物は置かない。
   // ============================================================
   {
-    const sqCx = 521.0;
-    const sqCz = 434.0;
-    const stoneTrim = sharedMat('breweryStoneTrim', () =>
-      new THREE.MeshStandardMaterial({ color: '#e8dbc2', roughness: 0.72, metalness: 0.03, emissive: '#4b3d28', emissiveIntensity: 0.32 }),
+    const monumentX = 443.0;
+    const monumentZ = 422.8;
+    const stoneTrim = sharedMat('blueNoteStoneTrim', () =>
+      new THREE.MeshStandardMaterial({ color: '#d9c9ad', roughness: 0.76, metalness: 0.03, emissive: '#4a3c28', emissiveIntensity: 0.3 }),
+    ) as THREE.Material;
+    const inlayMat = sharedMat('sapporoSquareInlayStone', () =>
+      new THREE.MeshStandardMaterial({ color: '#b8957f', roughness: 0.8, metalness: 0.04, emissive: '#3a271e', emissiveIntensity: 0.22 }),
     ) as THREE.Material;
     const bedBrickTex = tex.brickWall.clone();
     bedBrickTex.wrapS = THREE.RepeatWrapping;
@@ -560,16 +1044,12 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       }),
     ) as THREE.Material;
 
-    const inlayMat = sharedMat('sapporoSquareInlayStone', () =>
-      new THREE.MeshStandardMaterial({ color: '#b8957f', roughness: 0.8, metalness: 0.04, emissive: '#3a271e', emissiveIntensity: 0.22 }),
-    ) as THREE.Material;
-
-    // ---- 敷石：外周の円形レンガ＋ローズストーンのメダリオン＋石のリングと放射帯 ----
+    // ---- 記念物広場：円形の敷石と、北西に寄せた控えめな花壇 ----
     {
       const outerTex = tex.brickPaving.clone();
       outerTex.wrapS = THREE.RepeatWrapping;
       outerTex.wrapT = THREE.RepeatWrapping;
-      outerTex.repeat.set(5.2, 5.2);
+      outerTex.repeat.set(4.0, 4.0);
       outerTex.needsUpdate = true;
       const outerMat = new THREE.MeshStandardMaterial({
         map: outerTex,
@@ -579,22 +1059,22 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         emissive: '#2a1b13',
         emissiveIntensity: 0.2,
       });
-      const outer = new THREE.Mesh(new THREE.CircleGeometry(10.9, 56), outerMat);
+      const outer = new THREE.Mesh(new THREE.CircleGeometry(8.4, 48), outerMat);
       outer.rotation.x = -Math.PI / 2;
-      outer.position.set(sqCx, G + 0.016, sqCz);
-      outer.name = 'sapporo-square-paving-outer';
+      outer.position.set(monumentX, G + 0.016, monumentZ);
+      outer.name = 'sapporo-monument-paving-outer';
       scene.add(outer);
 
-      const outerRing = new THREE.Mesh(new THREE.RingGeometry(10.86, 11.08, 64), inlayMat);
+      const outerRing = new THREE.Mesh(new THREE.RingGeometry(8.34, 8.54, 56), inlayMat);
       outerRing.rotation.x = -Math.PI / 2;
-      outerRing.position.set(sqCx, G + 0.024, sqCz);
-      outerRing.name = 'sapporo-square-paving-outer-ring';
+      outerRing.position.set(monumentX, G + 0.024, monumentZ);
+      outerRing.name = 'sapporo-monument-paving-outer-ring';
       scene.add(outerRing);
 
       const innerTex = tex.stonePaving.clone();
       innerTex.wrapS = THREE.RepeatWrapping;
       innerTex.wrapT = THREE.RepeatWrapping;
-      innerTex.repeat.set(3.2, 3.2);
+      innerTex.repeat.set(2.4, 2.4);
       innerTex.needsUpdate = true;
       const innerMat = new THREE.MeshStandardMaterial({
         map: innerTex,
@@ -604,39 +1084,38 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         emissive: '#3a281c',
         emissiveIntensity: 0.22,
       });
-      const inner = new THREE.Mesh(new THREE.CircleGeometry(5.65, 48), innerMat);
+      const inner = new THREE.Mesh(new THREE.CircleGeometry(4.3, 40), innerMat);
       inner.rotation.x = -Math.PI / 2;
-      inner.position.set(sqCx, G + 0.022, sqCz);
-      inner.name = 'sapporo-square-paving-inner';
+      inner.position.set(monumentX, G + 0.022, monumentZ);
+      inner.name = 'sapporo-monument-paving-inner';
       scene.add(inner);
 
-      const innerRing = new THREE.Mesh(new THREE.RingGeometry(5.56, 5.7, 56), inlayMat);
+      const innerRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.33, 48), inlayMat);
       innerRing.rotation.x = -Math.PI / 2;
-      innerRing.position.set(sqCx, G + 0.028, sqCz);
-      innerRing.name = 'sapporo-square-paving-inner-ring';
+      innerRing.position.set(monumentX, G + 0.028, monumentZ);
+      innerRing.name = 'sapporo-monument-paving-inner-ring';
       scene.add(innerRing);
 
-      // 8 本の放射状の石帯（外周とメダリオンの境を飾る）
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
-        const rr = 8.25;
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const rr = 6.35;
         addBox(scene, {
           material: inlayMat,
-          cx: sqCx + Math.cos(ang) * rr,
-          cz: sqCz + Math.sin(ang) * rr,
-          sx: 4.95,
+          cx: monumentX + Math.cos(ang) * rr,
+          cz: monumentZ + Math.sin(ang) * rr,
+          sx: 3.75,
           sy: 0.03,
-          sz: 0.16,
+          sz: 0.14,
           y0: G + 0.018,
           y1: G + 0.048,
           rotY: -ang,
-          name: 'sapporo-square-paving-spoke',
+          name: 'sapporo-monument-paving-spoke',
         });
       }
     }
 
-    // ---- 中央の黒い抽象彫刻（石の台座＋削り出したような石の主塊＋黒い岩＋三日月形の金属） ----
-    const sculptureBaseY = G + 0.59;
+    // ---- 黒い抽象彫刻（石の台座＋削り出した石の主塊＋黒い岩＋三日月形の金属） ----
+    const sculptureBaseY = G + 0.54;
     {
       const stoneMat = sharedMat('sapporoSculptureStone', () =>
         new THREE.MeshStandardMaterial({
@@ -673,102 +1152,81 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       ) as THREE.Material;
 
       // 八角形の二段台座（石の台座＋明るい石の縁）
-      const plinth1 = new THREE.Mesh(new THREE.CylinderGeometry(3.35, 3.52, 0.28, 8), mats.stoneDark);
+      const plinth1 = new THREE.Mesh(new THREE.CylinderGeometry(2.88, 3.02, 0.26, 8), mats.stoneDark);
       plinth1.rotation.y = Math.PI / 8;
-      plinth1.position.set(sqCx, G + 0.14, sqCz);
-      plinth1.name = 'sapporo-sculpture-plinth-lower';
+      plinth1.position.set(monumentX, G + 0.13, monumentZ);
+      plinth1.name = 'sapporo-monument-plinth-lower';
       scene.add(plinth1);
-      const plinth2 = new THREE.Mesh(new THREE.CylinderGeometry(2.95, 3.08, 0.24, 8), mats.stoneDark);
+      const plinth2 = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.62, 0.22, 8), mats.stoneDark);
       plinth2.rotation.y = Math.PI / 8;
-      plinth2.position.set(sqCx, G + 0.4, sqCz);
-      plinth2.name = 'sapporo-sculpture-plinth-upper';
+      plinth2.position.set(monumentX, G + 0.37, monumentZ);
+      plinth2.name = 'sapporo-monument-plinth-upper';
       scene.add(plinth2);
-      const plinthCap = new THREE.Mesh(new THREE.CylinderGeometry(2.97, 3.01, 0.07, 24), stoneTrim);
-      plinthCap.position.set(sqCx, G + 0.555, sqCz);
-      plinthCap.name = 'sapporo-sculpture-plinth-cap';
+      const plinthCap = new THREE.Mesh(new THREE.CylinderGeometry(2.52, 2.56, 0.06, 24), stoneTrim);
+      plinthCap.position.set(monumentX, G + 0.51, monumentZ);
+      plinthCap.name = 'sapporo-monument-plinth-cap';
       scene.add(plinthCap);
 
       // 主塊（下段・上段）と、わりばし状に立てた欠片
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.34, 1.78, 6, 1), stoneMat);
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.28, 1.68, 6, 1), stoneMat);
       lower.scale.z = 0.66;
       lower.rotation.y = 0.35;
-      lower.position.set(sqCx - 0.35, sculptureBaseY + 0.89, sqCz + 0.1);
-      lower.name = 'sapporo-sculpture-monolith-lower';
+      lower.position.set(monumentX - 0.32, sculptureBaseY + 0.84, monumentZ + 0.1);
+      lower.name = 'sapporo-monument-stone-lower';
       scene.add(lower);
 
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.95, 2.95, 6, 1), stoneMat);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.9, 2.75, 6, 1), stoneMat);
       upper.scale.z = 0.62;
       upper.rotation.y = 0.55;
-      upper.position.set(sqCx - 0.18, sculptureBaseY + 1.78 + 1.475, sqCz + 0.14);
-      upper.name = 'sapporo-sculpture-monolith-upper';
+      upper.position.set(monumentX - 0.16, sculptureBaseY + 1.68 + 1.375, monumentZ + 0.14);
+      upper.name = 'sapporo-monument-stone-upper';
       scene.add(upper);
 
       const shard = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), stoneMat);
-      shard.scale.set(0.66, 1.62, 0.58);
+      shard.scale.set(0.62, 1.5, 0.55);
       shard.rotation.y = 0.9;
-      shard.position.set(sqCx + 0.55, sculptureBaseY + 1.62, sqCz + 0.35);
-      shard.name = 'sapporo-sculpture-monolith-shard';
+      shard.position.set(monumentX + 0.5, sculptureBaseY + 1.55, monumentZ + 0.32);
+      shard.name = 'sapporo-monument-shard';
       scene.add(shard);
 
       // 手前の黒い岩（不定形）
       const blackRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), darkMat);
-      blackRock.scale.set(1.42, 1.04, 1.22);
+      blackRock.scale.set(1.28, 0.95, 1.08);
       blackRock.rotation.set(0.08, 0.7, -0.06, 'YXZ');
-      blackRock.position.set(sqCx + 1.95, sculptureBaseY + 0.9, sqCz + 0.18);
-      blackRock.name = 'sapporo-sculpture-black-rock';
+      blackRock.position.set(monumentX + 1.55, sculptureBaseY + 0.82, monumentZ + 0.18);
+      blackRock.name = 'sapporo-monument-black-rock';
       scene.add(blackRock);
 
       // 三日月形の金属（大きい弧＋小さい弧）
-      const crescent = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.125, 8, 28, Math.PI * 1.18), bronzeMat);
-      crescent.position.set(sqCx - 0.18, sculptureBaseY + 4.92, sqCz + 0.12);
+      const crescent = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.115, 8, 28, Math.PI * 1.18), bronzeMat);
+      crescent.position.set(monumentX - 0.16, sculptureBaseY + 4.55, monumentZ + 0.12);
       crescent.rotation.set(-0.18, -0.55, 0.82, 'YXZ');
-      crescent.name = 'sapporo-sculpture-crescent-main';
+      crescent.name = 'sapporo-monument-crescent-main';
       scene.add(crescent);
-      const crescent2 = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.09, 6, 22, Math.PI * 1.12), bronzeMat);
-      crescent2.position.set(sqCx - 0.95, sculptureBaseY + 4.3, sqCz + 0.3);
+      const crescent2 = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.085, 6, 22, Math.PI * 1.12), bronzeMat);
+      crescent2.position.set(monumentX - 0.85, sculptureBaseY + 4.0, monumentZ + 0.28);
       crescent2.rotation.set(0.12, -0.45, -0.55, 'YXZ');
-      crescent2.name = 'sapporo-sculpture-crescent-small';
+      crescent2.name = 'sapporo-monument-crescent-small';
       scene.add(crescent2);
 
       // 台座の縁に載る雪だまり
       const baseSnow: InstanceItem[] = [];
       const snowRng = createRng(8131);
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2 + 0.25;
-        const rr = snowRng.range(2.5, 3.15);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + 0.25;
+        const rr = snowRng.range(2.1, 2.7);
         baseSnow.push({
-          x: sqCx + Math.cos(a) * rr,
-          y: G + 0.62,
-          z: sqCz + Math.sin(a) * rr,
-          sx: snowRng.range(0.34, 0.62),
-          sy: snowRng.range(0.07, 0.13),
-          sz: snowRng.range(0.3, 0.5),
+          x: monumentX + Math.cos(a) * rr,
+          y: G + 0.57,
+          z: monumentZ + Math.sin(a) * rr,
+          sx: snowRng.range(0.3, 0.52),
+          sy: snowRng.range(0.07, 0.12),
+          sz: snowRng.range(0.28, 0.46),
           rotY: a,
         });
       }
-      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), baseSnow, 'sapporo-sculpture-snow');
-
-      // 彫刻まわりの低い黒い車止め（8 本）
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-        const bx = sqCx + Math.cos(a) * 5.25;
-        const bz = sqCz + Math.sin(a) * 5.25;
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.72, 8), mats.metalDark);
-        post.position.set(bx, G + 0.36, bz);
-        post.name = 'sapporo-sculpture-bollard';
-        scene.add(post);
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8), mats.metalBrass);
-        band.position.set(bx, G + 0.64, bz);
-        band.name = 'sapporo-sculpture-bollard-band';
-        scene.add(band);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mats.metalDark);
-        cap.scale.y = 0.55;
-        cap.position.set(bx, G + 0.74, bz);
-        cap.name = 'sapporo-sculpture-bollard-cap';
-        scene.add(cap);
-        collision.addBoxCenter(bx, bz, 0.26, 0.26, 'sapporo-sculpture-bollard');
-      }
-      collision.addBoxCenter(sqCx, sqCz, 7.2, 7.2, 'sapporo-sculpture');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), baseSnow, 'sapporo-monument-snow');
+      collision.addBoxCenter(monumentX, monumentZ, 5.6, 5.6, 'sapporo-monument');
     }
 
     // ---- 低い植栽帯・花壇の共通ヘルパー ----
@@ -781,9 +1239,9 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       seed: number,
       opts: { treeHeight?: number; treeLights?: number; leafScale?: number; flowerCount?: number } = {},
     ): void => {
-      addBox(scene, { material: bedBrickMat, cx, cz, sx: w, sy: 0.56, sz: d, y0: G, y1: G + 0.56, rotY, name: 'sapporo-square-bed' });
-      addBox(scene, { material: mats.creamStone, cx, cz, sx: w + 0.16, sy: 0.1, sz: d + 0.16, y0: G + 0.52, y1: G + 0.62, rotY, name: 'sapporo-square-bed-cap' });
-      addBox(scene, { material: mats.foliageLit, cx, cz, sx: w - 0.35, sy: 0.24, sz: d - 0.35, y0: G + 0.6, y1: G + 0.84, rotY, name: 'sapporo-square-bed-greens' });
+      addBox(scene, { material: bedBrickMat, cx, cz, sx: w, sy: 0.56, sz: d, y0: G, y1: G + 0.56, rotY, name: 'sapporo-garden-bed' });
+      addBox(scene, { material: mats.creamStone, cx, cz, sx: w + 0.16, sy: 0.1, sz: d + 0.16, y0: G + 0.52, y1: G + 0.62, rotY, name: 'sapporo-garden-bed-cap' });
+      addBox(scene, { material: mats.foliageLit, cx, cz, sx: w - 0.35, sy: 0.24, sz: d - 0.35, y0: G + 0.6, y1: G + 0.84, rotY, name: 'sapporo-garden-bed-greens' });
       const rngBed = createRng(seed);
       const nFlowers = opts.flowerCount ?? Math.max(6, Math.round(w * 2.2));
       const c = Math.cos(rotY);
@@ -802,7 +1260,7 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
           rotY,
         });
       }
-      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), bedSnow, 'sapporo-square-bed-snow');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), bedSnow, 'sapporo-garden-bed-snow');
       for (let k = 0; k < nFlowers; k++) {
         const lx = ((k + 0.5) / nFlowers - 0.5) * (w - 0.65) + rngBed.range(-0.12, 0.12);
         const lz = ((k % 3) - 1) * d * 0.23 + rngBed.range(-0.08, 0.08);
@@ -821,43 +1279,154 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
           style: 'evergreen',
           lights: opts.treeLights ?? 56,
           seed: seed + 101,
-          leafScale: opts.leafScale ?? 0.7,
+          leafScale: opts.leafScale ?? 0.68,
         });
         ctx.addSparkle(cx, G + opts.treeHeight + 0.15, cz);
       }
       const hx = Math.abs(c) * (w / 2) + Math.abs(s) * (d / 2);
       const hz = Math.abs(s) * (w / 2) + Math.abs(c) * (d / 2);
-      collision.addBoxCenter(cx, cz, hx * 2 + 0.08, hz * 2 + 0.08, 'sapporo-square-bed');
+      collision.addBoxCenter(cx, cz, hx * 2 + 0.08, hz * 2 + 0.08, 'sapporo-garden-bed');
     };
 
-    // ブリュワリー棟の前の植栽帯（入口は避け、3 ベイの前に置く）
-    const wingFb = (d: number, out: number): { x: number; z: number } => ({
-      x: 470.4 + Math.SQRT1_2 * d + Math.SQRT1_2 * out,
-      z: 427.8 + Math.SQRT1_2 * d - Math.SQRT1_2 * out,
-    });
-    {
-      const b1 = wingFb(10.25, 5.35);
-      addBed(b1.x, b1.z, 5.0, 1.8, -Math.PI / 4, 8141, { treeHeight: 4.3, treeLights: 60, leafScale: 0.7 });
-      const b2 = wingFb(30.73, 5.35);
-      addBed(b2.x, b2.z, 4.8, 1.75, -Math.PI / 4, 8142, { flowerCount: 16 });
-      const b3 = wingFb(44.4, 5.35);
-      addBed(b3.x, b3.z, 4.6, 1.75, -Math.PI / 4, 8143, { treeHeight: 4.1, treeLights: 56, leafScale: 0.68 });
-    }
-    // 彫刻の西側（奥と手前）の花壇
-    addBed(sqCx - 6.7, sqCz - 5.6, 3.6, 1.45, -Math.PI / 4, 8144, { flowerCount: 12 });
-    addBed(sqCx - 6.7, sqCz + 5.6, 3.6, 1.45, -Math.PI / 4, 8145, { flowerCount: 12 });
-    // 北側の縁の植栽帯（歩行ルートの北側に離して置く）
-    addBed(480.5, 402.4, 5.0, 1.7, 0, 8146, { treeHeight: 4.2, treeLights: 58, leafScale: 0.68 });
-    addBed(502.5, 402.4, 4.8, 1.7, 0, 8147, { flowerCount: 14 });
+    // 記念物広場の控えめな植栽帯（歩行ルートの南北に離して置く）
+    addBed(432.5, 430.0, 4.2, 1.55, 0.1, 8151, { flowerCount: 12 });
+    addBed(438.2, 406.8, 4.4, 1.55, -0.04, 8152, { flowerCount: 12 });
 
-    // ---- 彫刻を囲むベンチと街灯、既存の常緑イルミネーション ----
-    for (const [bx, bz] of [[494.0, 432.0], [509.0, 419.5], [514.0, 450.0], [524.5, 456.0]] as [number, number][]) {
-      props.addBench(bx, bz, Math.atan2(sqCx - bx, sqCz - bz), G);
-      collision.addBoxCenter(bx, bz, 1.4, 1.4, 'sapporo-square-bench');
+    // ---- 本社北東側の水辺の庭園（OSM の garden / water basin に沿った曲線の池） ----
+    const pondPts: [number, number][] = [
+      [467.2, 415.5], [463.4, 418.7], [465.3, 420.9], [463.8, 422.5], [465.7, 424.0], [464.4, 425.8], [466.7, 428.1], [465.3, 429.3], [467.0, 430.9], [470.2, 427.9],
+      [508.3, 466.3], [503.2, 471.3], [504.1, 472.2], [505.9, 470.3], [507.1, 471.5], [508.5, 470.0], [510.2, 472.2], [511.9, 470.4], [513.7, 472.7], [515.0, 471.0],
+      [516.8, 472.8], [520.5, 469.5], [514.9, 463.6], [503.3, 452.5], [503.3, 448.0], [501.8, 441.9], [497.5, 437.3], [492.3, 434.6], [487.9, 433.8], [484.5, 434.0],
+      [473.4, 421.7], [467.2, 415.5],
+    ];
+    // 庭園の下地（池の外側の芝・苔。冬なので落ち着いた緑）
+    const gardenPts: [number, number][] = [
+      [484.5, 434.0], [473.4, 421.7], [473.5, 418.6], [476.7, 417.4], [480.5, 416.6], [485.6, 415.8], [491.2, 416.2], [497.3, 418.0],
+      [503.0, 420.2], [507.5, 423.1], [511.5, 427.1], [515.6, 431.9], [518.3, 436.5], [520.2, 441.2], [521.0, 447.3], [521.0, 453.5],
+      [520.3, 458.9], [519.1, 462.9], [514.9, 463.6], [503.3, 452.5], [503.3, 448.0], [501.8, 441.9], [497.5, 437.3], [492.3, 434.6],
+      [487.9, 433.8], [484.5, 434.0],
+    ];
+    {
+      const lawnShape = new THREE.Shape();
+      lawnShape.moveTo(gardenPts[0][0], -gardenPts[0][1]);
+      for (let i = 1; i < gardenPts.length; i++) lawnShape.lineTo(gardenPts[i][0], -gardenPts[i][1]);
+      lawnShape.closePath();
+      const lawnGeo = new THREE.ShapeGeometry(lawnShape);
+      lawnGeo.rotateX(-Math.PI / 2);
+      const lawnMat = sharedMat('sapporoGardenLawn', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#46573a',
+          roughness: 0.96,
+          metalness: 0.0,
+          emissive: '#222d1c',
+          emissiveIntensity: 0.34,
+          side: THREE.DoubleSide,
+        }),
+      ) as THREE.Material;
+      const lawn = new THREE.Mesh(lawnGeo, lawnMat);
+      lawn.position.y = G + 0.03;
+      lawn.name = 'sapporo-garden-lawn';
+      scene.add(lawn);
+
+      // 北〜東の外縁に沿う低い石の縁取り（本社の壁に接する区間は除く）
+      for (let i = 0; i < 18; i++) {
+        const a = gardenPts[i];
+        const b = gardenPts[i + 1];
+        addChordBox(
+          scene,
+          { x: a[0], y: G + 0.13, z: a[1] },
+          { x: b[0], y: G + 0.13, z: b[1] },
+          0.24,
+          0.24,
+          mats.stoneDark,
+          'sapporo-garden-curb',
+        );
+      }
     }
-    props.addLamp({ x: 509.5, z: 423.5, baseY: G, height: 4.6 });
-    props.addLamp({ x: 508.5, z: 453.5, baseY: G, height: 4.6 });
-    props.addLamp({ x: 496.5, z: 416.5, baseY: G, height: 4.6 });
+    {
+      const pondShape = new THREE.Shape();
+      pondShape.moveTo(pondPts[0][0], -pondPts[0][1]);
+      for (let i = 1; i < pondPts.length; i++) pondShape.lineTo(pondPts[i][0], -pondPts[i][1]);
+      pondShape.closePath();
+      const pondGeo = new THREE.ShapeGeometry(pondShape);
+      pondGeo.rotateX(-Math.PI / 2);
+      const pondMat = sharedMat('sapporoGardenPond', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#2f7484',
+          roughness: 0.08,
+          metalness: 0.4,
+          emissive: '#1c5b6b',
+          emissiveIntensity: 0.95,
+          envMap: tex.nightEnv,
+          envMapIntensity: 1.3,
+          side: THREE.DoubleSide,
+        }),
+      ) as THREE.Material;
+      const pond = new THREE.Mesh(pondGeo, pondMat);
+      pond.position.y = G + 0.055;
+      pond.name = 'sapporo-garden-pond';
+      scene.add(pond);
+
+      // 池の縁取り（本社の壁に接する区間 9→10 を除く、低い石のへり）
+      const addRimEdge = (i: number, j: number): void => {
+        const a = pondPts[i];
+        const b = pondPts[j];
+        addChordBox(
+          scene,
+          { x: a[0], y: G + 0.18, z: a[1] },
+          { x: b[0], y: G + 0.18, z: b[1] },
+          0.34,
+          0.36,
+          mats.stoneDark,
+          'sapporo-garden-pond-rim',
+        );
+      };
+      for (let i = 10; i <= 30; i++) addRimEdge(i, i + 1);
+      for (let i = 0; i <= 8; i++) addRimEdge(i, i + 1);
+
+      // 池の表面の浮き葉と小石（控えめな彩り）
+      for (const [lx, lz, rr] of [[490, 440, 0.32], [496, 445, 0.26], [502, 452, 0.3], [480, 430, 0.24], [505, 455, 0.28]] as [number, number, number][]) {
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 0.035, 12), mats.foliageLit);
+        pad.position.set(lx, G + 0.09, lz);
+        pad.scale.z = 0.82;
+        pad.rotation.y = lx * 0.7;
+        pad.name = 'sapporo-garden-lily-pad';
+        scene.add(pad);
+      }
+      for (const [rx, rz, rr] of [[489, 440.8, 0.26], [502.5, 452.4, 0.22], [505.2, 455.2, 0.2]] as [number, number, number][]) {
+        const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(rr, 0), mats.stoneDark);
+        rock.position.set(rx, G + 0.18, rz);
+        rock.scale.y = 0.7;
+        rock.rotation.y = rx;
+        rock.name = 'sapporo-garden-pond-rock';
+        scene.add(rock);
+      }
+      // 池のへりに沿う控えめな電飾と雪だまり
+      const pondLights = [0, 3, 6, 12, 16, 20, 24, 27, 30];
+      for (const idx of pondLights) {
+        const p = pondPts[idx];
+        ctx.addGold(p[0], G + 0.42, p[1]);
+        if (idx % 6 === 0) ctx.addSparkle(p[0], G + 0.46, p[1]);
+      }
+      const rimSnow: InstanceItem[] = [];
+      for (const [idx, w] of [[1, 0.5], [5, 0.45], [12, 0.55], [17, 0.5], [24, 0.5], [28, 0.45]] as [number, number][]) {
+        const p = pondPts[idx];
+        rimSnow.push({ x: p[0], y: G + 0.4, z: p[1], sx: w, sy: 0.09, sz: w * 0.7, rotY: idx });
+      }
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), rimSnow, 'sapporo-garden-rim-snow');
+    }
+
+    // 池の外側（本社北東〜東側）の低い花壇と植栽。歩行ルートからは離す。
+    addBed(479.0, 405.8, 5.6, 1.8, 0.02, 8153, { treeHeight: 4.3, treeLights: 58, leafScale: 0.66, flowerCount: 14 });
+    addBed(516.0, 426.5, 3.8, 1.5, -0.35, 8154, { flowerCount: 12 });
+    addBed(522.5, 456.5, 3.4, 1.4, -0.1, 8155, { flowerCount: 10 });
+
+    // ---- 既存の常緑イルミネーションツリー、ベンチ、街灯 ----
+    props.addBench(431.0, 424.5, Math.atan2(monumentX - 431.0, monumentZ - 424.5), G);
+    collision.addBoxCenter(431.0, 424.5, 1.4, 1.4, 'sapporo-monument-bench');
+    props.addLamp({ x: 427.0, z: 409.0, baseY: G, height: 4.6 });
+    props.addLamp({ x: 429.0, z: 438.0, baseY: G, height: 4.6 });
+    props.addLamp({ x: 464.5, z: 423.5, baseY: G, height: 4.6 });
     for (const [tx, tz, seed] of [
       [513.0, 404.0, 6101],
       [528.0, 405.0, 6102],
@@ -870,26 +1439,26 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       props.addTree({ x: tx, z: tz, baseY: G, height: th, style: 'evergreen', lights: 82, seed, leafScale: 0.8 });
       ctx.addSparkle(tx, G + th + 0.15, tz);
     }
-    // 広場の雪だまり（彫刻・花壇・ルートを避けて配置）
+    // 記念物広場の足元に置く雪だまり（花壇・彫刻・ルートを避ける）
     {
       const snowItems: InstanceItem[] = [];
-      for (const [sx, sz, w] of [[488.0, 424.5, 1.05], [534.0, 424.0, 0.85], [497.0, 458.5, 0.95], [534.5, 457.0, 0.9], [511.0, 463.5, 0.95], [473.0, 424.0, 0.9]] as [number, number, number][]) {
+      for (const [sx, sz, w] of [[426.5, 430.5, 0.9], [461.5, 434.0, 0.8], [466.0, 405.5, 0.85], [534.0, 424.0, 0.85], [534.5, 457.0, 0.9], [511.0, 464.0, 0.85]] as [number, number, number][]) {
         snowItems.push({ x: sx, y: G + 0.1, z: sz, sx: w, sy: 0.22, sz: w * 0.75, rotY: sx * 0.3 });
       }
-      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'sapporo-snow-piles');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'sapporo-garden-snow-piles');
     }
-    // 彫刻と広場を照らす暖色の点光源（噴水用の青白いライトは撤去）
+    // 記念物と庭園を照らす暖色の点光源と足元の淡い光だまり
     const fl = new THREE.PointLight('#ffe0b8', 90, 36, 1.75);
-    fl.position.set(sqCx, G + 10.5, sqCz);
+    fl.position.set(monumentX + 2.0, G + 8.5, monumentZ + 1.0);
     scene.add(fl);
     ctx.addPointLight(fl, 90, 55);
-    addLightPool(scene, tex.glow, sqCx, G + 0.085, sqCz, 9.5, 9.5, '#ffcc99', 0.006);
+    addLightPool(scene, tex.glow, monumentX, G + 0.06, monumentZ, 8.5, 8.5, '#ffcc99', 0.006);
 
-    // ホットワインのワゴン（創作の屋台）。広場の西寄りに置き、ヒーロー 7 の右手前に見える
+    // ホットワインのワゴン（創作の屋台）。記念物広場の北寄り、くすのき通り沿いに置く
     {
-      const wx = 502.0;
-      const wz = 434.0;
-      const wRot = 2.07; // 正面を北東（カメラ側）へ
+      const wx = 452.0;
+      const wz = 407.0;
+      const wRot = 0.18; // 正面を南（記念物広場・ルート側）へ
       const sideX = Math.cos(wRot);
       const sideZ = -Math.sin(wRot);
       const frontX = Math.sin(wRot);
@@ -951,499 +1520,6 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       collision.addBoxCenter(wx, wz, 4.6, 3.4, 'sapporo-wagon');
     }
 
-  }
-
-  // ============================================================
-  // R8.13: サッポロ本社の北東ファサードに、赤レンガの歴史的なブリュワリー棟・角塔屋・屋根を重ねる
-  // 既存の建物外形（SAPPORO_HQ_POLY）と当たり判定は維持し、張り出し分だけ壁で囲う。
-  // ============================================================
-  {
-    const a = { x: 470.4, z: 427.8 };
-    const b = { x: 508.5, z: 466.3 };
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const bLen = Math.hypot(dx, dz);
-    const tx = dx / bLen;
-    const tz = dz / bLen;
-    const nx = tz;
-    const nz = -tx;
-    const nRot = Math.atan2(nx, nz);
-    const faceRot = -Math.atan2(tz, tx);
-    const fb = (d: number, out: number): { x: number; z: number } => ({ x: a.x + tx * d + nx * out, z: a.z + tz * d + nz * out });
-    const stoneTrim = sharedMat('breweryStoneTrim', () =>
-      new THREE.MeshStandardMaterial({ color: '#e8dbc2', roughness: 0.72, metalness: 0.03, emissive: '#4b3d28', emissiveIntensity: 0.32 }),
-    ) as THREE.Material;
-    const tealAwning = sharedMat('breweryAwningTeal', () =>
-      new THREE.MeshStandardMaterial({ color: '#1f938a', roughness: 0.66, metalness: 0.05, emissive: '#0d3c3a', emissiveIntensity: 0.5 }),
-    ) as THREE.Material;
-
-    // 赤レンガの壁（既存の brickWall を複製し、塔・棟で繰り返し回数を変える）
-    const brickTex = tex.brickWall.clone();
-    brickTex.wrapS = THREE.RepeatWrapping;
-    brickTex.wrapT = THREE.RepeatWrapping;
-    brickTex.needsUpdate = true;
-    const breweryBrickMat = sharedMat('breweryWingBrick', () =>
-      new THREE.MeshStandardMaterial({
-        map: brickTex,
-        color: '#ffd6bd',
-        roughness: 0.9,
-        emissive: '#522916',
-        emissiveIntensity: 0.46,
-        side: THREE.DoubleSide,
-      }),
-    ) as THREE.Material;
-    const towerTex = tex.brickWall.clone();
-    towerTex.wrapS = THREE.RepeatWrapping;
-    towerTex.wrapT = THREE.RepeatWrapping;
-    towerTex.repeat.set(2.4, 18);
-    towerTex.needsUpdate = true;
-    const towerBrickMat = sharedMat('breweryTowerBrick', () =>
-      new THREE.MeshStandardMaterial({
-        map: towerTex,
-        color: '#ffd6bd',
-        roughness: 0.9,
-        emissive: '#522916',
-        emissiveIntensity: 0.46,
-      }),
-    ) as THREE.Material;
-    const roofMat = sharedMat('breweryRoofSlate', () =>
-      new THREE.MeshStandardMaterial({
-        color: '#374b47',
-        roughness: 0.58,
-        metalness: 0.24,
-        emissive: '#1d2b27',
-        emissiveIntensity: 0.38,
-        side: THREE.DoubleSide,
-      }),
-    ) as THREE.Material;
-
-    const wingD0 = 0.0;
-    const wingD1 = 47.8;
-    const wingOut = 2.7;
-    const wingH = 12.8;
-    const bayCount = 7;
-    const bayW = wingD1 / bayCount;
-    const archGlassMats = [mats.windowWarm, mats.windowWarm2, mats.windowDim, mats.windowCool, mats.windowWarm2, mats.windowWarm, mats.windowDim];
-
-    const addPolyMesh = (points: [number, number, number][], material: THREE.Material, name: string): void => {
-      const geo = new THREE.BufferGeometry();
-      const pos: number[] = [];
-      const uvs: number[] = [];
-      const idx: number[] = [];
-      for (const p of points) {
-        pos.push(p[0], p[1], p[2]);
-        uvs.push(0, 0);
-      }
-      for (let i = 1; i < points.length - 1; i++) idx.push(0, i, i + 1);
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, material);
-      mesh.name = name;
-      scene.add(mesh);
-    };
-
-    // アーチ窓（ガラス、半円欄間、石の枠・迫り石、木の十字桟）を四面・各ベイに共通で置く
-    const addArchAt = (
-      cx: number,
-      cz: number,
-      txv: number,
-      tzv: number,
-      nxv: number,
-      nzv: number,
-      yBottom: number,
-      w: number,
-      hRect: number,
-      glassMat: THREE.Material,
-      name: string,
-    ): void => {
-      const rot = Math.atan2(nxv, nzv);
-      const boxRot = -Math.atan2(tzv, txv);
-      const r = w / 2;
-      addPlane(scene, glassMat, w, hRect, cx + nxv * 0.06, yBottom + hRect / 2, cz + nzv * 0.06, rot, 0, `${name}-glass`);
-      const fan = new THREE.Mesh(new THREE.CircleGeometry(r, 20, 0, Math.PI), glassMat);
-      fan.position.set(cx + nxv * 0.06, yBottom + hRect, cz + nzv * 0.06);
-      fan.rotation.y = rot;
-      fan.renderOrder = 1;
-      fan.name = `${name}-fanlight`;
-      scene.add(fan);
-      for (const side of [-1, 1]) {
-        addBox(scene, {
-          material: stoneTrim,
-          cx: cx + txv * side * (r + 0.1) + nxv * 0.16,
-          cz: cz + tzv * side * (r + 0.1) + nzv * 0.16,
-          sx: 0.2,
-          sy: hRect + 0.16,
-          sz: 0.26,
-          y0: yBottom - 0.05,
-          y1: yBottom + hRect + 0.11,
-          rotY: boxRot,
-          name: `${name}-jamb`,
-        });
-      }
-      addBox(scene, {
-        material: stoneTrim,
-        cx: cx + nxv * 0.14,
-        cz: cz + nzv * 0.14,
-        sx: w + 0.52,
-        sy: 0.16,
-        sz: 0.32,
-        y0: yBottom - 0.15,
-        y1: yBottom + 0.01,
-        rotY: boxRot,
-        name: `${name}-sill`,
-      });
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(r + 0.08, 0.1, 6, 18, Math.PI), stoneTrim);
-      arch.position.set(cx + nxv * 0.17, yBottom + hRect, cz + nzv * 0.17);
-      arch.rotation.y = rot;
-      arch.name = `${name}-arch`;
-      scene.add(arch);
-      addBox(scene, {
-        material: stoneTrim,
-        cx: cx + nxv * 0.2,
-        cz: cz + nzv * 0.2,
-        sx: 0.27,
-        sy: 0.3,
-        sz: 0.24,
-        y0: yBottom + hRect + r - 0.02,
-        y1: yBottom + hRect + r + 0.28,
-        rotY: boxRot,
-        name: `${name}-keystone`,
-      });
-      addBox(scene, {
-        material: mats.woodDark,
-        cx: cx + nxv * 0.085,
-        cz: cz + nzv * 0.085,
-        sx: 0.055,
-        sy: hRect,
-        sz: 0.05,
-        y0: yBottom,
-        y1: yBottom + hRect,
-        rotY: boxRot,
-        name: `${name}-mullion`,
-      });
-      addBox(scene, {
-        material: mats.woodDark,
-        cx: cx + nxv * 0.085,
-        cz: cz + nzv * 0.085,
-        sx: w,
-        sy: 0.055,
-        sz: 0.05,
-        y0: yBottom + hRect * 0.62,
-        y1: yBottom + hRect * 0.62 + 0.055,
-        rotY: boxRot,
-        name: `${name}-transom`,
-      });
-    };
-
-    // ---- 赤レンガのブリュワリー棟（北東ファサードに沿って 2.7m 張り出す） ----
-    const wingPts = [fb(wingD0, 0), fb(wingD1, 0), fb(wingD1, wingOut), fb(wingD0, wingOut)];
-    addPrism(scene, {
-      pts: wingPts,
-      y0: G,
-      y1: G + wingH,
-      side: breweryBrickMat,
-      top: mats.roofDark,
-      topCap: false,
-      uScale: 1.6,
-      uvScale: [1, 5.4],
-      name: 'brewery-wing',
-    });
-    {
-      const plinth = fb(wingD1 / 2, wingOut + 0.06);
-      addBox(scene, { material: mats.stoneDark, cx: plinth.x, cz: plinth.z, sx: wingD1 + 0.35, sy: 0.92, sz: 0.36, y0: G, y1: G + 0.92, rotY: faceRot, name: 'brewery-wing-plinth' });
-      const belt = fb(wingD1 / 2, wingOut + 0.08);
-      addBox(scene, { material: stoneTrim, cx: belt.x, cz: belt.z, sx: wingD1 + 0.3, sy: 0.38, sz: 0.4, y0: G + 10.62, y1: G + 11.0, rotY: faceRot, name: 'brewery-wing-belt' });
-      const cornice = fb(wingD1 / 2, wingOut + 0.1);
-      addBox(scene, { material: stoneTrim, cx: cornice.x, cz: cornice.z, sx: wingD1 + 0.58, sy: 0.54, sz: 0.72, y0: G + wingH - 0.38, y1: G + wingH + 0.16, rotY: faceRot, name: 'brewery-wing-cornice' });
-    }
-    const shopKeys = ['wineShop', 'lumi', 'pan', '', 'kasa', 'mimosa', 'record'];
-    for (let i = 0; i < bayCount; i++) {
-      const dCenter = (i + 0.5) * bayW;
-      const center = fb(dCenter, wingOut);
-      if (i > 0) {
-        const pp = fb(i * bayW, wingOut + 0.05);
-        addBox(scene, { material: stoneTrim, cx: pp.x, cz: pp.z, sx: 0.56, sy: 10.1, sz: 0.46, y0: G + 0.92, y1: G + 11.02, rotY: faceRot, name: 'brewery-wing-pilaster' });
-        addBox(scene, { material: stoneTrim, cx: pp.x, cz: pp.z, sx: 0.74, sy: 0.42, sz: 0.56, y0: G + 0.55, y1: G + 0.97, rotY: faceRot, name: 'brewery-wing-pilaster-base' });
-        addBox(scene, { material: stoneTrim, cx: pp.x, cz: pp.z, sx: 0.72, sy: 0.34, sz: 0.54, y0: G + 10.35, y1: G + 10.69, rotY: faceRot, name: 'brewery-wing-pilaster-cap' });
-      }
-      addArchAt(center.x, center.z, tx, tz, nx, nz, G + 6.15, 2.0, 3.15, i === 3 ? mats.windowWarm : archGlassMats[i % archGlassMats.length], 'brewery-wing-arch');
-
-      if (i === 3) {
-        // 中央玄関: 大きなアーチ扉＋白い庇
-        const doorBottom = G + 0.95;
-        const doorH = 4.0;
-        addPlane(scene, mats.windowWarm, 3.3, doorH, center.x + nx * 0.06, doorBottom + doorH / 2, center.z + nz * 0.06, nRot, 0, 'brewery-wing-entrance-doors');
-        const fan = new THREE.Mesh(new THREE.CircleGeometry(1.65, 22, 0, Math.PI), mats.glowWarm);
-        fan.position.set(center.x + nx * 0.06, doorBottom + doorH, center.z + nz * 0.06);
-        fan.rotation.y = nRot;
-        fan.name = 'brewery-wing-entrance-fanlight';
-        scene.add(fan);
-        for (const side of [-1, 1]) {
-          addBox(scene, {
-            material: stoneTrim,
-            cx: center.x + tx * side * 1.82 + nx * 0.15,
-            cz: center.z + tz * side * 1.82 + nz * 0.15,
-            sx: 0.32,
-            sy: 4.15,
-            sz: 0.42,
-            y0: G + 0.78,
-            y1: G + 4.93,
-            rotY: faceRot,
-            name: 'brewery-wing-entrance-jamb',
-          });
-          addBox(scene, {
-            material: mats.woodDark,
-            cx: center.x + tx * side * 0.62 + nx * 0.1,
-            cz: center.z + tz * side * 0.62 + nz * 0.1,
-            sx: 0.1,
-            sy: doorH,
-            sz: 0.12,
-            y0: doorBottom,
-            y1: doorBottom + doorH,
-            rotY: faceRot,
-            name: 'brewery-wing-door-frame',
-          });
-        }
-        const eaveArch = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.16, 6, 24, Math.PI), stoneTrim);
-        eaveArch.position.set(center.x + nx * 0.18, doorBottom + doorH, center.z + nz * 0.18);
-        eaveArch.rotation.y = nRot;
-        eaveArch.name = 'brewery-wing-entrance-arch';
-        scene.add(eaveArch);
-        const canC = fb(dCenter, wingOut + 1.1);
-        addBox(scene, { material: stoneTrim, cx: canC.x, cz: canC.z, sx: 5.15, sy: 0.24, sz: 2.2, y0: G + 5.35, y1: G + 5.59, rotY: faceRot, name: 'brewery-wing-entrance-canopy' });
-        const canFront = fb(dCenter, wingOut + 2.16);
-        const rounded = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 5.2, 10), stoneTrim);
-        rounded.position.set(canFront.x, G + 5.45, canFront.z);
-        rounded.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(tx, 0, tz));
-        rounded.name = 'brewery-wing-entrance-canopy-edge';
-        scene.add(rounded);
-        const glowStrip = fb(dCenter, wingOut + 1.25);
-        addBox(scene, { material: mats.glowWarm, cx: glowStrip.x, cz: glowStrip.z, sx: 3.7, sy: 0.06, sz: 0.1, y0: G + 5.27, y1: G + 5.33, rotY: faceRot, name: 'brewery-wing-entrance-canopy-light' });
-        for (const off of [-1.7, 0, 1.7]) {
-          const lp = fb(dCenter + off, wingOut + 1.72);
-          const g = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), mats.glowSoft);
-          g.position.set(lp.x, G + 5.27, lp.z);
-          g.name = 'brewery-wing-entrance-downlight';
-          scene.add(g);
-          ctx.addSparkle(lp.x, G + 5.24, lp.z);
-        }
-      } else {
-        const shopMat = mats[`shop_${shopKeys[i]}`] ?? mats.shop_lumi;
-        addPlane(scene, shopMat, 4.55, 3.15, center.x + nx * 0.055, G + 2.55, center.z + nz * 0.055, nRot, 0, 'brewery-wing-shopfront');
-        for (const side of [-1, 1]) {
-          addBox(scene, {
-            material: mats.woodDark,
-            cx: center.x + tx * side * 2.38 + nx * 0.12,
-            cz: center.z + tz * side * 2.38 + nz * 0.12,
-            sx: 0.2,
-            sy: 3.35,
-            sz: 0.26,
-            y0: G + 0.92,
-            y1: G + 4.27,
-            rotY: faceRot,
-            name: 'brewery-wing-shop-post',
-          });
-        }
-        addBox(scene, { material: stoneTrim, cx: center.x + nx * 0.1, cz: center.z + nz * 0.1, sx: 4.9, sy: 0.16, sz: 0.3, y0: G + 0.92, y1: G + 1.08, rotY: faceRot, name: 'brewery-wing-shop-sill' });
-        const awBox = fb(dCenter, wingOut + 0.75);
-        addBox(scene, { material: tealAwning, cx: awBox.x, cz: awBox.z, sx: 4.95, sy: 0.14, sz: 1.55, y0: G + 4.33, y1: G + 4.47, rotY: faceRot, name: 'brewery-wing-awning' });
-        const val = fb(dCenter, wingOut + 1.46);
-        addBox(scene, { material: tealAwning, cx: val.x, cz: val.z, sx: 4.95, sy: 0.32, sz: 0.06, y0: G + 3.96, y1: G + 4.28, rotY: faceRot, name: 'brewery-wing-awning-valance' });
-      }
-      // ベイごとの小さなランタン（付柱の手前）
-      const lampP = fb(dCenter + bayW / 2, wingOut + 0.38);
-      addBox(scene, { material: mats.metalDark, cx: lampP.x, cz: lampP.z, sx: 0.07, sy: 0.07, sz: 0.36, y0: G + 4.62, y1: G + 4.69, rotY: nRot, name: 'brewery-wing-lamp-arm' });
-      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mats.glowSoft);
-      globe.position.set(lampP.x + nx * 0.12, G + 4.55, lampP.z + nz * 0.12);
-      globe.name = 'brewery-wing-lantern';
-      scene.add(globe);
-      ctx.addSparkle(globe.position.x, globe.position.y, globe.position.z);
-    }
-    // 両端の付柱
-    for (const d of [0.0, wingD1]) {
-      const ep = fb(d, wingOut + 0.05);
-      addBox(scene, { material: stoneTrim, cx: ep.x, cz: ep.z, sx: 0.56, sy: 10.1, sz: 0.48, y0: G + 0.92, y1: G + 11.02, rotY: faceRot, name: 'brewery-wing-end-pilaster' });
-    }
-    // 入口上の看板（創作名）とコーニス電飾
-    {
-      const signC = fb(wingD1 / 2, wingOut + 0.36);
-      addBox(scene, { material: mats.woodDark, cx: signC.x - nx * 0.1, cz: signC.z - nz * 0.1, sx: 5.05, sy: 1.36, sz: 0.12, y0: G + 11.1, y1: G + 12.46, rotY: faceRot, name: 'brewery-wing-sign-backing' });
-      addGardenSign(ctx, 'brewery', 4.8, 1.2, signC.x, G + 11.78, signC.z, nRot);
-      for (let i = 0; i <= 48; i++) {
-        const d = (i / 48) * wingD1;
-        const p = fb(d, wingOut + 0.5);
-        ctx.addGold(p.x, G + wingH + 0.16, p.z);
-        if (i % 6 === 0) ctx.addSparkle(p.x, G + wingH + 0.2, p.z);
-      }
-    }
-    // 屋根（正面の登り勾配＋短い背面）と妻壁
-    {
-      const eaveOut = wingOut + 0.38;
-      const eaveY = G + wingH + 0.12;
-      const ridgeOut = 0.65;
-      const ridgeY = G + 16.15;
-      const backOut = -0.55;
-      const backY = G + 13.55;
-      const roofPt = (d: number, out: number, y: number): [number, number, number] => {
-        const p = fb(d, out);
-        return [p.x, y, p.z];
-      };
-      addPolyMesh([roofPt(wingD0, eaveOut, eaveY), roofPt(wingD1, eaveOut, eaveY), roofPt(wingD1, ridgeOut, ridgeY), roofPt(wingD0, ridgeOut, ridgeY)], roofMat, 'brewery-wing-roof-front');
-      addPolyMesh([roofPt(wingD0, ridgeOut, ridgeY), roofPt(wingD1, ridgeOut, ridgeY), roofPt(wingD1, backOut, backY), roofPt(wingD0, backOut, backY)], roofMat, 'brewery-wing-roof-back');
-      addPolyMesh([roofPt(wingD0, wingOut, G + wingH), roofPt(wingD0, ridgeOut, ridgeY), roofPt(wingD0, 0, G + wingH)], mats.brick, 'brewery-wing-gable-a');
-      addPolyMesh([roofPt(wingD1, wingOut, G + wingH), roofPt(wingD1, ridgeOut, ridgeY), roofPt(wingD1, 0, G + wingH)], mats.brick, 'brewery-wing-gable-b');
-      const eaveMid = fb(wingD1 / 2, eaveOut - 0.02);
-      addBox(scene, { material: stoneTrim, cx: eaveMid.x, cz: eaveMid.z, sx: wingD1 + 0.45, sy: 0.28, sz: 0.42, y0: G + wingH - 0.08, y1: G + wingH + 0.2, rotY: faceRot, name: 'brewery-wing-eave-fascia' });
-      const snowItems: InstanceItem[] = [];
-      const srng = createRng(8813);
-      for (let i = 0; i < 18; i++) {
-        if (srng.chance(0.18)) continue;
-        const d = ((i + 0.5) / 18) * wingD1;
-        const p = fb(d, eaveOut - 0.05);
-        snowItems.push({ x: p.x, y: G + wingH + 0.34, z: p.z, sx: srng.range(0.45, 0.9), sy: srng.range(0.09, 0.15), sz: srng.range(0.28, 0.44), rotY: faceRot + srng.range(-0.25, 0.25) });
-      }
-      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'brewery-wing-eave-snow');
-    }
-    // 角塔屋（北東端）: 赤レンガの塔身＋白い帯・隅石＋アーチ窓＋スレートの尖塔
-    {
-      const tSize = 4.8;
-      const th = tSize / 2;
-      const towerCenter = fb(50.9, 1.25);
-      const towerTopY = G + 34.4;
-      addBlock(scene, { cx: towerCenter.x, cz: towerCenter.z, sx: tSize, sz: tSize, y0: G, y1: towerTopY, rotY: faceRot, material: towerBrickMat, name: 'brewery-tower-shaft' });
-      for (const yBand of [10.8, 20.4, 29.7]) {
-        addBox(scene, { material: stoneTrim, cx: towerCenter.x, cz: towerCenter.z, sx: tSize + 0.28, sy: 0.42, sz: tSize + 0.28, y0: G + yBand, y1: G + yBand + 0.42, rotY: faceRot, name: 'brewery-tower-band' });
-      }
-      addBox(scene, { material: stoneTrim, cx: towerCenter.x, cz: towerCenter.z, sx: tSize + 0.7, sy: 0.62, sz: tSize + 0.7, y0: towerTopY - 0.25, y1: towerTopY + 0.37, rotY: faceRot, name: 'brewery-tower-cornice' });
-      // 四隅のクォイン
-      for (const su of [-1, 1]) {
-        for (const sv of [-1, 1]) {
-          for (let q = 0; q < 63; q++) {
-            const wq = q % 2 === 0 ? 0.56 : 0.4;
-            const offU = su * (th + 0.03);
-            const offV = sv * (th + 0.03);
-            const pos = {
-              x: towerCenter.x + tx * offU + nx * offV,
-              z: towerCenter.z + tz * offU + nz * offV,
-            };
-            addBox(scene, {
-              material: stoneTrim,
-              cx: pos.x,
-              cz: pos.z,
-              sx: wq,
-              sy: 0.36,
-              sz: wq,
-              y0: G + 1.15 + q * 0.52,
-              y1: G + 1.51 + q * 0.52,
-              rotY: faceRot,
-              name: 'brewery-tower-quoin',
-            });
-          }
-        }
-      }
-      // 四面のアーチ窓（3段＋鐘楼の開口）
-      const towerFaces: { n: { x: number; z: number }; t: { x: number; z: number } }[] = [
-        { n: { x: nx, z: nz }, t: { x: tx, z: tz } },
-        { n: { x: -nx, z: -nz }, t: { x: tx, z: tz } },
-        { n: { x: tx, z: tz }, t: { x: nx, z: nz } },
-        { n: { x: -tx, z: -tz }, t: { x: nx, z: nz } },
-      ];
-      const towerWindowMats = [mats.windowWarm, mats.windowDim, mats.windowCool, mats.glowWarm];
-      towerFaces.forEach((face, fi) => {
-        const cxw = towerCenter.x + face.n.x * th;
-        const czw = towerCenter.z + face.n.z * th;
-        const mat = towerWindowMats[fi % towerWindowMats.length];
-        addArchAt(cxw, czw, face.t.x, face.t.z, face.n.x, face.n.z, G + 5.1, 1.55, 3.2, mat, 'brewery-tower-window-low');
-        addArchAt(cxw, czw, face.t.x, face.t.z, face.n.x, face.n.z, G + 13.0, 1.55, 3.35, mat, 'brewery-tower-window-mid');
-        addArchAt(cxw, czw, face.t.x, face.t.z, face.n.x, face.n.z, G + 22.0, 1.55, 3.35, fi === 0 ? mats.windowWarm : mat, 'brewery-tower-window-high');
-        addArchAt(cxw, czw, face.t.x, face.t.z, face.n.x, face.n.z, G + 30.0, 2.05, 3.05, mats.roofDark, 'brewery-tower-belfry');
-      });
-      // 尖塔（スレート）と頂飾り
-      const spireBaseY = towerTopY + 0.37;
-      const spireH = 4.5;
-      const spireGeo = new THREE.ConeGeometry(Math.SQRT2, 1, 4, 1);
-      spireGeo.rotateY(Math.PI / 4);
-      const spire = new THREE.Mesh(spireGeo, roofMat);
-      spire.scale.set(tSize / 2 + 0.42, spireH, tSize / 2 + 0.42);
-      spire.position.set(towerCenter.x, spireBaseY + spireH / 2, towerCenter.z);
-      spire.rotation.y = faceRot;
-      spire.name = 'brewery-tower-spire';
-      scene.add(spire);
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 1.15, 8), mats.metalBrass);
-      rod.position.set(towerCenter.x, spireBaseY + spireH + 0.45, towerCenter.z);
-      rod.name = 'brewery-tower-finial-rod';
-      scene.add(rod);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mats.glowGold);
-      finial.position.set(towerCenter.x, spireBaseY + spireH + 1.02, towerCenter.z);
-      finial.name = 'brewery-tower-finial';
-      scene.add(finial);
-      ctx.addSparkle(towerCenter.x, spireBaseY + spireH + 1.02, towerCenter.z);
-      const towerSnow: InstanceItem[] = [];
-      for (let k = 0; k < 4; k++) {
-        const a2 = (k / 4) * Math.PI * 2 + 0.4;
-        towerSnow.push({
-          x: towerCenter.x + Math.cos(a2) * (th + 0.2),
-          y: towerTopY + 0.42,
-          z: towerCenter.z + Math.sin(a2) * (th + 0.2),
-          sx: 0.55,
-          sy: 0.1,
-          sz: 0.5,
-          rotY: a2,
-        });
-      }
-      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), towerSnow, 'brewery-tower-snow');
-      collision.addBoxCenter(towerCenter.x, towerCenter.z, tSize + 0.4, tSize + 0.4, 'brewery-corner-tower');
-    }
-    // 張り出し棟の当たり判定（前面と両端の壁。既存の建物多角形コライダーと組み合わせる）
-    {
-      const f0 = fb(wingD0, wingOut + 0.05);
-      const f1 = fb(wingD1, wingOut + 0.05);
-      collision.addWall(f0.x, f0.z, f1.x, f1.z, 'brewery-wing-front');
-      const b0 = fb(wingD0, 0.0);
-      const e0 = fb(wingD0, wingOut + 0.05);
-      collision.addWall(b0.x, b0.z, e0.x, e0.z, 'brewery-wing-end-a');
-      const b1 = fb(wingD1, 0.0);
-      const e1 = fb(wingD1, wingOut + 0.05);
-      collision.addWall(b1.x, b1.z, e1.x, e1.z, 'brewery-wing-end-b');
-    }
-    // 正面の低い花壇（店先の前を彩る。歩行ルートからは離れている）
-    for (const d of [10.25, 30.74, 44.4]) {
-      const c = fb(d, wingOut + 3.05);
-      const bedW = 4.4;
-      const bedD = 1.55;
-      addBox(scene, { material: mats.brickDark, cx: c.x, cz: c.z, sx: bedW, sy: 0.58, sz: bedD, y0: G, y1: G + 0.58, rotY: faceRot, name: 'brewery-wing-front-bed' });
-      addBox(scene, { material: stoneTrim, cx: c.x, cz: c.z, sx: bedW + 0.14, sy: 0.1, sz: bedD + 0.14, y0: G + 0.54, y1: G + 0.64, rotY: faceRot, name: 'brewery-wing-front-bed-cap' });
-      addBox(scene, { material: mats.foliageLit, cx: c.x, cz: c.z, sx: bedW - 0.35, sy: 0.26, sz: bedD - 0.35, y0: G + 0.6, y1: G + 0.86, rotY: faceRot, name: 'brewery-wing-front-bed-greens' });
-      addBox(scene, { material: sharedSnowMat(), cx: c.x, cz: c.z, sx: bedW * 0.7, sy: 0.08, sz: bedD * 0.55, y0: G + 0.86, y1: G + 0.94, rotY: faceRot, name: 'brewery-wing-front-bed-snow' });
-      for (let k = 0; k < 12; k++) {
-        const u = (k / 11 - 0.5) * (bedW - 0.6);
-        const v = ((k % 3) - 1) * (bedD * 0.24);
-        const fx = c.x + tx * u + nx * v;
-        const fz = c.z + tz * u + nz * v;
-        if (k % 3 === 0) ctx.addRed(fx, G + 0.92, fz);
-        else ctx.addGold(fx, G + 0.92, fz);
-        if (k % 4 === 0) ctx.addSparkle(fx, G + 0.98, fz);
-      }
-      const col = (bedW + bedD) * Math.SQRT1_2;
-      collision.addBoxCenter(c.x, c.z, col, col, 'brewery-wing-front-bed');
-    }
-    // 小さな樽（既存の雰囲気を引き継ぐ）
-    for (const [d, out] of [[4.9, 4.6], [18.0, 4.6], [37.8, 4.5]] as [number, number][]) {
-      const bp = fb(d, out);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.95, 12), mats.woodDark);
-      barrel.position.set(bp.x, G + 0.48, bp.z);
-      barrel.name = 'brewery-front-barrel';
-      scene.add(barrel);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 5, 16), mats.metalBrass);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(bp.x, G + 0.74, bp.z);
-      scene.add(ring);
-      addBox(scene, { material: sharedSnowMat(), cx: bp.x, cz: bp.z, sx: 0.5, sy: 0.08, sz: 0.5, y0: G + 0.96, y1: G + 1.04, rotY: 0, name: 'brewery-front-barrel-snow' });
-      ctx.addGold(bp.x, G + 1.06, bp.z);
-      collision.addBoxCenter(bp.x, bp.z, 0.85, 0.85, 'brewery-front-barrel');
-    }
   }
 
   // ============================================================
