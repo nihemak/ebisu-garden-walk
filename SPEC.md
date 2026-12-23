@@ -917,3 +917,19 @@ R8.28 の差分監査で P1 とされた B-01 / D-03 に対応し、センター
 4. **鉄骨と光**: 共有マテリアル `centerPlazaAtriumSteel`（`#d6d0c2`・roughness 0.36・metalness 0.55・淡い発光）で、アーチリブ9箇所（両端は太め、各16分割、`center-plaza-atrium-vault-rib`）、縦パーリン5本（`-0.82 / -0.5 / 0 / 0.5 / 0.82`、`center-plaza-atrium-vault-purlin`）、軒梁2本（`center-plaza-atrium-vault-eave`）を配置した。長辺内側に `center-plaza-atrium-glow`（`mats.glowWarm`）を2本入れ、棟37点・側面38点の金色ポイントと6点おきのきらめきを追加した。新しい点光源・テクスチャは追加していない
 5. **維持したもの**: 建物外形 `CENTER_PLAZA_BLDG`・上階 `center-plaza-upper`（`G+12.6〜18.2m`）・ペントハウス `center-plaza-penthouse`（`G+18.2〜21.0m`）・ドーム・屋上テラス・パラペット・笠・プランター・スカイライト・空調設備・ベント・アーチ玄関・`CENTER PLAZA` 看板・赤絨毯・付柱・コーニス・緑の日除け・当たり判定・順路81点・ヒーロービュー11視点・点光源22
 6. **検証**: `vitest` **33/33**、`smoke` **90/90**、`smoke:mobile` **35/35**、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **534コール／1,076,563三角形**、低 **259コール／492,563三角形**（最悪 north_gate）、テクスチャ概算 **104.73MB**、dist **3.74MB**（11ファイル）。ヒーロービュー3 mean=**112.49**・4 mean=**146.62**・8 mean=**123.05**・10 mean=**98.18**。比較画像は `artifacts/shots/r830-*.png`
+
+---
+
+## 56. R8.31 サッポロ本社の段状テラス・円筒ガラス階段塔・屋上設備（C-01）（2026-12-24）
+
+R8.28 の差分監査で P1 とされた C-01 に対応し、サッポロ本社の NE ファサードに段状テラス2段と円筒ガラス階段塔、屋上テラス・屋上設備、赤レンガの陰影を追加した。第55章までの契約（建物外形 `SAPPORO_HQ_POLY`・当たり判定 `sapporo-hq-brewery`・順路81点・ヒーロービュー11視点のカメラ・点光源22・完全オフライン・予算上限）は維持する（詳細は [`docs/R8_31_REFERENCE.md`](./R8_31_REFERENCE.md)・`docs/FINAL_REPORT.md` 第47節）。
+
+1. **基準座標（`garden_facilities.ts`）**: NE ファサードの北西角 `A=(470.4,427.8)` → 南東角 `B=(508.5,466.3)`（長さ約54.17m）、`u=(0.7034,0.7107)`、外向き法線 `n=(0.7107,-0.7034)`。`atF(s,d)` で配置する
+2. **円筒ガラス階段塔**: 中心 `atF(3.6,0.55)` ≈ `(473.32,429.97)`、半径2.55m。ローズ石の台座 `sapporo-stair-tower-plinth`（`G〜G+0.85m`）とクリーム石のカラー `sapporo-stair-tower-collar`（`G+0.85〜1.12m`）、ガラス筒 `sapporo-stair-tower-glass`（`G+1.12〜39.6m`・28分割開口円筒・`hqStairGlass`）、中心コア `sapporo-stair-tower-core`、螺旋階段 `sapporo-stair-tower-spiral`（8.25回転・180分割・暖色発光 `hqStairTread`）、真鍮の手すり `sapporo-stair-tower-handrail`、マリオン14本・真鍮リング8本（`sapporo-stair-tower-ring`）、クラウン `sapporo-stair-tower-crown`（`G+39.6〜40.1m`）、円錐屋根 `sapporo-stair-tower-roof`（`G+40.1〜42.3m`）、フィニアル棒・球（`G+42.3〜44.2m`）。八角形の壁コライダー `sapporo-glass-stair-tower`（外接半径2.91m）を追加し、既存の順路を塞がない
+3. **段状テラス2段**: 下段 `G+14.64m`・`s=10.0〜38.0`（28.0m）・奥行1.7m・植栽枡 `s=15.2,24.0,32.8`、上段 `G+24.35m`・`s=15.0〜33.0`（18.0m）・奥行1.45m・植栽枡 `s=19.6,24.0,28.4`。各段にクリーム石の床スラブ（厚さ0.32m）、ローズ石のパラペット（高さ0.88m）、笠0.14m、雪0.06m、`mats.brickDark` の持ち送り（下段11・上段7）、ローズ石の植栽枡・低木・雪・針葉樹（高さ1.7m）・電飾
+4. **赤レンガの陰影**: クリーム石の帯を `G+4.62〜4.84m` と `G+29.45〜29.63m`（`s=7.2〜54.17`）、屋上のコーニス `G+33.46〜33.88m` と雪 `33.88〜33.95m`、南東角のキョイン10個（幅1.04/0.8m・高さ0.72m・2.35m間隔・`G+5.0〜26.87m`）
+5. **屋上テラス**: 台座 `sapporo-roof-terrace-deck`（`s=8.0〜46.0`・奥行4.7m・`G+33.6〜33.76m`・`mats.b5RosePaving`）、ガラス手すり `sapporo-roof-terrace-glass`（高さ0.95m・`G+33.76〜34.71m`・`hqStairGlass`）、鋼材の頂部手すりと支柱16本、手すり面の金色33点＋きらめき9点、屋上植栽枡4基（`s=12.5,22.0,31.5,41.0`・`d=-4.0`）
+6. **屋上設備**: 機械室 `sapporo-roof-mech-penthouse`（`atF(13.5,-10.5)`・7.0×4.2m・`G+33.6〜37.8m`・`mats.brick`・笠・雪・ルーバー10本）、空調室外機3台 `sapporo-roof-hvac`（3.4×1.6×2.0m）とファン `sapporo-roof-hvac-fan`、ベント煙突3本 `sapporo-roof-vent-stack`（高さ2.8m）、アンテナマスト `sapporo-roof-antenna-mast`（`atF(30.0,-11.0)`・高さ7.6m・横棒3本・赤い障害灯1点）
+7. **ペントハウスのガラスカーテンウォール**: 既存ペントハウス（中心 `(471,463)`）の両端 `±6.84m` に `7.3×1.45m` のガラス面 `sapporo-penthouse-curtain-wall`（`G+36.9m`）と縦枠3本ずつ
+8. **新設マテリアル・テクスチャ・点光源**: 新設共有マテリアルは `hqStairGlass`・`hqStairTread`・`hqStairSteel`・`hqStairCore` の4種のみ。新しいテクスチャ・点光源・GLB は追加しない。`ctx.addGold` 229点・`addSparkle` 42点・`addRed` 1点を追加
+9. **検証**: `vitest` **33/33**、`smoke` **91 / 91**（R8.31 チェック1件追加）、`smoke:mobile` **35/35**、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **542コール／1,090,355三角形**、中 **542コール／1,090,355三角形**、低 **264コール／499,279三角形**（最悪 north_gate）、テクスチャ概算 **104.73MB**、dist **3.75MB**（11ファイル）。ヒーロービュー7 mean=**59.05**（前回 59.96）。比較画像は `artifacts/shots/r831-*.png`・`r831b-*.png`

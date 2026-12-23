@@ -2219,3 +2219,52 @@ M4 の簡略モデルに対してユーザーから「マップが実際と違�
 
 - ガラス・ヴォールトは既存のペントハウス屋上に載せた創作のアトリウム屋根で、実際の建築の正確な断面・位置・寸法を写したものではありません（推定・創作）。時計広場の西側や俯瞰では見えますが、ヒーロービュー8 は入口至近のため屋根が画面外になります。
 - 監査60件のうち R8.29 の10件と合わせて12件に着手し、残り48件は未着手です。次は C-01（サッポロ本社の段状テラス＋円筒ガラス階段塔）、F-01（シャトーの屋根・塔・ドーマー）、G-01（タワー基壇の曲面ガラス）などが候補です。
+
+---
+
+## 47. R8.31 サッポロ本社の段状テラス・円筒ガラス階段塔・屋上設備（C-01）（2026-12-24）— 実施結果
+
+### 47.1 概要
+
+- R8.28 の差分監査で P1 とされた C-01 に対応し、サッポロ本社の NE ファサードに、段状テラス2段・円筒ガラス階段塔・屋上テラス・屋上設備・赤レンガの陰影・ペントハウス両端のガラスカーテンウォールを追加しました。
+- 建物平面 `SAPPORO_HQ_POLY`・高さ `G+33.6m`・既存の当たり判定 `sapporo-hq-brewery`・白いペントハウス・屋上サイン・醸造所エントランス・順路81点・ヒーロービュー11視点のカメラ・点光源22・完全オフラインを維持しています。新しいテクスチャ・点光源は追加していません。
+
+### 47.2 主な変更
+
+| 対象 | 内容 |
+|---|---|
+| 基準座標（`src/world/garden_facilities.ts`） | NE ファサードの北西角 `A=(470.4,427.8)` → 南東角 `B=(508.5,466.3)`（長さ約54.17m）、`u=(0.7034,0.7107)`、外向き法線 `n=(0.7107,-0.7034)`。`atF(s,d)` で配置 |
+| 円筒ガラス階段塔 | 中心 `atF(3.6,0.55)` ≈ `(473.32,429.97)`・半径2.55m。ローズ石の台座 `sapporo-stair-tower-plinth`（`G〜G+0.85m`）とクリーム石のカラー `sapporo-stair-tower-collar`（`G+0.85〜1.12m`）、ガラス筒 `sapporo-stair-tower-glass`（`G+1.12〜39.6m`・28分割開口円筒・`hqStairGlass`）、中心コア `sapporo-stair-tower-core`、螺旋階段 `sapporo-stair-tower-spiral`（8.25回転・180分割・暖色発光 `hqStairTread`）、真鍮の手すり `sapporo-stair-tower-handrail`、マリオン14本・真鍮リング8本（`sapporo-stair-tower-ring`）、クラウン `sapporo-stair-tower-crown`（`G+39.6〜40.1m`）、円錐屋根 `sapporo-stair-tower-roof`（`G+40.1〜42.3m`）、フィニアル棒・球（`G+42.3〜44.2m`）。八角形の壁コライダー `sapporo-glass-stair-tower`（外接半径2.91m）を追加 |
+| 段状テラス2段 | 下段 `G+14.64m`・`s=10.0〜38.0`（28.0m）・奥行1.7m・植栽枡 `s=15.2,24.0,32.8`、上段 `G+24.35m`・`s=15.0〜33.0`（18.0m）・奥行1.45m・植栽枡 `s=19.6,24.0,28.4`。クリーム石の床スラブ（厚さ0.32m）、ローズ石のパラペット（高さ0.88m）、笠0.14m、雪0.06m、`mats.brickDark` の持ち送り（下段11・上段7）、ローズ石の植栽枡・低木・雪・針葉樹（高さ1.7m）・電飾 |
+| 赤レンガの陰影 | クリーム石の帯を `G+4.62〜4.84m` と `G+29.45〜29.63m`（`s=7.2〜54.17`）、屋上のコーニス `G+33.46〜33.88m` と雪 `33.88〜33.95m`、南東角のキョイン10個（幅1.04/0.8m・高さ0.72m・2.35m間隔・`G+5.0〜26.87m`） |
+| 屋上テラス | 台座 `sapporo-roof-terrace-deck`（`s=8.0〜46.0`・奥行4.7m・`G+33.6〜33.76m`・`mats.b5RosePaving`）、ガラス手すり `sapporo-roof-terrace-glass`（高さ0.95m・`G+33.76〜34.71m`・`hqStairGlass`）、鋼材の頂部手すりと支柱16本、金色33点＋きらめき9点、屋上植栽枡4基（`s=12.5,22.0,31.5,41.0`・`d=-4.0`） |
+| 屋上設備 | 機械室 `sapporo-roof-mech-penthouse`（`atF(13.5,-10.5)`・7.0×4.2m・`G+33.6〜37.8m`・`mats.brick`・笠・雪・ルーバー10本）、空調室外機3台 `sapporo-roof-hvac`（3.4×1.6×2.0m）とファン `sapporo-roof-hvac-fan`、ベント煙突3本 `sapporo-roof-vent-stack`（高さ2.8m）、アンテナマスト `sapporo-roof-antenna-mast`（`atF(30.0,-11.0)`・高さ7.6m・横棒3本・赤い障害灯1点） |
+| ペントハウスのガラスカーテンウォール | 既存ペントハウス（中心 `(471,463)`）の両端 `±6.84m` に `7.3×1.45m` のガラス面 `sapporo-penthouse-curtain-wall`（`G+36.9m`）と縦枠3本ずつ |
+| 新設マテリアル・インスタンス | 共有マテリアルは `hqStairGlass`・`hqStairTread`・`hqStairSteel`・`hqStairCore` の4種のみ。新しいテクスチャ・点光源・GLB は追加しない。インスタンスは `sapporo-cream-trim`・`sapporo-rose-stone`・`sapporo-brick-corbel`・`sapporo-roof-snow`・`sapporo-terrace-hedge`・`sapporo-terrace-conifer`・`sapporo-stair-steel-trim`・`sapporo-roof-hvac`・`sapporo-roof-vent-stack`・`sapporo-stair-tower-ring`・`sapporo-roof-hvac-fan`。`ctx.addGold` 229点・`addSparkle` 42点・`addRed` 1点を追加 |
+| テスト・ドキュメント | `scripts/smoke.mjs` に R8.31 の階段塔コライダー・順路チェックを1件追加（90→**91**項目）。`docs/R8_31_REFERENCE.md` を新規作成し、`SPEC.md` 第56章・`README.md`・`docs/EXTERIOR_GAP_ANALYSIS.md` 第25節・`docs/RESEARCH.md` 第46章・`docs/STREETVIEW_GAP_AUDIT.md` 第10節・`docs/PROGRESS.md`・`docs/FINAL_REPORT.md` 第47節・`CREDITS.md` を更新した |
+
+### 47.3 最終検証（R8.31・`npm run verify` 成功・exit 0）
+
+| 項目 | 結果 |
+|---|---|
+| `typecheck` | 成功（`tsc --noEmit`） |
+| `test`（vitest） | **33 / 33 成功** |
+| `build` | 成功。dist **3.75MB**（11ファイル、≤100MB） |
+| `smoke`（デスクトップ） | **91 / 91 成功**（R8.31 チェック1件追加、全11ヒーロービューの輝度基準、予算チェック、エラー0） |
+| `smoke:mobile` | **35 / 35 成功** |
+| `traverse`（実入力踏破） | **8 / 8 成功**。**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0 |
+| `budget` 高画質 | 最大 **542コール／1,090,355三角形**（最悪 north_gate） |
+| `budget` 中画質 | 最大 **542コール／1,090,355三角形**（最悪 north_gate） |
+| `budget` 低画質 | 最大 **264コール／499,279三角形**（最悪 north_gate） |
+| テクスチャ | 概算 **104.73MB**（新規テクスチャなし、高69／中103／低89枚、≤128MB） |
+| 点光源・光の粒 | 点光源 **22**、金色ポイント **40,976**、きらめき **7,133**、赤 **308** |
+| ヒーロービュー1・3・4・7・8・10 | 1 mean=**57.24**、3 mean=**112.12**、4 mean=**146.52**、7 mean=**59.05**、8 mean=**122.58**、10 mean=**98.38** |
+| コンソール/ページエラー・失敗・HTTP 4xx/5xx・外部リクエスト | 0 |
+
+- 証跡: `artifacts/verify-r8_31.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`、`artifacts/shots/r831-*.png`・`r831b-*.png`
+- 比較画像（`artifacts/shots/`）: `r831-hero07.png`、`r831-ne.png`、`r831-aerial.png`、`r831-nw.png`、`r831-se.png`、`r831-tower-close.png`、`r831b-tower-up.png`、`r831b-tower-ground.png`、`r831b-terrace.png`、`r831b-roof-top.png`、`r831b-roof-side.png`
+
+### 47.4 既知の限界・次の候補
+
+- 階段塔・段状テラス・屋上設備の位置・高さ・寸法は監査と Street View・公開画像の観察に基づく推定・創作で、実在の建築の正確な断面・寸法・意匠を写したものではありません。既存の赤レンガ＋小窓のファサードテクスチャを維持しているため、テラスの床スラブ・パラペットが描かれた窓の一部に重なる箇所があります。
+- 監査60件のうち R8.29 の10件・R8.30 の1件（B-01/D-03）・R8.31 の1件（C-01）を合わせて13件に着手し、残り47件は未着手です。次は F-01（シャトーの屋根・塔・ドーマー）、G-01（タワー基壇の曲面ガラス・多層アーケード）、F-04（高層棟のシルエット）、X-01/X-02（西側の線路・赤レンガ高架、南側の緑色高架歩道）などが候補です。

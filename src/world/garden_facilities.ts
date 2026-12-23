@@ -1277,6 +1277,373 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     const side = makeFacadeMat(tex.headquartersFacade, { tint: '#fff2e4' });
     addPrism(scene, { pts: SAPPORO_HQ_POLY, y0: G, y1: G + 33.6, side, top: mats.roofDark, uScale: 24, uvScale: [0.95, 1.0], name: 'sapporo-hq-brewery' });
     addPolygonColliders(collision, SAPPORO_HQ_POLY, 'sapporo-hq-brewery');
+
+    // R8.31 (C-01): サッポロ本社の段状テラス・円筒ガラス階段塔・屋上設備・赤レンガの陰影
+    // NE ファサード（北西角 p3 → 南東角 p4）を基準に、外向き法線 n へ迫り出す。
+    {
+      const ax = 470.4;
+      const az = 427.8;
+      const bx = 508.5;
+      const bz = 466.3;
+      const fdx = bx - ax;
+      const fdz = bz - az;
+      const flen = Math.hypot(fdx, fdz);
+      const ux = fdx / flen;
+      const uz = fdz / flen;
+      const nx = uz; // 北東向きの外向き法線
+      const nz = -ux;
+      const fRot = -Math.atan2(uz, ux);
+      const atF = (s: number, d: number): { x: number; z: number } => ({ x: ax + ux * s + nx * d, z: az + uz * s + nz * d });
+      const unitBox = new THREE.BoxGeometry(1, 1, 1);
+
+      const stairGlassMat = sharedMat('hqStairGlass', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#3d6b7d',
+          roughness: 0.1,
+          metalness: 0.42,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          emissive: '#2c556b',
+          emissiveIntensity: 0.65,
+          envMap: tex.nightEnv,
+          envMapIntensity: 1.25,
+        }),
+      ) as THREE.Material;
+      const stairTreadMat = sharedMat('hqStairTread', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#f0dcb4',
+          roughness: 0.6,
+          metalness: 0.05,
+          emissive: '#8a6532',
+          emissiveIntensity: 0.85,
+          side: THREE.DoubleSide,
+        }),
+      ) as THREE.Material;
+      const stairSteelMat = sharedMat('hqStairSteel', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#2a2f38',
+          roughness: 0.34,
+          metalness: 0.72,
+          emissive: '#1b222b',
+          emissiveIntensity: 0.35,
+          envMap: tex.nightEnv,
+          envMapIntensity: 0.7,
+          side: THREE.DoubleSide,
+        }),
+      ) as THREE.Material;
+      const stairCoreMat = sharedMat('hqStairCore', () =>
+        new THREE.MeshStandardMaterial({ color: '#4a2f22', roughness: 0.85, metalness: 0.05, emissive: '#5a3520', emissiveIntensity: 0.35 }),
+      ) as THREE.Material;
+
+      const creamItems: InstanceItem[] = [];
+      const roseItems: InstanceItem[] = [];
+      const darkBrickItems: InstanceItem[] = [];
+      const snowItems: InstanceItem[] = [];
+      const hedgeItems: InstanceItem[] = [];
+      const coniferItems: InstanceItem[] = [];
+      const steelItems: InstanceItem[] = [];
+      const metalBoxItems: InstanceItem[] = [];
+      const pushLocalBox = (arr: InstanceItem[], s: number, d: number, y0: number, y1: number, sx: number, sz: number, rotY = fRot): void => {
+        const p = atF(s, d);
+        arr.push({ x: p.x, y: (y0 + y1) / 2, z: p.z, sx, sy: y1 - y0, sz, rotY });
+      };
+
+      // ---- 1. 円筒ガラス階段塔（NEファサード北西端に抱かせる。地上の歩行を妨げない位置） ----
+      const towerC = atF(3.6, 0.55);
+      const TR = 2.55;
+      const tBase = G + 1.12;
+      const tTop = G + 39.6;
+      const towerH = tTop - tBase;
+      {
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(TR + 0.26, TR + 0.36, 0.85, 28, 1), mats.b5RoseStone);
+        plinth.position.set(towerC.x, G + 0.425, towerC.z);
+        plinth.name = 'sapporo-stair-tower-plinth';
+        scene.add(plinth);
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(TR + 0.34, TR + 0.36, 0.27, 28, 1), mats.b5CreamTrim);
+        collar.position.set(towerC.x, G + 0.985, towerC.z);
+        collar.name = 'sapporo-stair-tower-collar';
+        scene.add(collar);
+
+        const glassCyl = new THREE.Mesh(new THREE.CylinderGeometry(TR, TR, towerH, 28, 1, true), stairGlassMat);
+        glassCyl.position.set(towerC.x, tBase + towerH / 2, towerC.z);
+        glassCyl.name = 'sapporo-stair-tower-glass';
+        scene.add(glassCyl);
+
+        const coreH = tTop - 0.6 - tBase;
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, coreH, 16, 1), stairCoreMat);
+        core.position.set(towerC.x, tBase + coreH / 2, towerC.z);
+        core.name = 'sapporo-stair-tower-core';
+        scene.add(core);
+
+        // 内部の螺旋階段（ブルーのガラス越しに暖色の踏み板と真鍮の手すりが見える）
+        const turns = 8.25;
+        const segs = 180;
+        const stairY0 = tBase + 0.55;
+        const stairRise = towerH - 2.2;
+        const stairPos: number[] = [];
+        const railPos: number[] = [];
+        const stairIdx: number[] = [];
+        const railIdx: number[] = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const ang = -Math.PI * 0.5 + t * turns * Math.PI * 2;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          const y = stairY0 + t * stairRise;
+          stairPos.push(towerC.x + ca * 0.86, y, towerC.z + sa * 0.86, towerC.x + ca * 2.33, y, towerC.z + sa * 2.33);
+          railPos.push(towerC.x + ca * 2.28, y + 1.0, towerC.z + sa * 2.28, towerC.x + ca * 2.35, y + 1.0, towerC.z + sa * 2.35);
+          if (i < segs) {
+            const a = i * 2;
+            stairIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+            railIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          }
+        }
+        const stairGeo = new THREE.BufferGeometry();
+        stairGeo.setAttribute('position', new THREE.Float32BufferAttribute(stairPos, 3));
+        stairGeo.setIndex(stairIdx);
+        stairGeo.computeVertexNormals();
+        const spiral = new THREE.Mesh(stairGeo, stairTreadMat);
+        spiral.name = 'sapporo-stair-tower-spiral';
+        scene.add(spiral);
+        const railGeo = new THREE.BufferGeometry();
+        railGeo.setAttribute('position', new THREE.Float32BufferAttribute(railPos, 3));
+        railGeo.setIndex(railIdx);
+        railGeo.computeVertexNormals();
+        const handrail = new THREE.Mesh(railGeo, mats.metalBrass);
+        handrail.name = 'sapporo-stair-tower-handrail';
+        scene.add(handrail);
+
+        // 螺旋階段まわりの電飾
+        for (let i = 0; i <= segs; i += 5) {
+          const t = i / segs;
+          const ang = -Math.PI * 0.5 + t * turns * Math.PI * 2;
+          const y = stairY0 + t * stairRise;
+          const lx = towerC.x + Math.cos(ang) * 2.0;
+          const lz = towerC.z + Math.sin(ang) * 2.0;
+          ctx.addGold(lx, y + 0.35, lz);
+          if (i % 25 === 0) ctx.addSparkle(lx, y + 0.4, lz);
+        }
+
+        // 塔の頂部（クリーム石のクラウン・暗色の円錐屋根・真鍮のフィニアル）
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(TR + 0.36, TR + 0.36, 0.5, 28, 1), mats.b5CreamTrim);
+        crown.position.set(towerC.x, tTop + 0.25, towerC.z);
+        crown.name = 'sapporo-stair-tower-crown';
+        scene.add(crown);
+        const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(TR + 0.3, 2.2, 28, 1), mats.metalDark);
+        towerRoof.position.set(towerC.x, tTop + 0.5 + 1.1, towerC.z);
+        towerRoof.name = 'sapporo-stair-tower-roof';
+        scene.add(towerRoof);
+        const finialRod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.8, 8), mats.metalBrass);
+        finialRod.position.set(towerC.x, tTop + 3.6, towerC.z);
+        finialRod.name = 'sapporo-stair-tower-finial-rod';
+        scene.add(finialRod);
+        const finialBall = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), mats.metalBrass);
+        finialBall.position.set(towerC.x, tTop + 4.6, towerC.z);
+        finialBall.name = 'sapporo-stair-tower-finial';
+        scene.add(finialBall);
+        ctx.addSparkle(towerC.x, tTop + 4.6, towerC.z);
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          ctx.addGold(towerC.x + Math.cos(a) * (TR + 0.42), tTop + 0.58, towerC.z + Math.sin(a) * (TR + 0.42));
+        }
+
+        // 縦枠（マリオン）。リング・ルーバー・手すり支柱などと同じ鋼材のインスタンスにまとめる
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + 0.2;
+          steelItems.push({
+            x: towerC.x + Math.cos(a) * (TR + 0.04),
+            y: tBase + (towerH + 0.45) / 2,
+            z: towerC.z + Math.sin(a) * (TR + 0.04),
+            sx: i % 2 === 0 ? 0.11 : 0.08,
+            sy: towerH + 0.45,
+            sz: i % 2 === 0 ? 0.14 : 0.1,
+          });
+        }
+        // 階ごとの真鍮の水平リング
+        const ringItems: InstanceItem[] = [];
+        for (let i = 1; i <= 8; i++) ringItems.push({ x: towerC.x, y: G + 4.8 * i + 0.02, z: towerC.z, rx: Math.PI / 2 });
+        addInstances(scene, new THREE.TorusGeometry(TR + 0.04, 0.075, 6, 28), mats.metalBrass, ringItems, 'sapporo-stair-tower-ring');
+
+        // 八角形の当たり判定（塔の台座より少し広く取る）
+        const octPts: Vec2[] = [];
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          octPts.push({ x: towerC.x + Math.cos(a) * (TR + 0.36), z: towerC.z + Math.sin(a) * (TR + 0.36) });
+        }
+        addPolygonColliders(collision, octPts, 'sapporo-glass-stair-tower');
+      }
+
+      // ---- 2. 段状テラス（下段 G+14.64・上段 G+24.35）----
+      const addPlanter = (s: number, d: number, baseY: number, lit: boolean): void => {
+        pushLocalBox(roseItems, s, d, baseY, baseY + 0.55, 2.5, 0.88);
+        pushLocalBox(hedgeItems, s, d, baseY + 0.55, baseY + 1.0, 2.2, 0.64);
+        pushLocalBox(snowItems, s, d, baseY + 1.0, baseY + 1.05, 2.1, 0.58);
+        const p = atF(s, d);
+        coniferItems.push({ x: p.x, y: baseY + 1.85, z: p.z, sx: 0.95, sy: 1.0, sz: 0.95 });
+        for (let k = 0; k < 9; k++) {
+          const a = (k / 9) * Math.PI * 2;
+          const rr = 0.43 - (k % 3) * 0.12;
+          const hh = 0.35 + (k % 3) * 0.38;
+          if (lit) ctx.addGold(p.x + Math.cos(a) * rr, baseY + 1.0 + hh, p.z + Math.sin(a) * rr);
+        }
+        if (lit) ctx.addSparkle(p.x, baseY + 2.72, p.z);
+      };
+      const buildTerrace = (ty: number, s0: number, s1: number, D: number, planterS: number[]): void => {
+        const L = s1 - s0;
+        const sm = (s0 + s1) / 2;
+        // 床スラブ（ファサードに 0.1m 食い込ませる）
+        pushLocalBox(creamItems, sm, (D - 0.1) / 2, ty - 0.32, ty, L, D + 0.1);
+        // 迫り出しを支えるレンガの持ち送り
+        const n = Math.max(3, Math.round(L / 2.6));
+        for (let i = 0; i < n; i++) {
+          const s = s0 + 0.9 + (i / (n - 1)) * (L - 1.8);
+          pushLocalBox(darkBrickItems, s, D - 0.78, ty - 0.92, ty - 0.32, 0.36, 1.15);
+        }
+        // パラペット（正面・両端）と笠・雪
+        const parH = 0.88;
+        pushLocalBox(roseItems, sm, D - 0.12, ty, ty + parH, L, 0.24);
+        pushLocalBox(creamItems, sm, D - 0.12, ty + parH, ty + parH + 0.14, L + 0.24, 0.36);
+        pushLocalBox(snowItems, sm, D - 0.12, ty + parH + 0.14, ty + parH + 0.2, L + 0.16, 0.3);
+        for (const side of [-1, 1]) {
+          const s = sm + side * (L / 2 - 0.12);
+          pushLocalBox(roseItems, s, (D - 0.24) / 2, ty, ty + parH, 0.24, D - 0.24);
+          pushLocalBox(creamItems, s, (D - 0.24) / 2, ty + parH, ty + parH + 0.14, 0.36, D - 0.12);
+          pushLocalBox(snowItems, s, (D - 0.24) / 2, ty + parH + 0.14, ty + parH + 0.2, 0.3, Math.max(0.2, D - 0.24));
+        }
+        // 植栽枡と常緑の低木・小さな針葉樹
+        for (const s of planterS) addPlanter(s, D - 0.66, ty, true);
+        // パラペット天端の電飾
+        const count = Math.round(L / 0.9);
+        for (let i = 0; i <= count; i++) {
+          const s = s0 + 0.3 + (i / count) * (L - 0.6);
+          const p = atF(s, D + 0.06);
+          ctx.addGold(p.x, ty + parH + 0.2, p.z);
+          if (i % 4 === 0) ctx.addSparkle(p.x, ty + parH + 0.21, p.z);
+        }
+      };
+      buildTerrace(G + 14.64, 10.0, 38.0, 1.7, [15.2, 24.0, 32.8]);
+      buildTerrace(G + 24.35, 15.0, 33.0, 1.45, [19.6, 24.0, 28.4]);
+
+      // ---- 3. 赤レンガの陰影（石の帯・南東角のキョイン・屋上のコーニス）----
+      pushLocalBox(creamItems, (7.2 + flen) / 2, 0.04, G + 4.62, G + 4.84, flen - 7.2, 0.3);
+      pushLocalBox(creamItems, (7.2 + flen) / 2, 0.04, G + 29.45, G + 29.63, flen - 7.2, 0.28);
+      pushLocalBox(creamItems, flen / 2, -0.12, G + 33.46, G + 33.88, flen + 0.4, 0.56);
+      pushLocalBox(snowItems, flen / 2, -0.12, G + 33.88, G + 33.95, flen + 0.32, 0.5);
+      for (let i = 0; i < 10; i++) {
+        const y0 = G + 5.0 + i * 2.35;
+        const wide = i % 2 === 0;
+        pushLocalBox(creamItems, flen - (wide ? 0.52 : 0.4), 0.14, y0, y0 + 0.72, wide ? 1.04 : 0.8, 0.34);
+      }
+
+      // ---- 4. 屋上テラス（NE寄り）・手すり・植栽 ----
+      const deckY = G + 33.76;
+      const deckS0 = 8.0;
+      const deckS1 = 46.0;
+      const deckL = deckS1 - deckS0;
+      const deckSm = (deckS0 + deckS1) / 2;
+      {
+        const deckC = atF(deckSm, -2.85);
+        addBox(scene, { material: mats.b5RosePaving, cx: deckC.x, cz: deckC.z, sx: deckL, sy: 0.16, sz: 4.7, y0: G + 33.6, y1: deckY, rotY: fRot, name: 'sapporo-roof-terrace-deck' });
+        const glassC = atF(deckSm, -0.58);
+        addBox(scene, { material: stairGlassMat, cx: glassC.x, cz: glassC.z, sx: deckL, sy: 0.95, sz: 0.05, y0: deckY, y1: deckY + 0.95, rotY: fRot, name: 'sapporo-roof-terrace-glass' });
+        pushLocalBox(steelItems, deckSm, -0.58, deckY + 0.94, deckY + 1.02, deckL + 0.1, 0.1);
+        for (let i = 0; i < 16; i++) {
+          const s = deckS0 + 0.5 + (i / 15) * (deckL - 1.0);
+          pushLocalBox(steelItems, s, -0.58, deckY, deckY + 0.98, 0.09, 0.13);
+        }
+        for (let i = 0; i <= 32; i++) {
+          const s = deckS0 + 0.4 + (i / 32) * (deckL - 0.8);
+          const p = atF(s, -0.52);
+          ctx.addGold(p.x, deckY + 0.45 + (i % 2) * 0.22, p.z);
+          if (i % 4 === 0) ctx.addSparkle(p.x, deckY + 0.5, p.z);
+        }
+        for (const s of [12.5, 22.0, 31.5, 41.0]) addPlanter(s, -4.0, deckY, true);
+      }
+
+      // ---- 5. 屋上設備（機械室・空調室外機・ファン・ベント・アンテナ）----
+      const mechY0 = G + 33.6;
+      {
+        const mechS = 13.5;
+        const mechD = -10.5;
+        const mechC = atF(mechS, mechD);
+        const mechW = 7.0;
+        const mechDep = 4.2;
+        const mechY1 = mechY0 + 4.2;
+        addBox(scene, { material: mats.brick, cx: mechC.x, cz: mechC.z, sx: mechW, sz: mechDep, y0: mechY0, y1: mechY1, rotY: fRot, name: 'sapporo-roof-mech-penthouse' });
+        pushLocalBox(creamItems, mechS, mechD, mechY1, mechY1 + 0.32, mechW + 0.4, mechDep + 0.4);
+        pushLocalBox(snowItems, mechS, mechD, mechY1 + 0.32, mechY1 + 0.39, mechW + 0.25, mechDep + 0.25);
+        for (let i = 0; i < 6; i++) {
+          pushLocalBox(steelItems, mechS, mechD + mechDep / 2 + 0.07, mechY0 + 0.8 + i * 0.52, mechY0 + 1.0 + i * 0.52, mechW - 0.8, 0.14);
+        }
+        for (let i = 0; i < 4; i++) {
+          pushLocalBox(steelItems, mechS - mechW / 2 - 0.07, mechD, mechY0 + 0.8 + i * 0.52, mechY0 + 1.0 + i * 0.52, 0.14, mechDep - 0.8);
+        }
+
+        // 空調室外機 3 台（天面にファンのリング）
+        const hvac = [
+          { s: 38.5, d: -9.2, rot: fRot },
+          { s: 43.0, d: -13.0, rot: fRot },
+          { s: 35.0, d: -15.2, rot: fRot + Math.PI / 2 },
+        ];
+        const fanItems: InstanceItem[] = [];
+        for (const h of hvac) {
+          const p = atF(h.s, h.d);
+          metalBoxItems.push({ x: p.x, y: mechY0 + 1.0, z: p.z, sx: 3.4, sy: 2.0, sz: 1.6, rotY: h.rot });
+          fanItems.push({ x: p.x, y: mechY0 + 2.03, z: p.z, rx: Math.PI / 2 });
+        }
+        addInstances(scene, new THREE.TorusGeometry(0.62, 0.09, 6, 20), mats.metalDark, fanItems, 'sapporo-roof-hvac-fan');
+
+        // ベント煙突 3 本
+        const stackItems: InstanceItem[] = [];
+        for (const [s, d] of [[22.0, -14.2], [26.5, -17.0], [18.5, -17.2]] as [number, number][]) {
+          const p = atF(s, d);
+          stackItems.push({ x: p.x, y: mechY0 + 1.4, z: p.z });
+          pushLocalBox(snowItems, s, d, mechY0 + 2.78, mechY0 + 2.84, 0.86, 0.86);
+        }
+        addInstances(scene, new THREE.CylinderGeometry(0.34, 0.4, 2.8, 12), mats.metalLight, stackItems, 'sapporo-roof-vent-stack');
+
+        // アンテナマストと赤い航空障害灯
+        const mastBase = atF(30.0, -11.0);
+        const mastH = 7.6;
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, mastH, 8), mats.metalDark);
+        mast.position.set(mastBase.x, mechY0 + mastH / 2, mastBase.z);
+        mast.name = 'sapporo-roof-antenna-mast';
+        scene.add(mast);
+        for (let i = 0; i < 3; i++) {
+          steelItems.push({ x: mastBase.x, y: mechY0 + 4.6 + i * 1.1, z: mastBase.z, sx: 1.8 - i * 0.4, sy: 0.07, sz: 0.07, rotY: -Math.PI / 4 + i * (Math.PI / 3) });
+        }
+        ctx.addRed(mastBase.x, mechY0 + mastH + 0.12, mastBase.z);
+      }
+
+      // ---- 6. 白いペントハウス両端のガラスカーテンウォール（既存の帯窓と合わせて四角いガラスの王冠に）----
+      {
+        const phCx = 471;
+        const phCz = 463;
+        const tH = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+        const nH = { x: Math.SQRT1_2, z: -Math.SQRT1_2 };
+        for (const side of [-1, 1]) {
+          const px = phCx + tH.x * side * 6.84;
+          const pz = phCz + tH.z * side * 6.84;
+          addPlane(scene, stairGlassMat, 7.3, 1.45, px, G + 36.9, pz, Math.atan2(tH.x * side, tH.z * side), 0, 'sapporo-penthouse-curtain-wall');
+          for (const off of [-2.8, 0, 2.8]) {
+            steelItems.push({ x: px + tH.x * side * 0.05 + nH.x * off, y: G + 36.9, z: pz + tH.z * side * 0.05 + nH.z * off, sx: 0.1, sy: 1.55, sz: 0.14 });
+          }
+        }
+      }
+
+      // ---- 7. インスタンスをまとめて描画（コール数を抑える）----
+      addInstances(scene, unitBox, mats.b5CreamTrim, creamItems, 'sapporo-cream-trim');
+      addInstances(scene, unitBox, mats.b5RoseStone, roseItems, 'sapporo-rose-stone');
+      addInstances(scene, unitBox, mats.brickDark, darkBrickItems, 'sapporo-brick-corbel');
+      addInstances(scene, unitBox, sharedSnowMat(), snowItems, 'sapporo-roof-snow');
+      addInstances(scene, unitBox, mats.foliageLit, hedgeItems, 'sapporo-terrace-hedge');
+      addInstances(scene, new THREE.ConeGeometry(0.5, 1.7, 8), mats.foliageLit, coniferItems, 'sapporo-terrace-conifer');
+      addInstances(scene, unitBox, stairSteelMat, steelItems, 'sapporo-stair-steel-trim');
+      addInstances(scene, unitBox, mats.metalLight, metalBoxItems, 'sapporo-roof-hvac');
+    }
+
     // 屋上: 白いペントハウス（ガラスのリボン窓付き）と植栽、創作の屋上サイン
     {
       const phRot = -Math.PI / 4;

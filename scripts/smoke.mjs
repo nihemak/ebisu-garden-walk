@@ -783,6 +783,28 @@ async function main() {
       );
     }
 
+    // R8.31: サッポロ本社の円筒ガラス階段塔（当たり判定）と段状テラス・屋上設備
+    {
+      const r831 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const towerFront = p(475.59, 427.72); // 塔の外周より外側（北東）
+        const towerInside = p(475.24, 428.07); // 塔の外周より内側（北東）
+        const routePts = [[499, 411], [524, 416], [531, 432], [530, 448], [529, 470], [465, 414], [430, 420]];
+        const blockedRoute = routePts.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          towerFront: towerFront.res.hit && towerFront.near.some((n) => n.includes('sapporo-glass-stair-tower')),
+          towerInside: towerInside.res.hit,
+          routeClear: blockedRoute.length === 0,
+          blockedRoute,
+        };
+      });
+      check(
+        'R8.31: 円筒ガラス階段塔に当たり判定があり、既存の順路を塞いでいない',
+        r831.towerFront && r831.towerInside && r831.routeClear,
+        `front=${r831.towerFront} inside=${r831.towerInside} routeClear=${r831.routeClear} blocked=${JSON.stringify(r831.blockedRoute)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);
