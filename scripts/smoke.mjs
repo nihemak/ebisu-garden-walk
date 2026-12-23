@@ -711,6 +711,40 @@ async function main() {
       );
     }
 
+    // R8.25: B1中庭の大木プランター・ベンチと南東端のピンク石テラス・スカイライト・球状街灯
+    {
+      const r825 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const tree = p(402.46, 514.16);
+        const bench = p(404.58, 516.14);
+        const terrace = p(425.65, 536.23);
+        const globe = p(417.24, 547.4);
+        const rampStart = p(421.4, 544.4);
+        const rampMid = p(435.7, 558.7);
+        return {
+          treeHit: tree.res.hit,
+          treeTag: tree.near.some((n) => n.includes('court-courtyard-planter')),
+          benchHit: bench.res.hit,
+          benchTag: bench.near.some((n) => n.includes('court-courtyard-bench')),
+          terraceHit: terrace.res.hit,
+          terraceTag: terrace.near.some((n) => n.includes('court-se-terrace')),
+          globeHit: globe.res.hit,
+          globeTag: globe.near.some((n) => n.includes('court-se-globe-post')),
+          rampClear: !rampStart.res.hit && !rampMid.res.hit,
+        };
+      });
+      check(
+        'R8.25: B1中庭に大木プランターとベンチの当たり判定があり、南東端にテラス・球状街灯の柱の当たり判定がある',
+        r825.treeHit && r825.treeTag && r825.benchHit && r825.benchTag && r825.terraceHit && r825.terraceTag && r825.globeHit && r825.globeTag,
+        `planter=${r825.treeHit}/${r825.treeTag} bench=${r825.benchHit}/${r825.benchTag} terrace=${r825.terraceHit}/${r825.terraceTag} globe=${r825.globeHit}/${r825.globeTag}`,
+      );
+      check(
+        'R8.25: 南東端のスロープ開口・スロープ中央の動線は塞がれていない',
+        r825.rampClear,
+        `openingClear=${r825.rampClear}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

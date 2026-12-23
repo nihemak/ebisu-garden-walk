@@ -1352,6 +1352,133 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     }
   }
 
+  // ============================================================
+  // R8.25: 中庭の大木プランターとベンチ、南東端のピンク石テラス・球状街灯・スカイライト
+  // ============================================================
+  {
+    const nSW = { x: -axis.z, z: axis.x };
+    const at = (sAx: number, lat: number): { x: number; z: number } => ({
+      x: CENTER.cx + axis.x * sAx + nSW.x * lat,
+      z: CENTER.cz + axis.z * sAx + nSW.z * lat,
+    });
+    const courtSoilMat = sharedMat('courtCourtyardSoil', () =>
+      new THREE.MeshStandardMaterial({ color: '#342c23', roughness: 0.95, metalness: 0.02, emissive: '#120e09', emissiveIntensity: 0.2 }),
+    ) as THREE.Material;
+
+    // 大木を植えたローズ石のプランター 3 基＋そばのベンチ（北東側 2・南西側 1。既存の動線と金色の樹木を避ける）
+    {
+      const treeDefs: { sAx: number; lat: number; height: number; seed: number; bench: { sAx: number; lat: number } }[] = [
+        { sAx: -12.5, lat: -8.2, height: 5.6, seed: 8301, bench: { sAx: -9.6, lat: -8.3 } },
+        { sAx: 8.8, lat: -10.1, height: 5.5, seed: 8317, bench: { sAx: 11.2, lat: -8.3 } },
+        { sAx: -14.4, lat: 9.4, height: 5.2, seed: 8331, bench: { sAx: -15.7, lat: 7.4 } },
+      ];
+      for (const d of treeDefs) {
+        const w = at(d.sAx, d.lat);
+        addBox(scene, { material: mats.b5RoseStone, cx: w.x, cz: w.z, sx: 1.95, sz: 1.95, y0: B1, y1: B1 + 0.58, rotY: slopeYawPlaza, name: 'court-courtyard-planter' });
+        addBox(scene, { material: mats.b5CreamTrim, cx: w.x, cz: w.z, sx: 2.1, sz: 2.1, y0: B1 + 0.46, y1: B1 + 0.62, rotY: slopeYawPlaza, name: 'court-courtyard-planter-cap' });
+        addBox(scene, { material: courtSoilMat, cx: w.x, cz: w.z, sx: 1.66, sz: 1.66, y0: B1 + 0.6, y1: B1 + 0.66, rotY: slopeYawPlaza, name: 'court-courtyard-planter-soil' });
+        props.addTree({
+          x: w.x,
+          z: w.z,
+          baseY: B1 + 0.62,
+          height: d.height,
+          style: 'evergreen',
+          lights: 28,
+          seed: d.seed,
+          leafScale: 1.02,
+          baseCover: false,
+          contactShadow: 2.3,
+        });
+        collision.addBoxCenter(w.x, w.z, 2.1, 2.1, 'court-courtyard-planter');
+        const b = at(d.bench.sAx, d.bench.lat);
+        const rotY = Math.atan2(w.x - b.x, w.z - b.z);
+        props.addBench(b.x, b.z, rotY, B1);
+        collision.addBoxCenter(b.x, b.z, 1.4, 1.4, 'court-courtyard-bench');
+      }
+    }
+
+    // 南東端（北東寄り）の3段ピンク石テラス。既存の黒白市松床・休憩ステップ・スロープ動線と干渉しない位置に置く
+    {
+      const latMin = -12.2;
+      const latMax = -5.7;
+      const latCenter = (latMin + latMax) / 2;
+      const latWidth = latMax - latMin;
+      const tiers: { s0: number; s1: number; h: number }[] = [
+        { s0: 19.35, s1: 20.3, h: 0.18 },
+        { s0: 20.3, s1: 21.25, h: 0.36 },
+        { s0: 21.25, s1: 22.15, h: 0.54 },
+      ];
+      for (const t of tiers) {
+        const depth = t.s1 - t.s0;
+        const c = at((t.s0 + t.s1) / 2, latCenter);
+        addBox(scene, { material: mats.b22PinkGranite, cx: c.x, cz: c.z, sx: depth, sz: latWidth, y0: B1, y1: B1 + t.h, rotY: slopeYawPlaza, name: 'court-se-terrace-step' });
+        // 段鼻のクリーム石ライン
+        const edge = at(t.s0 - 0.025, latCenter);
+        addBox(scene, { material: mats.b5CreamTrim, cx: edge.x, cz: edge.z, sx: 0.05, sz: latWidth, y0: B1 + t.h - 0.025, y1: B1 + t.h + 0.025, rotY: slopeYawPlaza, name: 'court-se-terrace-nosing' });
+      }
+      const poly = [at(19.35, latMin), at(22.15, latMin), at(22.15, latMax), at(19.35, latMax)];
+      collision.addPolygon(poly, 'court-se-terrace', true);
+
+      // 白い格子スカイライトのキャノピー（既存テクスチャ lobbySkylight を再利用）
+      const skC = at(20.75, latCenter);
+      const skY = B1 + 3.36;
+      addPlane(scene, mats.lobbySkylight, 6.6, 2.9, skC.x, skY, skC.z, Math.PI / 4, Math.PI / 2, 'court-se-skylight');
+      for (const ds of [-1.42, 1.42]) {
+        const b = at(20.75 + ds, latCenter);
+        addBox(scene, { material: mats.b22PinkGranite, cx: b.x, cz: b.z, sx: 0.14, sz: 6.76, y0: skY - 0.09, y1: skY + 0.09, rotY: slopeYawPlaza, name: 'court-se-skylight-beam' });
+      }
+      for (const dl of [-3.25, 3.25]) {
+        const b = at(20.75, latCenter + dl);
+        addBox(scene, { material: mats.b22PinkGranite, cx: b.x, cz: b.z, sx: 2.98, sz: 0.14, y0: skY - 0.09, y1: skY + 0.09, rotY: slopeYawPlaza, name: 'court-se-skylight-beam' });
+      }
+      for (const ds of [-1.26, 1.26]) {
+        for (const dl of [-3.08, 3.08]) {
+          const p = at(20.75 + ds, latCenter + dl);
+          addBox(scene, { material: mats.b22PinkGranite, cx: p.x, cz: p.z, sx: 0.24, sz: 0.24, y0: B1, y1: skY - 0.09, rotY: slopeYawPlaza, name: 'court-se-skylight-post' });
+          addBox(scene, { material: mats.b5CreamTrim, cx: p.x, cz: p.z, sx: 0.34, sz: 0.34, y0: B1, y1: B1 + 0.2, rotY: slopeYawPlaza, name: 'court-se-skylight-post-base' });
+        }
+      }
+      // テラス上段に並ぶ白い球状街灯 4 灯（当たり判定はテラス本体に含まれる）
+      for (const lat of [-11.35, -9.75, -8.15, -6.55]) {
+        const p = at(21.72, lat);
+        addBox(scene, { material: mats.b22PinkGranite, cx: p.x, cz: p.z, sx: 0.18, sz: 0.18, y0: B1 + 0.54, y1: B1 + 1.14, rotY: slopeYawPlaza, name: 'court-se-globe-small-post' });
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), mats.glowWhite);
+        globe.position.set(p.x, B1 + 1.34, p.z);
+        globe.name = 'court-se-globe-small';
+        scene.add(globe);
+        ctx.addSparkle(p.x, B1 + 1.36, p.z);
+      }
+    }
+
+    // スロープ開口をローズ花崗岩のポータルで縁取り、両脇に白い球状街灯の柱を立てる
+    {
+      const portalS = 22.0;
+      for (const side of [-1, 1]) {
+        const lat = side * 3.62;
+        const p = at(portalS, lat);
+        addBox(scene, { material: mats.b22PinkGranite, cx: p.x, cz: p.z, sx: 0.56, sz: 0.58, y0: B1, y1: B1 + 5.5, rotY: slopeYawPlaza, name: 'court-se-portal-pilaster' });
+        addBox(scene, { material: mats.creamStone, cx: p.x, cz: p.z, sx: 0.74, sz: 0.74, y0: B1, y1: B1 + 0.32, rotY: slopeYawPlaza, name: 'court-se-portal-pilaster-base' });
+        addBox(scene, { material: mats.creamStone, cx: p.x, cz: p.z, sx: 0.72, sz: 0.72, y0: B1 + 5.24, y1: B1 + 5.52, rotY: slopeYawPlaza, name: 'court-se-portal-pilaster-cap' });
+      }
+      const lintel = at(portalS, 0);
+      addBox(scene, { material: mats.b22PinkGranite, cx: lintel.x, cz: lintel.z, sx: 0.6, sz: 7.9, y0: B1 + 5.78, y1: B1 + 6.2, rotY: slopeYawPlaza, name: 'court-se-portal-lintel' });
+      addBox(scene, { material: mats.creamStone, cx: lintel.x, cz: lintel.z, sx: 0.72, sz: 8.12, y0: B1 + 6.16, y1: B1 + 6.34, rotY: slopeYawPlaza, name: 'court-se-portal-cornice' });
+      // 白い球状街灯の柱 2 本（開口の左右。動線の外側）
+      for (const side of [-1, 1]) {
+        const p = at(21.45, side * 4.85);
+        addBox(scene, { material: mats.b22PinkGranite, cx: p.x, cz: p.z, sx: 0.48, sz: 0.48, y0: B1, y1: B1 + 0.92, rotY: slopeYawPlaza, name: 'court-se-globe-pedestal' });
+        addBox(scene, { material: mats.b22PinkGranite, cx: p.x, cz: p.z, sx: 0.24, sz: 0.24, y0: B1 + 0.92, y1: B1 + 2.52, rotY: slopeYawPlaza, name: 'court-se-globe-post' });
+        addBox(scene, { material: mats.b5CreamTrim, cx: p.x, cz: p.z, sx: 0.36, sz: 0.36, y0: B1 + 2.46, y1: B1 + 2.6, rotY: slopeYawPlaza, name: 'court-se-globe-collar' });
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), mats.glowWhite);
+        globe.position.set(p.x, B1 + 2.84, p.z);
+        globe.name = 'court-se-globe';
+        scene.add(globe);
+        ctx.addSparkle(p.x, B1 + 2.86, p.z);
+        collision.addBoxCenter(p.x, p.z, 0.56, 0.56, 'court-se-globe-post');
+      }
+    }
+  }
+
   // 白いフィリグリー（透かし細工）のアーチパネル（Blender 製 GLB。参考映像の白い籠のようなケース演出）
   if (ctx.models?.filigree) {
     const fy = B1 + 0.28;
