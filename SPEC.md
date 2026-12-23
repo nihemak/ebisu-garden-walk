@@ -873,3 +873,17 @@ Street View の再確認で見えた B1 中庭の大木プランター・ベン�
 3. **南西側のガラスキューポラと白い格子スカイライト**: 南西辺の `t=0.375〜0.585`（長さ約14.8m）に、既存 `mats.glassRoof` のガラスキューポラ `tower-podium-atrium-glass`（`y=G+7.65〜14.25m`、高さ6.6m）、縦桟7本（`tower-podium-atrium-mullions`、`InstancedMesh`）、横桟3本（`y=G+9.0 / 11.2 / 13.4m`、`tower-podium-atrium-transom`）を追加した。上部から外側へ傾斜するスカイライトキャノピー `tower-podium-atrium-skylight`（既存テクスチャ `lobbySkylight` を6面の格子パネルに分けて1ジオメトリ化、内側 `y=G+8.35m`・外側0.18m、外側軒先 `y=G+6.55m`・外側3.55m）を花崗岩の外周フレーム（`tower-podium-atrium-frame-top`・`tower-podium-atrium-eave`・`tower-podium-atrium-frame-side`）と濃色金属の中間リブ3本（`tower-podium-atrium-rib`）で支えた
 4. **維持したもの**: ロビー内装（白黒斜め市松床・ローズ石壁・スカイライト天井・ピンク花崗岩の付柱・店先・受付・プランター・ベンチ・エレベーターバンク・`TOWER LOBBY` 看板）、入口キャノピー、既存の北西コロネードと `tower-colonnade-column`、Zone G の順路・当たり判定、ヒーロービュー11視点のカメラ、点光源22、既存テクスチャの再利用（新規テクスチャなし）、完全オフライン
 5. **検証**: `vitest` **32/32**、`smoke` **89/89**（屋外コロネード柱・ロビー通行テスト1項目を追加）、`smoke:mobile` **35/35**、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **522コール／967,113三角形**、低 **253コール／454,170三角形**（最悪 north_gate）、テクスチャ概算 **103.73MB**、dist **3.73MB**（11ファイル）。ヒーロービュー11 mean=**108.64**・4 mean=**146.67**・10 mean=**95.90**。比較画像は `artifacts/shots/r826-*.png`
+
+---
+
+## 53. R8.27 センタープラザ上階のセットバックと屋上の仕上げ（2026-12-23）
+
+センタープラザ上階を2段構成にし、`G+18.2m` でセットバックした屋上テラスとペントハウス、屋上設備・スカイライトを追加した。第52章までの契約（建物平面外形・既存の当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22・完全オフライン・予算上限）は維持する（詳細は [`docs/R8_27_REFERENCE.md`](./docs/R8_27_REFERENCE.md)・`docs/FINAL_REPORT.md` 第43節）。
+
+1. **ペントハウス平面（`layout.ts`）**: `CENTER_PLAZA_PENTHOUSE`（14点）を追加した。`CENTER_PLAZA_BLDG` の内側に約4m以上のテラス帯を残し、ドーム位置 `(386,462.5)` を含む。全頂点・辺中点が元の平面の内側にあること、屋上テラス植栽位置 `(505.5,540)`・`(490.5,558)`・`(443,532)` が元の平面の内側かつペントハウスの外側にあること、面積が元の平面の75%未満であることを `tests/layout.test.ts` で確認する
+2. **上階の2段化（`garden_facilities.ts`）**: 既存の上階プリズム `center-plaza-upper` の高さを `G+18.2m` に変更し（2フロア・`uvScale [1.0,1.0]`）、その上にペントハウス `center-plaza-penthouse`（`CENTER_PLAZA_PENTHOUSE`・`G+18.2〜G+21.0m`・同じ上階ファサードを `uvScale [1.0,0.5]` で下1フロア分だけ使用）を追加した。ドーム・頂飾りは従来どおり `G+21.0m` の屋根に載る
+3. **屋上テラスのパラペットと電飾**: 露出した `G+18.2m` の屋上テラス外周に、ピンク石のパラペット `center-plaza-terrace-parapet`（高さ0.42m）とクリーム石の笠 `center-plaza-terrace-coping`（0.14m）を全辺にわたりインスタンス配置した。ペントハウスにはピンク石の台座帯 `center-plaza-penthouse-plinth` とクリーム石の頂部コーニス `center-plaza-penthouse-cornice` を巻いた。パラペット笠の上 `y=G+18.86m` に約1.8mおきの暖色ポイントと7点おきのきらめきを追加した
+4. **屋上テラスの植栽**: ローズ石プランター3基（`center-plaza-terrace-planter`）＋生け垣（`center-plaza-terrace-hedge`）＋雪帽子（`center-plaza-terrace-snow`）を `(505.5,540.0)` 1.25×2.6m、`(490.5,558.0)` 2.4×1.1m、`(443.0,532.0)` 1.8×0.9m に追加した
+5. **ペントハウス屋上のスカイライトと設備**: `(462.0,521.5)` にクリーム石の縁取り `center-plaza-penthouse-skylight-kerb`（4.9×2.5m・`y=G+21.0〜21.14m`）と既存テクスチャ `lobbySkylight` の白い格子スカイライト `center-plaza-penthouse-skylight`（4.45×2.05m・`y=G+21.16m`）を追加した。空調室外機2台（`center-plaza-roof-hvac-a`: `(478,531)` 3.2×2.2×高さ1.05m、`center-plaza-roof-hvac-b`: `(483,542.5)` 2.3×1.7×高さ0.9m、ファン・雪帽子付き）とベント2本（`(453,522)` 高さ0.95m、`(468,540)` 高さ0.8m、雪帽子付き）を追加した
+6. **維持したもの**: 建物外形 `CENTER_PLAZA_BLDG`・当たり判定 `center-plaza-building`・既存のアーチ玄関・看板・赤絨毯・付柱・コーニス・ドーム・頂飾り・坂道・大屋根・B1中庭・タワー基壇・ロビー・地図移動、点光源22、順路81点、ヒーロービュー11視点のカメラ、完全オフライン。新しいテクスチャ・点光源・当たり判定はなし
+7. **検証**: `vitest` **33/33**（ペントハウス平面テスト1件を追加）、`smoke` **89/89**、`smoke:mobile` **35/35**、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **524コール／969,965三角形**、低 **254コール／455,512三角形**（最悪 north_gate）、テクスチャ概算 **103.73MB**、dist **3.73MB**（11ファイル）。ヒーロービュー3 mean=**111.53**・4 mean=**146.50**・7 mean=**60.13**・8 mean=**122.54**。比較画像は `artifacts/shots/r827-*.png`

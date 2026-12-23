@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   B1_Y,
   CENTER_COURT,
+  CENTER_PLAZA_BLDG,
+  CENTER_PLAZA_PENTHOUSE,
   GARDEN_Y,
   HERO_VIEWS,
   LOBBY,
@@ -160,6 +162,28 @@ describe('layout: ガーデンプレイスのゾーン A〜G', () => {
     expect(areaInfoAt(470, 578, GARDEN_Y).name).toContain('シャトー広場');
     expect(areaInfoAt(365, 648, GARDEN_Y).name).toContain('BRICK END');
     expect(areaInfoAt(420, 620, GARDEN_Y).name).toContain('ガーデンホール');
+  });
+});
+
+describe('layout: R8.27 センタープラザ上階のセットバック', () => {
+  const shoelace = (pts: { x: number; z: number }[]): number =>
+    Math.abs(pts.reduce((acc, p, i) => acc + p.x * pts[(i + 1) % pts.length].z - pts[(i + 1) % pts.length].x * p.z, 0)) / 2;
+
+  it('ペントハウスは元の平面の内側に収まり、ドーム位置と屋上テラスの植栽位置を含む', () => {
+    for (let i = 0; i < CENTER_PLAZA_PENTHOUSE.length; i++) {
+      const a = CENTER_PLAZA_PENTHOUSE[i];
+      const b = CENTER_PLAZA_PENTHOUSE[(i + 1) % CENTER_PLAZA_PENTHOUSE.length];
+      expect(pointInPolygon(a.x, a.z, CENTER_PLAZA_BLDG)).toBe(true);
+      expect(pointInPolygon((a.x + b.x) / 2, (a.z + b.z) / 2, CENTER_PLAZA_BLDG)).toBe(true);
+    }
+    // 既存のドーム位置 (386, 462.5) はペントハウスの屋根に載る
+    expect(pointInPolygon(386, 462.5, CENTER_PLAZA_PENTHOUSE)).toBe(true);
+    // セットバックで生まれる屋上テラスの植栽位置は元の平面の内側かつペントハウスの外側
+    for (const [x, z] of [[505.5, 540.0], [490.5, 558.0], [443.0, 532.0]] as [number, number][]) {
+      expect(pointInPolygon(x, z, CENTER_PLAZA_BLDG)).toBe(true);
+      expect(pointInPolygon(x, z, CENTER_PLAZA_PENTHOUSE)).toBe(false);
+    }
+    expect(shoelace(CENTER_PLAZA_PENTHOUSE)).toBeLessThan(shoelace(CENTER_PLAZA_BLDG) * 0.75);
   });
 });
 

@@ -5,6 +5,7 @@ import {
   B1_Y,
   BLUE_NOTE_POLY,
   CENTER_PLAZA_BLDG,
+  CENTER_PLAZA_PENTHOUSE,
   GARDEN_Y,
   GLASS_SQUARE_POLY,
   LOBBY,
@@ -43,19 +44,112 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       uvScale: [1.0, 1.0],
       name: 'center-plaza-building',
     });
-    // R8.23: Street View の再確認に合わせ、ローズ石＋2フロアの窓の上階ボリュームを追加（外形・当たり判定は不変）
+    // R8.23: ローズ石＋2フロアの窓の上階ボリューム。R8.27: G+18.2でセットバックし、その上にペントハウスを載せる
     {
       const upperSide = makeFacadeMat(tex.centerPlazaUpperFacade, { tint: '#fff4ea' });
       addPrism(scene, {
         pts: CENTER_PLAZA_BLDG,
         y0: G + 12.6,
-        y1: G + 21.0,
+        y1: G + 18.2,
         side: upperSide,
         top: mats.roofDark,
         uScale: 12,
         uvScale: [1.0, 1.0],
         name: 'center-plaza-upper',
       });
+      const pentSide = makeFacadeMat(tex.centerPlazaUpperFacade, { tint: '#fff4ea' });
+      addPrism(scene, {
+        pts: CENTER_PLAZA_PENTHOUSE,
+        y0: G + 18.2,
+        y1: G + 21.0,
+        side: pentSide,
+        top: mats.roofDark,
+        uScale: 12,
+        uvScale: [1.0, 0.5],
+        name: 'center-plaza-penthouse',
+      });
+    }
+    // R8.27: セットバックで生まれた屋上テラス（パラペット・クリーム石の笠・端の電飾）と
+    // ペントハウス頂部のコーニス・植栽・白い格子スカイライト・屋上設備
+    {
+      const addStripRing = (pts: Vec2[], items: InstanceItem[], yCenter: number, sy: number, sz: number, pad: number): void => {
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i];
+          const b = pts[(i + 1) % pts.length];
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const len = Math.hypot(dx, dz) || 1e-6;
+          items.push({ x: (a.x + b.x) / 2, y: yCenter, z: (a.z + b.z) / 2, sx: len + pad, sy, sz, rotY: -Math.atan2(dz, dx) });
+        }
+      };
+      const parapetItems: InstanceItem[] = [];
+      const copingItems: InstanceItem[] = [];
+      const pentPlinthItems: InstanceItem[] = [];
+      const pentCorniceItems: InstanceItem[] = [];
+      addStripRing(CENTER_PLAZA_BLDG, parapetItems, G + 18.41, 0.42, 0.28, 0.18);
+      addStripRing(CENTER_PLAZA_BLDG, copingItems, G + 18.69, 0.14, 0.4, 0.28);
+      addStripRing(CENTER_PLAZA_PENTHOUSE, pentPlinthItems, G + 18.42, 0.4, 0.32, 0.16);
+      addStripRing(CENTER_PLAZA_PENTHOUSE, pentCorniceItems, G + 20.82, 0.34, 0.38, 0.24);
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.pinkStone, parapetItems, 'center-plaza-terrace-parapet');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, copingItems, 'center-plaza-terrace-coping');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.pinkStone, pentPlinthItems, 'center-plaza-penthouse-plinth');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, pentCorniceItems, 'center-plaza-penthouse-cornice');
+
+      // 屋上テラスの縁に沿う暖色の電飾（パラペットの笠の上）
+      let goldIdx = 0;
+      for (let i = 0; i < CENTER_PLAZA_BLDG.length; i++) {
+        const a = CENTER_PLAZA_BLDG[i];
+        const b = CENTER_PLAZA_BLDG[(i + 1) % CENTER_PLAZA_BLDG.length];
+        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6;
+        const steps = Math.max(1, Math.round(len / 1.8));
+        for (let k = 0; k < steps; k++) {
+          const t = k / steps;
+          const px = a.x + (b.x - a.x) * t;
+          const pz = a.z + (b.z - a.z) * t;
+          ctx.addGold(px, G + 18.86, pz);
+          if (goldIdx % 7 === 0) ctx.addSparkle(px, G + 18.88, pz);
+          goldIdx++;
+        }
+      }
+
+      // 屋上テラスの植栽（ローズ石のプランター＋生け垣＋雪）
+      const terracePlanters: [number, number, number, number, number][] = [
+        [505.5, 540.0, 1.25, 2.6, 0],
+        [490.5, 558.0, 2.4, 1.1, 0],
+        [443.0, 532.0, 1.8, 0.9, 0],
+      ];
+      for (const [cx, cz, sx, sz, rotY] of terracePlanters) {
+        addBox(scene, { material: mats.b5RoseStone, cx, cz, sx: sx + 0.12, sz: sz + 0.12, y0: G + 18.2, y1: G + 18.72, rotY, name: 'center-plaza-terrace-planter' });
+        addBox(scene, { material: mats.foliageLit, cx, cz, sx: sx - 0.15, sz: sz - 0.15, y0: G + 18.7, y1: G + 19.15, rotY, name: 'center-plaza-terrace-hedge' });
+        addBox(scene, { material: sharedSnowMat(), cx, cz, sx: sx - 0.28, sz: sz - 0.28, y0: G + 19.15, y1: G + 19.22, rotY, name: 'center-plaza-terrace-snow' });
+      }
+
+      // ペントハウス屋上の白い格子スカイライト（既存テクスチャ lobbySkylight を再利用）
+      {
+        const cx = 462.0;
+        const cz = 521.5;
+        addBox(scene, { material: mats.creamStone, cx, cz, sx: 4.9, sz: 2.5, y0: G + 21.0, y1: G + 21.14, name: 'center-plaza-penthouse-skylight-kerb' });
+        addPlane(scene, mats.lobbySkylight, 4.45, 2.05, cx, G + 21.16, cz, 0, Math.PI / 2, 'center-plaza-penthouse-skylight');
+      }
+
+      // 屋上設備（空調室外機 2 台とベント 2 本。雪帽子付き）
+      const addRoofHvac = (cx: number, cz: number, sx: number, sz: number, h: number, label: string): void => {
+        addBox(scene, { material: mats.metalLight, cx, cz, sx, sz, y0: G + 21.0, y1: G + 21.0 + h, name: label });
+        const fan = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(sx, sz) * 0.28, Math.min(sx, sz) * 0.28, 0.18, 16), mats.metalDark);
+        fan.position.set(cx, G + 21.0 + h + 0.09, cz);
+        fan.name = `${label}-fan`;
+        scene.add(fan);
+        addBox(scene, { material: sharedSnowMat(), cx, cz, sx: sx * 0.84, sz: sz * 0.84, y0: G + 21.0 + h + 0.12, y1: G + 21.0 + h + 0.2, name: `${label}-snow` });
+      };
+      addRoofHvac(478.0, 531.0, 3.2, 2.2, 1.05, 'center-plaza-roof-hvac-a');
+      addRoofHvac(483.0, 542.5, 2.3, 1.7, 0.9, 'center-plaza-roof-hvac-b');
+      for (const [vx, vz, vh] of [[453.0, 522.0, 0.95], [468.0, 540.0, 0.8]] as [number, number, number][]) {
+        const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, vh, 10), mats.metalDark);
+        vent.position.set(vx, G + 21.0 + vh / 2, vz);
+        vent.name = 'center-plaza-roof-vent';
+        scene.add(vent);
+        addBox(scene, { material: sharedSnowMat(), cx: vx, cz: vz, sx: 0.42, sz: 0.42, y0: G + 21.0 + vh, y1: G + 21.0 + vh + 0.07, name: 'center-plaza-roof-vent-snow' });
+      }
     }
     addPolygonColliders(collision, CENTER_PLAZA_BLDG, 'center-plaza-building');
     // R8.19: 見える西〜南西ファサードにローズ石の付柱・クリーム石の帯・深緑の日除けを追加（当たり判定なし）
