@@ -3,8 +3,10 @@
  * 外部の地図タイル・画像は使わず、src/world/layout.ts の座標定数だけから Canvas 2D で描画する。
  * +X = 東（右）、+Z = 南（下）。上が北。
  */
+import type { CollisionWorld } from '../world/collision';
 import {
   GARDEN_PRECINCT,
+  pointInPolygon,
   KUSUNOKI_POINTS,
   KUSUNOKI_HALF_W,
   PROMENADE_POINTS,
@@ -17,12 +19,19 @@ import {
   CLOCK_PLAZA,
   TREE,
   PAVILION_POLY,
+  BLUE_NOTE_POLY,
+  GLASS_SQUARE_POLY,
+  CENTER_PLAZA_BLDG,
+  TERRACE2_POLY,
+  SAPPORO_HQ_POLY,
   SAPPO_SQUARE,
   CENTER_COURT,
   CHATEAU_PLAZA,
   CHATEAU_POLY,
   MUSEUM_POLY,
   BRICK_END_POLY,
+  TOWER_SOLID_POLY,
+  WESTIN_POLY,
   LOBBY,
   TOWER,
   GARDEN_HALL,
@@ -95,6 +104,155 @@ export interface MapPlayer {
   zone?: ZoneId;
 }
 
+/** R8.24: 全体マップのピンから移動できる主要スポット */
+export interface MapDestination {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  /** 到着時の向き（度。0=北、90=東） */
+  yaw: number;
+  /** 到着時の見上げ・見下ろし（度） */
+  pitch: number;
+}
+
+export const MAP_DESTINATIONS: MapDestination[] = [
+  { id: 'north-gate', name: '北入口', x: 281.5, z: 466.0, yaw: 135, pitch: 6 },
+  { id: 'pavilion', name: 'パビリオン前', x: 308.0, z: 500.0, yaw: 255, pitch: 8 },
+  { id: 'clock-plaza', name: '時計広場（ツリー）', x: 342.0, z: 484.0, yaw: 41, pitch: 10 },
+  { id: 'center-plaza', name: 'センタープラザ入口', x: 350.0, z: 468.5, yaw: 85, pitch: 8 },
+  { id: 'slope-top', name: '坂道入口', x: 360.6, z: 483.9, yaw: 135, pitch: -4 },
+  { id: 'slope-mid', name: '坂道中腹', x: 377.0, z: 500.3, yaw: 135, pitch: 2 },
+  { id: 'slope-bottom', name: '坂道の下（スタート地点）', x: 388.5, z: 511.8, yaw: 315, pitch: 10 },
+  { id: 'center-b1', name: 'センター広場 B1', x: 401.0, z: 538.0, yaw: 26, pitch: 16 },
+  { id: 'b1-arcade', name: 'B1 アーケード', x: 418.0, z: 540.0, yaw: 290, pitch: 6 },
+  { id: 'sapporo', name: 'サッポロ広場', x: 533.0, z: 417.0, yaw: 223, pitch: 6 },
+  { id: 'platanus', name: 'プラタナス通り', x: 529.0, z: 540.0, yaw: 180, pitch: 4 },
+  { id: 'chateau', name: 'シャトー広場', x: 495.0, z: 574.5, yaw: 221, pitch: 5 },
+  { id: 'museum', name: '写真美術館前', x: 392.0, z: 663.0, yaw: 313, pitch: 8 },
+  { id: 'brick-end', name: 'BRICK END 前', x: 342.0, z: 594.0, yaw: 157, pitch: 4 },
+  { id: 'tower-lobby', name: 'タワー1階ロビー', x: 362.0, z: 535.0, yaw: 135, pitch: 5 },
+];
+
+export interface MapSelection {
+  x: number;
+  z: number;
+  /** 度。0=北、90=東 */
+  yaw: number;
+  label: string;
+}
+
+/** 全体マップの投影パラメータ（drawGardenMap と座標変換で共通） */
+function fullMapProjection(canvas: HTMLCanvasElement): MapProjection {
+  const cssW = Math.max(1, Math.round(canvas.clientWidth || 600));
+  const cssH = Math.max(1, Math.round(canvas.clientHeight || 480));
+  return createMapProjection(cssW, cssH, MAP_BOUNDS, 18);
+}
+
+/** 全体マップ上のクリック位置（クライアント座標）→ ワールド座標 */
+export function mapClientPointToWorld(canvas: HTMLCanvasElement, clientX: number, clientY: number): Vec2 {
+  const rect = canvas.getBoundingClientRect();
+  const proj = fullMapProjection(canvas);
+  const localX = ((clientX - rect.left) / Math.max(1, rect.width)) * proj.width;
+  const localY = ((clientY - rect.top) / Math.max(1, rect.height)) * proj.height;
+  return {
+    x: proj.bounds.minX + (localX - proj.offsetX) / proj.scale,
+    z: proj.bounds.minZ + (localY - proj.offsetY) / proj.scale,
+  };
+}
+
+/** ワールド座標 → 全体マップ上のクライアント座標（検証・案内用） */
+export function mapWorldToClientPoint(canvas: HTMLCanvasElement, x: number, z: number): MapPoint | null {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const proj = fullMapProjection(canvas);
+  const p = proj.project(x, z);
+  return { x: rect.left + (p.x / proj.width) * rect.width, y: rect.top + (p.y / proj.height) * rect.height };
+}
+
+/** クリック位置の近く（しきい値 px 以内）にあるピンを返す */
+export function nearestMapDestination(canvas: HTMLCanvasElement, clientX: number, clientY: number, thresholdPx = 13): MapDestination | null {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const proj = fullMapProjection(canvas);
+  let best: MapDestination | null = null;
+  let bestDist = Infinity;
+  for (const d of MAP_DESTINATIONS) {
+    const p = proj.project(d.x, d.z);
+    const sx = rect.left + (p.x / proj.width) * rect.width;
+    const sy = rect.top + (p.y / proj.height) * rect.height;
+    const dist = Math.hypot(clientX - sx, clientY - sy);
+    if (dist <= thresholdPx && dist < bestDist) {
+      best = d;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+/**
+ * 建物の外周コライダーは「線分」なので、内側の点は衝突判定に引っかからない。
+ * 地図クリックのスナップでは、建物ポリゴンの内側も明示的に歩行不可として扱う。
+ */
+function isInsideBuilding(x: number, z: number): boolean {
+  const buildings: Vec2[][] = [
+    PAVILION_POLY,
+    BLUE_NOTE_POLY,
+    GLASS_SQUARE_POLY,
+    CENTER_PLAZA_BLDG,
+    TERRACE2_POLY,
+    SAPPORO_HQ_POLY,
+    CHATEAU_POLY,
+    MUSEUM_POLY,
+    BRICK_END_POLY,
+    TOWER_SOLID_POLY,
+    WESTIN_POLY,
+    rectPolygon(GARDEN_HALL.cx, GARDEN_HALL.cz, GARDEN_HALL.sx, GARDEN_HALL.sz, GARDEN_HALL.rotY),
+  ];
+  for (const poly of buildings) {
+    if (pointInPolygon(x, z, poly)) return true;
+  }
+  return false;
+}
+
+/**
+ * 選んだ地点に最も近い歩行可能地点を探す。
+ * 敷地外・建物・柵の中なら、半径 maxRadius 以内でコライダーに当たらない場所へスナップする。
+ */
+export function findNearestWalkablePoint(
+  x: number,
+  z: number,
+  collision: Pick<CollisionWorld, 'resolve'>,
+  maxRadius = 22,
+): Vec2 | null {
+  const walkable = (px: number, pz: number): boolean => {
+    if (!pointInPolygon(px, pz, GARDEN_PRECINCT)) return false;
+    if (isInsideBuilding(px, pz)) return false;
+    return !collision.resolve(px, pz).hit;
+  };
+  if (walkable(x, z)) return { x, z };
+  const step = 0.6;
+  for (let radius = step; radius <= maxRadius + 1e-6; radius += step) {
+    const samples = Math.max(12, Math.ceil((radius * Math.PI * 2) / 0.7));
+    const phase = (radius * 0.37) % (Math.PI * 2);
+    let best: Vec2 | null = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < samples; i++) {
+      const a = phase + (i / samples) * Math.PI * 2;
+      const px = x + Math.cos(a) * radius;
+      const pz = z + Math.sin(a) * radius;
+      if (!walkable(px, pz)) continue;
+      const dist = Math.hypot(px - x, pz - z);
+      if (dist < bestDist) {
+        best = { x: px, z: pz };
+        bestDist = dist;
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
 interface MapLabel {
   text: string;
   x: number;
@@ -107,9 +265,9 @@ interface MapLabel {
 const LABELS: MapLabel[] = [
   { text: '北入口', x: 280, z: 456, dx: 8, dy: -4, align: 'left' },
   { text: 'パビリオン', x: 294, z: 488, dx: -2, dy: 32, align: 'left' },
-  { text: '時計広場', x: 350.7, z: 474, dx: 0, dy: 22, align: 'center' },
+  { text: '時計広場', x: 322, z: 486, dx: 0, dy: 0, align: 'center' },
   { text: 'サッポロ広場', x: 492, z: 432, dx: 0, dy: 0, align: 'center' },
-  { text: 'センター広場 B1', x: 405.5, z: 528.8, dx: 0, dy: 4, align: 'center' },
+  { text: 'センター広場 B1', x: 420, z: 545, dx: 0, dy: 15, align: 'center' },
   { text: 'タワー1階ロビー', x: 360, z: 536, dx: -4, dy: 30, align: 'center' },
   { text: 'プラタナス通り', x: 532, z: 522, dx: -6, dy: 0, align: 'right' },
   { text: 'シャトー広場', x: 486, z: 570, dx: 0, dy: -4, align: 'center' },
@@ -261,15 +419,93 @@ function drawPlayer(ctx: CanvasRenderingContext2D, proj: MapProjection, player: 
   ctx.stroke();
 }
 
+function drawDestinationPins(
+  ctx: CanvasRenderingContext2D,
+  proj: MapProjection,
+  destinations: MapDestination[],
+  selected: MapSelection | null,
+): void {
+  const r = 8;
+  destinations.forEach((d, index) => {
+    const p = proj.project(d.x, d.z);
+    const isSelected = selected !== null && Math.hypot(selected.x - d.x, selected.z - d.z) < 0.45;
+    ctx.save();
+    if (isSelected) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r + 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(127, 227, 255, 0.24)';
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = isSelected ? '#ffd27d' : 'rgba(9, 18, 32, 0.94)';
+    ctx.fill();
+    ctx.strokeStyle = isSelected ? '#fff3cf' : 'rgba(242, 200, 121, 0.88)';
+    ctx.lineWidth = isSelected ? 1.8 : 1.3;
+    ctx.stroke();
+    ctx.font = "700 9px system-ui, 'Hiragino Sans', sans-serif";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isSelected ? '#2a1c0d' : '#ffe4ae';
+    ctx.fillText(String(index + 1), p.x, p.y + 0.6);
+    ctx.restore();
+  });
+}
+
+function drawSelectionMarker(ctx: CanvasRenderingContext2D, proj: MapProjection, selected: MapSelection): void {
+  const p = proj.project(selected.x, selected.z);
+  const yawRad = (selected.yaw * Math.PI) / 180;
+  const f = forwardVector(yawRad);
+  const rx = -f.y;
+  const ry = f.x;
+  ctx.save();
+  // 外側のリングと十字
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(7, 12, 22, 0.55)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(127, 227, 255, 0.28)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.strokeStyle = '#8fe7ff';
+  ctx.lineWidth = 1.9;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(p.x - 17, p.y);
+  ctx.lineTo(p.x - 11, p.y);
+  ctx.moveTo(p.x + 11, p.y);
+  ctx.lineTo(p.x + 17, p.y);
+  ctx.moveTo(p.x, p.y - 17);
+  ctx.lineTo(p.x, p.y - 11);
+  ctx.moveTo(p.x, p.y + 11);
+  ctx.lineTo(p.x, p.y + 17);
+  ctx.stroke();
+  // 向きの矢印（到着後に見る方向）
+  ctx.beginPath();
+  ctx.moveTo(p.x + f.x * 11, p.y + f.y * 11);
+  ctx.lineTo(p.x - f.x * 5 + rx * 5, p.y - f.y * 5 + ry * 5);
+  ctx.lineTo(p.x - f.x * 2, p.y - f.y * 2);
+  ctx.lineTo(p.x - f.x * 5 - rx * 5, p.y - f.y * 5 - ry * 5);
+  ctx.closePath();
+  ctx.fillStyle = '#8fe7ff';
+  ctx.fill();
+  ctx.strokeStyle = '#06202b';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /**
  * 地図を描画する。compact=true でミニマップ（ラベル省略・簡略化）、false で全体マップ。
  */
 export function drawGardenMap(
   canvas: HTMLCanvasElement,
   player: MapPlayer,
-  options: { compact?: boolean } = {},
+  options: { compact?: boolean; selected?: MapSelection | null; destinations?: MapDestination[] } = {},
 ): void {
   const compact = options.compact === true;
+  const selected = compact ? null : (options.selected ?? null);
+  const destinations = options.destinations ?? MAP_DESTINATIONS;
   const cssW = Math.max(1, Math.round(canvas.clientWidth || (compact ? 150 : 600)));
   const cssH = Math.max(1, Math.round(canvas.clientHeight || (compact ? 160 : 480)));
   const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
@@ -461,6 +697,12 @@ export function drawGardenMap(
     ctx.textBaseline = 'top';
     ctx.fillStyle = 'rgba(242, 200, 121, 0.9)';
     ctx.fillText('N↑', 6, 5);
+  }
+
+  // R8.24: 移動先のピン（全体マップのみ）と選択マーカー
+  if (!compact) {
+    drawDestinationPins(ctx, proj, destinations, selected);
+    if (selected) drawSelectionMarker(ctx, proj, selected);
   }
 
   // 現在地（最後に描いて最前面へ）

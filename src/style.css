@@ -720,7 +720,17 @@ kbd {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- マップ ---------- */
-.map-panel { width: min(680px, 100%); }
+.map-panel {
+  width: min(900px, 100%);
+  padding: 18px clamp(16px, 3vw, 30px);
+}
+.map-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(250px, 0.95fr);
+  gap: 12px 16px;
+  align-items: start;
+}
+.map-side { min-width: 0; }
 .map-head {
   display: flex;
   align-items: baseline;
@@ -738,10 +748,10 @@ kbd {
 }
 .map-canvas-wrap {
   position: relative;
-  width: min(100%, 540px);
-  height: min(58vh, 560px);
-  min-height: 260px;
-  margin: 12px auto 8px;
+  width: 100%;
+  height: min(56vh, 500px);
+  min-height: 320px;
+  margin: 0;
   background: #08101d;
   border: 1px solid rgba(242, 200, 121, 0.24);
   border-radius: 6px;
@@ -752,12 +762,109 @@ kbd {
   width: 100%;
   height: 100%;
   touch-action: none;
+  cursor: crosshair;
+}
+.map-destinations {
+  margin: 2px 0 0;
+}
+.map-destinations-title {
+  margin: 0 0 5px;
+  color: var(--gold-soft);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.map-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  max-height: 218px;
+  overflow-y: auto;
+  padding: 2px 2px 5px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(242, 200, 121, 0.4) transparent;
+}
+.map-panel .panel-actions { margin-bottom: 0; }
+.map-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 5px 9px 5px 7px;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  border-radius: 999px;
+  background: rgba(244, 234, 216, 0.06);
+  border: 1px solid rgba(244, 234, 216, 0.22);
+  color: var(--ink);
+  touch-action: manipulation;
+}
+.map-chip:hover, .map-chip:focus-visible {
+  background: rgba(242, 200, 121, 0.16);
+  border-color: var(--gold);
+  transform: none;
+}
+.map-chip[aria-pressed='true'] {
+  background: rgba(127, 227, 255, 0.2);
+  border-color: #8fe7ff;
+  color: #f2fbff;
+  font-weight: 700;
+}
+.map-chip .chip-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(9, 18, 32, 0.9);
+  border: 1px solid rgba(242, 200, 121, 0.75);
+  color: #ffe4ae;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.map-chip[aria-pressed='true'] .chip-num {
+  background: #ffd27d;
+  border-color: #fff3cf;
+  color: #2a1c0d;
+}
+.map-selection {
+  margin: 6px 0 6px;
+  padding: 7px 10px;
+  min-height: 32px;
+  border: 1px solid rgba(244, 234, 216, 0.14);
+  border-radius: 4px;
+  background: rgba(7, 11, 20, 0.42);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.map-selection.ready {
+  border-color: rgba(127, 227, 255, 0.45);
+  background: rgba(41, 84, 104, 0.25);
+  color: #e8f9ff;
+}
+.map-selection.unavailable {
+  border-color: rgba(255, 170, 150, 0.42);
+  color: #ffd0c0;
 }
 .map-legend {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.7;
+  font-size: 11px;
+  line-height: 1.65;
+}
+#btn-map-travel:disabled,
+#btn-map-travel:disabled:hover,
+#btn-map-travel:disabled:focus-visible {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+  transform: none;
+  background: linear-gradient(135deg, rgba(242, 200, 121, 0.55), rgba(214, 160, 82, 0.55));
+  color: #2a1c0d;
 }
 
 /* タッチ端末の HUD 調整 */
@@ -787,6 +894,7 @@ body.touch-mode .photo-hint { display: none; }
 body.touch-mode .panel {
   max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
 }
+body.touch-mode .map-chip { min-height: 40px; }
 
 @media (max-width: 720px) {
   .title-screen { padding-left: 20px; padding-right: 20px; align-items: flex-start; padding-top: 12vh; background: linear-gradient(180deg, rgba(4, 7, 13, 0.84), rgba(5, 9, 16, 0.62)); }
@@ -797,9 +905,13 @@ body.touch-mode .panel {
   body.touch-mode .hud-buttons button { padding: 6px 7px; font-size: 11.5px; }
   .area-label { font-size: 11.5px; padding: 5px 9px; max-width: calc(100vw - 205px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.touch-mode .area-label { max-width: calc(100vw - 205px); }
-  .map-panel { padding: 16px 14px; }
-  .map-canvas-wrap { height: auto; aspect-ratio: 0.9; min-height: 0; }
+  .map-panel { padding: 14px 12px; }
+  .map-body { display: block; }
+  .map-canvas-wrap { height: min(40vh, 360px); min-height: 210px; aspect-ratio: auto; margin-bottom: 8px; }
+  .map-chips { max-height: 132px; }
+  .map-chip { min-height: 34px; padding: 6px 10px 6px 8px; font-size: 11.5px; }
   .map-legend { font-size: 10.5px; }
+  .map-selection { font-size: 11.5px; }
 }
 
 @media (max-height: 520px) {
@@ -809,7 +921,9 @@ body.touch-mode .panel {
   .joystick-ring { width: 64px; height: 64px; }
   body.touch-mode .toast { bottom: calc(130px + env(safe-area-inset-bottom)); }
   body.touch-mode .audio-unlock { bottom: calc(122px + env(safe-area-inset-bottom)); }
-  .map-canvas-wrap { height: min(54vh, 320px); min-height: 180px; aspect-ratio: auto; }
+  .map-body { display: block; }
+  .map-canvas-wrap { height: min(40vh, 280px); min-height: 170px; aspect-ratio: auto; margin-bottom: 6px; }
+  .map-chips { max-height: 74px; }
   .title-screen { padding-top: 7vh; }
   .title-panel h1 { margin-bottom: 10px; }
   .lead { margin-bottom: 12px; line-height: 1.6; }

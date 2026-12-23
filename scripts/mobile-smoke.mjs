@@ -294,6 +294,37 @@ async function main() {
     });
     check('地図を閉じると散策に戻る', afterMap.screen === 'playing' && afterMap.mapOpen === false && afterMap.audioState === 'running', `screen=${afterMap.screen} audio=${afterMap.audioState}`);
 
+    // R8.24: モバイルの地図から移動（チップをタップ →「ここへ移動」）
+    await sleep(250);
+    await tapId('btn-minimap');
+    await sleep(500);
+    await tapSelector('.map-chip[data-destination-id="center-plaza"]');
+    await sleep(250);
+    const mobileMapSel = await page.evaluate(() => ({
+      text: document.getElementById('map-selection')?.textContent ?? '',
+      disabled: document.getElementById('btn-map-travel')?.disabled === true,
+      pressed: document.querySelector('.map-chip[data-destination-id="center-plaza"]')?.getAttribute('aria-pressed'),
+    }));
+    check(
+      'モバイルでも地図の行き先チップをタップして選択できる',
+      mobileMapSel.text.includes('移動先: センタープラザ入口') && mobileMapSel.disabled === false && mobileMapSel.pressed === 'true',
+      `selection=${mobileMapSel.text} pressed=${mobileMapSel.pressed}`,
+    );
+    await page.screenshot({ path: path.join(shotsDir, 'mobile_map_travel.png') });
+    await tapId('btn-map-travel');
+    await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === false, null, { timeout: 8000 });
+    await sleep(450);
+    const mobileTravel = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), lv: window.__ew.getAudioLevels() }));
+    check(
+      'モバイルでも「ここへ移動」でセンタープラザ入口へ移動し、散策に戻る',
+      mobileTravel.snap.screen === 'playing' &&
+        Math.abs(mobileTravel.snap.x - 350.0) < 0.3 &&
+        Math.abs(mobileTravel.snap.z - 468.5) < 0.3 &&
+        mobileTravel.snap.zone === 'B' &&
+        mobileTravel.lv.zone === 'B',
+      `pos=(${mobileTravel.snap.x.toFixed(1)}, ${mobileTravel.snap.z.toFixed(1)}) zone=${mobileTravel.snap.zone} screen=${mobileTravel.snap.screen}`,
+    );
+
     // 一時停止ボタンと再開
     await tapId('btn-hud-pause');
     await sleep(300);

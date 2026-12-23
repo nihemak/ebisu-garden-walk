@@ -8,9 +8,19 @@ import { AudioEngine, type AudioLevels } from './audio/audio';
 import { PlayerController, type InputState, type PlayerSnapshot } from './player/controller';
 import { createWorld, type TimeOfDay, type World } from './world/world';
 import { loadHeroModels } from './world/models';
-import { HERO_VIEWS, START, EYE_HEIGHT, type ZoneId } from './world/layout';
+import { HERO_VIEWS, START, EYE_HEIGHT, areaInfoAt, floorHeightAt, type ZoneId } from './world/layout';
 import { estimateTextureMemoryMB } from './world/textures';
-import { drawGardenMap, drawMinimap } from './ui/map';
+import {
+  MAP_DESTINATIONS,
+  drawGardenMap,
+  drawMinimap,
+  findNearestWalkablePoint,
+  mapClientPointToWorld,
+  mapWorldToClientPoint,
+  nearestMapDestination,
+  type MapDestination,
+  type MapSelection,
+} from './ui/map';
 import { AUTO_TOUR_WAYPOINTS, nearestWaypointIndex, normalizeAngle, yawToPoint } from './player/autotour';
 import { CAROLS, CORE_CAROL_IDS, carolDurationSeconds, formatDurationJa, getCarolById } from './audio/carols';
 
@@ -137,6 +147,9 @@ async function boot(): Promise<void> {
   const mapModal = $<HTMLElement>('map-modal');
   const mapCanvas = $<HTMLCanvasElement>('map-canvas');
   const mapCurrent = $<HTMLParagraphElement>('map-current');
+  const mapDestinationList = $<HTMLDivElement>('map-destination-list');
+  const mapSelectionEl = $<HTMLParagraphElement>('map-selection');
+  const btnMapTravel = $<HTMLButtonElement>('btn-map-travel');
   const minimapCanvas = $<HTMLCanvasElement>('minimap-canvas');
   const btnMinimap = $<HTMLButtonElement>('btn-minimap');
   const btnHudMap = $<HTMLButtonElement>('btn-hud-map');
@@ -194,6 +207,11 @@ async function boot(): Promise<void> {
   let lastTime = performance.now();
   let mapOpen = false;
   let mapReturnScreen: 'playing' | 'paused' | null = null;
+  let mapSelected: MapSelection | null = null;
+  let mapSelectedDestinationId: string | null = null;
+  let mapSelectedPitch = 0;
+  let mapSelectionSnapped = false;
+  let mapSelectionError = '';
   let touchMode = false;
   const touchMove = { x: 0, y: 0 };
   let joystickTouchId: number | null = null;
@@ -1206,11 +1224,107 @@ async function boot(): Promise<void> {
   }
 
   // ---------- マップ ----------
+  const mapDestinationButtons = new Map<string, HTMLButtonElement>();
+
+  function buildMapDestinationChips(): void {
+    mapDestinationList.replaceChildren();
+    mapDestinationButtons.clear();
+    MAP_DESTINATIONS.forEach((dest, index) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-chip';
+      btn.dataset.destinationId = dest.id;
+      btn.setAttribute('aria-pressed', 'false');
+      const num = document.createElement('span');
+      num.className = 'chip-num';
+      num.textContent = String(index + 1);
+      const name = document.createElement('span');
+      name.textContent = dest.name;
+      btn.append(num, name);
+      btn.addEventListener('click', () => selectMapDestination(dest));
+      mapDestinationButtons.set(dest.id, btn);
+      mapDestinationList.append(btn);
+    });
+  }
+
+  function syncMapSelectionUi(): void {
+    mapDestinationButtons.forEach((btn, id) => {
+      btn.setAttribute('aria-pressed', String(id === mapSelectedDestinationId));
+    });
+    btnMapTravel.disabled = mapSelected === null;
+    if (mapSelectionError) {
+      mapSelectionEl.textContent = mapSelectionError;
+      mapSelectionEl.className = 'map-selection unavailable';
+      return;
+    }
+    if (!mapSelected) {
+      mapSelectionEl.textContent = '地図上の場所か、スポットを選んでください。';
+      mapSelectionEl.className = 'map-selection';
+      return;
+    }
+    const note = mapSelectionSnapped ? ' ／ 近くの歩ける場所へ合わせました' : '';
+    mapSelectionEl.textContent = `移動先: ${mapSelected.label}（${mapSelected.x.toFixed(1)}, ${mapSelected.z.toFixed(1)}）${note}`;
+    mapSelectionEl.className = 'map-selection ready';
+  }
+
+  function resetMapSelection(): void {
+    mapSelected = null;
+    mapSelectedDestinationId = null;
+    mapSelectedPitch = 0;
+    mapSelectionSnapped = false;
+    mapSelectionError = '';
+    syncMapSelectionUi();
+  }
+
+  function selectMapDestination(dest: MapDestination): void {
+    mapSelected = { x: dest.x, z: dest.z, yaw: dest.yaw, label: dest.name };
+    mapSelectedDestinationId = dest.id;
+    mapSelectedPitch = dest.pitch;
+    mapSelectionSnapped = false;
+    mapSelectionError = '';
+    syncMapSelectionUi();
+    updateMapOverlay();
+  }
+
+  function selectMapPoint(clientX: number, clientY: number): void {
+    const dest = nearestMapDestination(mapCanvas, clientX, clientY);
+    if (dest) {
+      selectMapDestination(dest);
+      return;
+    }
+    const raw = mapClientPointToWorld(mapCanvas, clientX, clientY);
+    const snapped = findNearestWalkablePoint(raw.x, raw.z, world.collision, 22);
+    if (!snapped) {
+      mapSelected = null;
+      mapSelectedDestinationId = null;
+      mapSelectedPitch = 0;
+      mapSelectionSnapped = false;
+      mapSelectionError = 'その場所には移動できません。歩ける場所を選んでください。';
+      syncMapSelectionUi();
+      updateMapOverlay();
+      return;
+    }
+    const snap = controller.snapshot();
+    const area = areaInfoAt(snapped.x, snapped.z, floorHeightAt(snapped.x, snapped.z));
+    mapSelected = {
+      x: snapped.x,
+      z: snapped.z,
+      yaw: Math.round((snap.yaw * 180) / Math.PI),
+      label: area.name,
+    };
+    mapSelectedDestinationId = null;
+    mapSelectedPitch = 0;
+    mapSelectionSnapped = Math.hypot(raw.x - snapped.x, raw.z - snapped.z) > 0.05;
+    mapSelectionError = '';
+    syncMapSelectionUi();
+    updateMapOverlay();
+  }
+
   function updateMapOverlay(): void {
     const snap = controller.snapshot();
     const areaText = snap.area.sub ? `${snap.area.name} — ${snap.area.sub}` : snap.area.name;
     mapCurrent.textContent = `現在地: ${areaText}（Zone ${snap.zone}）`;
-    drawGardenMap(mapCanvas, { x: snap.x, z: snap.z, yaw: snap.yaw, zone: snap.zone });
+    drawGardenMap(mapCanvas, { x: snap.x, z: snap.z, yaw: snap.yaw, zone: snap.zone }, { selected: mapSelected });
   }
 
   function openMap(): void {
@@ -1232,6 +1346,7 @@ async function boot(): Promise<void> {
       if (photoMode) setPhotoMode(false);
       updateAudioUi();
     }
+    resetMapSelection();
     show(mapModal);
     // モーダルを表示してレイアウトが確定してから描画する
     window.requestAnimationFrame(() => {
@@ -1245,6 +1360,7 @@ async function boot(): Promise<void> {
     hide(mapModal);
     const ret = mapReturnScreen;
     mapReturnScreen = null;
+    resetMapSelection();
     if (ret === 'playing') {
       screen = 'playing';
       audio.setPaused(false);
@@ -1253,6 +1369,27 @@ async function boot(): Promise<void> {
       minimapTimer = 1;
       updateAudioUi();
     }
+  }
+
+  function travelToMapSelection(): void {
+    if (!mapSelected) return;
+    const sel = mapSelected;
+    const pitch = mapSelectedPitch;
+    controller.setPose(sel.x, sel.z, sel.yaw, pitch);
+    if (autoMode) autoIndex = nearestWaypointIndex(sel.x, sel.z);
+    const pose = controller.snapshot();
+    camera.fov = settings.fov;
+    camera.updateProjectionMatrix();
+    camera.position.set(pose.x, pose.eyeY, pose.z);
+    camera.rotation.set(pose.pitch, -pose.yaw, 0, 'YXZ');
+    lastAreaName = '';
+    lastZone = null;
+    lastAudioArea = '';
+    updateHud(pose);
+    audio.setZone(pose.zone, pose.area.name);
+    minimapTimer = 1;
+    closeMap();
+    showToast(`「${sel.label}」へ移動しました`, 2800);
   }
 
   function heroIndexFromKey(code: string): number | null {
@@ -1547,6 +1684,11 @@ async function boot(): Promise<void> {
     toggleMute();
   });
   btnMapClose.addEventListener('click', () => closeMap());
+  btnMapTravel.addEventListener('click', () => travelToMapSelection());
+  mapCanvas.addEventListener('click', (e) => {
+    if (!mapOpen) return;
+    selectMapPoint(e.clientX, e.clientY);
+  });
   btnAudioUnlock.addEventListener('click', () => {
     void audio.unlockAndResume().then(() => updateAudioUi());
   });
@@ -1644,6 +1786,8 @@ async function boot(): Promise<void> {
 
   // ---------- 初期化 ----------
   buildMusicList();
+  buildMapDestinationChips();
+  resetMapSelection();
   updateSettingsUi();
   updateHudButtons();
   updateAudioUi();
@@ -1670,6 +1814,8 @@ async function boot(): Promise<void> {
     getHeroViews(): typeof HERO_VIEWS;
     jumpHero(index: number): void;
     teleport(x: number, z: number, yawDeg?: number, pitchDeg?: number): void;
+    getMapDestinations(): MapDestination[];
+    getMapCanvasPoint(x: number, z: number): { x: number; y: number } | null;
     setDebugCamera(cam: { x: number; y: number; z: number; yaw: number; pitch: number; fov?: number } | null): void;
     probeCollision(x: number, z: number): { res: { x: number; z: number; hit: boolean }; near: string[] };
     dumpMeshes(): { name: string; mat: string; map: string | null; visible: boolean; instanced: boolean; color: string | null; vertexColors: boolean }[];
@@ -1722,6 +1868,8 @@ async function boot(): Promise<void> {
     teleport: (x, z, yawDeg, pitchDeg = 0) => {
       controller.setPose(x, z, yawDeg ?? (controller.yaw * 180) / Math.PI, pitchDeg);
     },
+    getMapDestinations: () => MAP_DESTINATIONS.map((d) => ({ ...d })),
+    getMapCanvasPoint: (x, z) => mapWorldToClientPoint(mapCanvas, x, z),
     setDebugCamera: (cam) => {
       debugCam = cam;
     },

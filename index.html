@@ -121,6 +121,7 @@
             <li><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span> 左右を向く / <span class="keys"><kbd>R</kbd><kbd>F</kbd></span> 上下を見る</li>
             <li><span class="keys"><kbd>Shift</kbd></span> 少し速く歩く / <span class="keys"><kbd>Space</kbd></span> 押している間その場で立ち止まる</li>
             <li><span class="keys"><kbd>M</kbd></span> 音の ON／OFF / <span class="keys"><kbd>Tab</kbd></span> マップを開く・閉じる / <span class="keys"><kbd>O</kbd></span> オート散策の開始・解除（手動操作でも解除）</li>
+            <li><span class="keys">マップ</span> 行き先のピン・スポット名・地図クリックで移動先を選び、「ここへ移動」でその場所へ移動する</li>
             <li><span class="keys"><kbd>P</kbd></span> 写真モード / 写真モード中は <span class="keys"><kbd>1</kbd>〜<kbd>9</kbd><kbd>0</kbd><kbd>-</kbd></span> でヒーロービューに移動</li>
             <li><span class="keys"><kbd>Esc</kbd></span> 一時停止・設定・タイトルへ戻る</li>
           </ul>
@@ -128,7 +129,7 @@
           <ul class="controls-list">
             <li><span class="keys">左スティック</span> 歩く（倒した量で速さが変わる）</li>
             <li><span class="keys">画面ドラッグ</span> 見回す</li>
-            <li><span class="keys">ミニマップ</span> タップで全体マップを開く / 右上のボタンで地図・写真・音・一時停止</li>
+            <li><span class="keys">ミニマップ</span> タップで全体マップを開く。地図のピンか場所を選んで「ここへ移動」で移動できる / 右上のボタンで地図・写真・音・一時停止</li>
             <li>音は右上の「音 ON／OFF」ボタンで切り替え（音が出ないときは端末のサイレントスイッチと音量も確認）</li>
             <li>タイトルの「オート散策ではじめる」で自動周回。手動でスティックに触れると解除されます</li>
           </ul>
@@ -229,15 +230,26 @@
             <h2 id="map-title">マップ</h2>
             <p id="map-current" class="map-current">現在地</p>
           </div>
-          <div class="map-canvas-wrap">
-            <canvas id="map-canvas" aria-label="恵比寿ガーデンプレイスの地図と現在地"></canvas>
+          <div class="map-body">
+            <div class="map-canvas-wrap">
+              <canvas id="map-canvas" aria-label="恵比寿ガーデンプレイスの地図と現在地。スポットのピンや地図上の場所をクリックすると移動先を選べます"></canvas>
+            </div>
+            <div class="map-side">
+              <div class="map-destinations">
+                <p class="map-destinations-title">行き先を選ぶ（番号ピン・スポット名・地図クリック）</p>
+                <div id="map-destination-list" class="map-chips" role="group" aria-label="移動先の候補"></div>
+              </div>
+              <p id="map-selection" class="map-selection" aria-live="polite">地図上の場所か、スポットを選んでください。</p>
+              <p class="map-legend">
+                上が北。金色の矢印が現在地と向き、星はクリスマスツリー、青い斜線は地下のセンター広場 B1、水色のリングが選択中の移動先です。<br />
+                ピンをクリックするか地図上をクリックすると移動先を選び、「ここへ移動」でその場所へ移動します。建物や敷地の外を選んだ場合は近くの歩ける場所へ自動で合わせます。<br />
+                Zone: A 北入口／B 時計広場／C サッポロ広場／D 坂道／E センター広場 B1／F プラタナス通り・シャトー・ガーデンホール／G タワー1階ロビー
+              </p>
+            </div>
           </div>
-          <p class="map-legend">
-            上が北。金色の矢印が現在地と向き、星はクリスマスツリー、青い斜線は地下のセンター広場 B1 です。<br />
-            Zone: A 北入口／B 時計広場／C サッポロ広場／D 坂道／E センター広場 B1／F プラタナス通り・シャトー・ガーデンホール／G タワー1階ロビー
-          </p>
           <div class="panel-actions">
-            <button id="btn-map-close" class="primary" type="button">地図を閉じる</button>
+            <button id="btn-map-travel" class="primary" type="button" disabled>ここへ移動</button>
+            <button id="btn-map-close" type="button">地図を閉じる</button>
           </div>
         </div>
       </section>

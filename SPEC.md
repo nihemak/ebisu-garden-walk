@@ -834,4 +834,18 @@ Street View の再確認（[`docs/STREETVIEW_REFERENCE.md`](./docs/STREETVIEW_RE
 3. **アーチ端の二重リブ＋横材（`garden_plaza.ts`）**: `addEndRib` を、アーチ端の内側0.58mにもう1本のアーチリブを追加する二重リブ構成にし、3区間おきに横材 `center-vault-end-truss` を追加した（北西端・南東端の両方）
 4. **夜空下地の調整（`materials.ts`）**: `vaultRoofSky` のグラデーションを `#1d4368` / `#132f54` / `#081a36` / `#040f24` に変更し、天頂の青み・天の川風の帯のアルファを低減。星を480→360個（アルファ0.12〜0.62・半径0.5〜1.5）、きらめきのアルファを0.10、月のグローも控えめにした
 5. **維持したもの**: 屋根の範囲・半楕円形状（`HALF_W=16.25`・`SPRING=G+4.7`・`VAULT_RISE=9.2`）、`createVaultGlassMaterial` の基本パラメータ、パーリン・金色電飾・ロッジア・市松床・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22
-6. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **520コール／952,911三角形**、低 **252コール／447,640三角形**（最悪 north_gate）、テクスチャ概算 **103.73MB**、dist **3.71MB**（11ファイル）。ヒーロービュー4 mean=146.39・5 mean=135.11・6 mean=139.73・8 mean=124.66。比較画像は `artifacts/shots/r823-*.png`（参考画像は不使用）
+6. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **520コール／952,911三角形**、低 **252コール／447,640三角形**（最悪 north_gate）、テクスチャ概算 **103.72MB**、dist **3.71MB**（11ファイル）。ヒーロービュー4 mean=146.39・5 mean=135.11・6 mean=139.73・8 mean=124.66。比較画像は `artifacts/shots/r823-*.png`（参考画像は不使用）
+
+---
+
+## 50. R8.24 地図から好きな場所へ移動する機能（2026-12-23）
+
+既存のオフライン・ベクター地図（`src/ui/map.ts`）に、主要スポットへの移動と地図クリックのスナップを追加した。第49章までの契約（順路・ウェイポイント81点・ヒーロービューのカメラ・ゾーン A〜G・看板の創作名・完全オフライン・予算上限・3D 形状と当たり判定）は変更しない（詳細は [`docs/R8_24_REFERENCE.md`](./docs/R8_24_REFERENCE.md)・`docs/FINAL_REPORT.md` 第40節）。
+
+1. **移動先（`MAP_DESTINATIONS`）**: 15スポット（北入口、パビリオン前、時計広場（ツリー）、センタープラザ入口、坂道入口、坂道中腹、坂道の下（スタート地点）、センター広場 B1、B1 アーケード、サッポロ広場、プラタナス通り、シャトー広場、写真美術館前、BRICK END 前、タワー1階ロビー）を `src/ui/map.ts` に定義し、各スポットに到着時の `yaw`・`pitch` を持たせる
+2. **地図の描画と座標変換**: 全体マップに番号付きピン（半径8px）と選択中の水色リング・十字・向き矢印を描く。`mapClientPointToWorld`・`mapWorldToClientPoint`・`nearestMapDestination` を追加し、全体マップの投影（`MAP_BOUNDS`・padding 18）と描画で共通化する。ミニマップにはピンと選択マーカーを描かない
+3. **スナップ**: `findNearestWalkablePoint(x, z, collision, maxRadius = 22)` は、敷地外（`GARDEN_PRECINCT` の外）・主要建物ポリゴンの内側（`PAVILION_POLY`・`BLUE_NOTE_POLY`・`GLASS_SQUARE_POLY`・`CENTER_PLAZA_BLDG`・`TERRACE2_POLY`・`SAPPORO_HQ_POLY`・`CHATEAU_POLY`・`MUSEUM_POLY`・`BRICK_END_POLY`・`TOWER_SOLID_POLY`・`WESTIN_POLY`・`GARDEN_HALL`）・コライダー接触を歩行不可とし、0.6m 刻みの同心円で最も近い歩ける地点を返す。見つからなければ `null`
+4. **マップ UI（`index.html`・`src/main.ts`・`src/style.css`）**: `#map-modal` に行き先チップ `#map-destination-list`、選択表示 `#map-selection`、確定ボタン `#btn-map-travel`（未選択時は無効）を追加。デスクトップは地図＋右側パネルの2カラム、モバイルは縦積み。地図クリックでは移動せず、「ここへ移動」で確定する。ピン近くのクリックはそのスポット、それ以外はスナップした地点（現在の yaw・pitch 0）を選ぶ
+5. **移動の実行**: `travelToMapSelection` は `controller.setPose` で移動し、オート散策中は `nearestWaypointIndex` を更新、カメラ・HUD・音のゾーン・ミニマップを即時更新してマップを閉じ、トーストを出す。マップを開く前が散策中なら散策へ戻り、一時停止中なら一時停止を保つ。選択はマップを開くたび・閉じるたびにリセットする
+6. **維持したもの**: 3D シーン・テクスチャ・ジオメトリ・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22・既存の地図ラベルと凡例・完全オフライン（外部 URL・地図タイル・API なし）。検証用に `window.__ew.getMapDestinations()`・`window.__ew.getMapCanvasPoint(x, z)` を追加
+7. **検証**: `vitest` **32/32**、`smoke` **86/86**（地図移動7項目を追加）、`smoke:mobile` **35/35**（モバイル地図移動2項目を追加）、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **520コール／952,911三角形**、低 **252コール／447,640三角形**（最悪 north_gate）、テクスチャ概算 **103.72MB**、dist **3.72MB**（11ファイル）。比較画像は `artifacts/shots/map-travel.png`・`mobile_map.png`・`mobile_map_travel.png` など

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../src/world/collision';
 import { PlayerController, WALK_SPEED, type InputState } from '../src/player/controller';
-import { MAP_BOUNDS, createMapProjection, forwardVector } from '../src/ui/map';
-import { START, TREE } from '../src/world/layout';
+import {
+  MAP_BOUNDS,
+  MAP_DESTINATIONS,
+  createMapProjection,
+  findNearestWalkablePoint,
+  forwardVector,
+} from '../src/ui/map';
+import { GARDEN_PRECINCT, START, TREE, pointInPolygon } from '../src/world/layout';
 
 function makeInput(overrides: Partial<InputState> = {}): InputState {
   return {
@@ -95,6 +101,37 @@ describe('map: 投影と現在地の向き', () => {
     expect(TREE.z).toBeGreaterThan(MAP_BOUNDS.minZ);
     expect(START.x).toBeGreaterThan(MAP_BOUNDS.minX);
     expect(START.z).toBeLessThan(MAP_BOUNDS.maxZ);
+  });
+
+  it('R8.24: 地図の移動先は15スポットあり、ID・名前が重複せず地図の範囲内', () => {
+    expect(MAP_DESTINATIONS.length).toBe(15);
+    expect(new Set(MAP_DESTINATIONS.map((d) => d.id)).size).toBe(15);
+    expect(new Set(MAP_DESTINATIONS.map((d) => d.name)).size).toBe(15);
+    for (const d of MAP_DESTINATIONS) {
+      expect(d.x).toBeGreaterThan(MAP_BOUNDS.minX);
+      expect(d.x).toBeLessThan(MAP_BOUNDS.maxX);
+      expect(d.z).toBeGreaterThan(MAP_BOUNDS.minZ);
+      expect(d.z).toBeLessThan(MAP_BOUNDS.maxZ);
+      expect(Number.isFinite(d.yaw + d.pitch)).toBe(true);
+    }
+  });
+
+  it('R8.24: 建物や敷地外のクリックは近くの歩ける場所へスナップし、届かなければ null', () => {
+    const collision = new CollisionWorld();
+    collision.addBoxCenter(405.5, 528.8, 4, 4, 'test-block');
+    const snapped = findNearestWalkablePoint(405.5, 528.8, collision, 6);
+    expect(snapped).not.toBeNull();
+    if (snapped) {
+      expect(Math.hypot(snapped.x - 405.5, snapped.z - 528.8)).toBeGreaterThan(1.5);
+      expect(collision.resolve(snapped.x, snapped.z).hit).toBe(false);
+      expect(pointInPolygon(snapped.x, snapped.z, GARDEN_PRECINCT)).toBe(true);
+    }
+    // 建物ポリゴンの内側（シャトー）はコライダーが外周線だけでもスナップ対象外になる
+    const chateauSnap = findNearestWalkablePoint(470, 598, new CollisionWorld(), 16);
+    expect(chateauSnap).not.toBeNull();
+    if (chateauSnap) expect(Math.hypot(chateauSnap.x - 470, chateauSnap.z - 598)).toBeGreaterThan(0.1);
+    // 敷地のはるか外は maxRadius 内に歩ける場所がない
+    expect(findNearestWalkablePoint(0, 0, new CollisionWorld(), 3)).toBeNull();
   });
 
   it('forwardVector は yaw=0 で北（上）、yaw=90° で東（右）を向く', () => {

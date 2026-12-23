@@ -585,6 +585,132 @@ async function main() {
       await sleep(200);
     }
 
+    // R8.24: 地図から移動（スポットチップ・地図クリックのスナップ・ピン・一時停止中）
+    {
+      await page.evaluate(() => window.__ew.setPhotoMode(false));
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === true, null, { timeout: 5000 });
+      await sleep(300);
+      const mapInit = await page.evaluate(() => ({
+        visible: !document.getElementById('map-modal')?.classList.contains('hidden'),
+        chips: document.querySelectorAll('#map-destination-list .map-chip').length,
+        travelDisabled: document.getElementById('btn-map-travel')?.disabled === true,
+        selection: document.getElementById('map-selection')?.textContent ?? '',
+      }));
+      check(
+        'R8.24: マップに15件の行き先チップと、未選択時は無効な「ここへ移動」が表示される',
+        mapInit.visible && mapInit.chips === 15 && mapInit.travelDisabled && mapInit.selection.includes('選んでください'),
+        `chips=${mapInit.chips} travelDisabled=${mapInit.travelDisabled}`,
+      );
+
+      await page.locator('.map-chip[data-destination-id="clock-plaza"]').click();
+      await sleep(180);
+      const chipSel = await page.evaluate(() => ({
+        text: document.getElementById('map-selection')?.textContent ?? '',
+        travelDisabled: document.getElementById('btn-map-travel')?.disabled === true,
+        pressed: document.querySelector('.map-chip[data-destination-id="clock-plaza"]')?.getAttribute('aria-pressed'),
+      }));
+      check(
+        'R8.24: スポットチップを選ぶと移動先が表示され「ここへ移動」が有効になる',
+        chipSel.text.includes('移動先: 時計広場（ツリー）') && chipSel.travelDisabled === false && chipSel.pressed === 'true',
+        `selection=${chipSel.text} pressed=${chipSel.pressed}`,
+      );
+      await page.screenshot({ path: path.join(shotsDir, 'map-travel.png') });
+      await page.locator('#btn-map-travel').click();
+      await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === false && window.__ew.getSnapshot().screen === 'playing', null, { timeout: 8000 });
+      await sleep(350);
+      const traveled = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), lv: window.__ew.getAudioLevels() }));
+      check(
+        'R8.24: 「ここへ移動」で時計広場へ移動し、散策に戻る（座標・床高・向き・音のゾーン）',
+        Math.abs(traveled.snap.x - 342.0) < 0.25 &&
+          Math.abs(traveled.snap.z - 484.0) < 0.25 &&
+          traveled.snap.zone === 'B' &&
+          Math.abs(traveled.snap.floorY - 15.2) < 0.15 &&
+          Math.abs((traveled.snap.yaw * 180) / Math.PI - 41) < 1.5 &&
+          traveled.lv.zone === 'B',
+        `pos=(${traveled.snap.x.toFixed(1)}, ${traveled.snap.z.toFixed(1)}) zone=${traveled.snap.zone} floor=${traveled.snap.floorY.toFixed(2)} yaw=${((traveled.snap.yaw * 180) / Math.PI).toFixed(0)} audioZone=${traveled.lv.zone}`,
+      );
+
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === true, null, { timeout: 5000 });
+      await sleep(300);
+      const chateauPt = await page.evaluate(() => window.__ew.getMapCanvasPoint(470, 598));
+      await page.mouse.click(chateauPt.x, chateauPt.y);
+      await sleep(200);
+      const snapText = (await page.locator('#map-selection').textContent()) ?? '';
+      check(
+        'R8.24: 地図上で建物（シャトー）の内側をクリックすると近くの歩ける場所へスナップする',
+        snapText.includes('移動先:') && snapText.includes('近くの歩ける場所へ合わせました') && !snapText.includes('移動できません'),
+        `selection=${snapText}`,
+      );
+      await page.locator('#btn-map-travel').click();
+      await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === false && window.__ew.getSnapshot().screen === 'playing', null, { timeout: 8000 });
+      await sleep(250);
+      const snapTravel = await page.evaluate(() => {
+        const s = window.__ew.getSnapshot();
+        return { x: s.x, z: s.z, zone: s.zone, screen: s.screen, hit: window.__ew.probeCollision(s.x, s.z).res.hit };
+      });
+      check(
+        'R8.24: スナップした地点へ移動すると建物に埋まらず、歩行可能な地面に着地する',
+        snapTravel.screen === 'playing' && snapTravel.hit === false && Math.hypot(snapTravel.x - 470, snapTravel.z - 598) > 1.0,
+        `pos=(${snapTravel.x.toFixed(1)}, ${snapTravel.z.toFixed(1)}) hit=${snapTravel.hit} distFromClick=${Math.hypot(snapTravel.x - 470, snapTravel.z - 598).toFixed(1)}m`,
+      );
+
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === true, null, { timeout: 5000 });
+      await sleep(300);
+      const beforePin = await page.evaluate(() => window.__ew.getSnapshot());
+      const pinPt = await page.evaluate(() => window.__ew.getMapCanvasPoint(495, 574.5));
+      await page.mouse.click(pinPt.x, pinPt.y);
+      await sleep(180);
+      const pinText = (await page.locator('#map-selection').textContent()) ?? '';
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === false, null, { timeout: 5000 });
+      await sleep(200);
+      const afterEsc = await page.evaluate(() => window.__ew.getSnapshot());
+      check(
+        'R8.24: 地図のピンをクリックするとスポットが選ばれ、Esc で移動せずに閉じられる',
+        pinText.includes('移動先: シャトー広場') && pinText.includes('495.0, 574.5') && Math.abs(afterEsc.x - beforePin.x) < 0.05 && Math.abs(afterEsc.z - beforePin.z) < 0.05,
+        `selection=${pinText} moved=${Math.hypot(afterEsc.x - beforePin.x, afterEsc.z - beforePin.z).toFixed(2)}m`,
+      );
+
+      // 一時停止メニューからマップを開いて移動し、再開後も一時停止のままにする
+      await page.keyboard.press('Escape');
+      await sleep(350);
+      if (!(await page.locator('#pause-screen').isVisible())) {
+        await page.evaluate(() => window.__ew.setPhotoMode(false));
+        await page.keyboard.press('Escape');
+        await sleep(300);
+      }
+      await page.locator('#btn-pause-map').click();
+      await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === true, null, { timeout: 5000 });
+      await sleep(300);
+      await page.locator('.map-chip[data-destination-id="tower-lobby"]').click();
+      await sleep(150);
+      await page.locator('#btn-map-travel').click();
+      await page.waitForFunction(() => window.__ew.getSnapshot().mapOpen === false, null, { timeout: 8000 });
+      await sleep(250);
+      const pausedTravel = await page.evaluate(() => ({
+        snap: window.__ew.getSnapshot(),
+        pauseVisible: !document.getElementById('pause-screen')?.classList.contains('hidden'),
+      }));
+      await page.locator('#btn-resume').click();
+      await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 8000 });
+      await sleep(300);
+      const resumedLobby = await page.evaluate(() => ({ snap: window.__ew.getSnapshot(), lv: window.__ew.getAudioLevels() }));
+      check(
+        'R8.24: 一時停止中のマップから移動すると一時停止を保ち、再開するとタワー1階ロビーにいる',
+        pausedTravel.snap.screen === 'paused' &&
+          pausedTravel.pauseVisible &&
+          Math.abs(pausedTravel.snap.x - 362.0) < 0.25 &&
+          Math.abs(pausedTravel.snap.z - 535.0) < 0.25 &&
+          resumedLobby.snap.screen === 'playing' &&
+          resumedLobby.snap.zone === 'G' &&
+          resumedLobby.lv.zone === 'G',
+        `pausedScreen=${pausedTravel.snap.screen} pos=(${pausedTravel.snap.x.toFixed(1)}, ${pausedTravel.snap.z.toFixed(1)}) zone=${resumedLobby.snap.zone}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);
