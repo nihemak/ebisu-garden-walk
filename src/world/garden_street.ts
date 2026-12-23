@@ -265,6 +265,8 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     const runnerMat = sharedMat('chateauRunner', () =>
       new THREE.MeshStandardMaterial({ color: '#4a0f15', roughness: 0.92, metalness: 0.03, emissive: '#230609', emissiveIntensity: 0.16 }),
     ) as THREE.Material;
+    // R8.32: 丸窓（オイユ・ド・ブフ）用のガラス。インスタンスカラーで明暗を振る
+    const oculusMat = sharedMat('chateauOculusMat', () => new THREE.MeshBasicMaterial({ color: '#ffffff' })) as THREE.Material;
 
     // ---- インスタンス用の配列（コール数を抑える） ----
     const trimItems: InstanceItem[] = [];
@@ -273,6 +275,12 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     const balusterItems: InstanceItem[] = [];
     const finialItems: InstanceItem[] = [];
     const snowItems: InstanceItem[] = [];
+    const crestFinialItems: InstanceItem[] = [];
+    const archTrimItems: InstanceItem[] = [];
+    const archIronItems: InstanceItem[] = [];
+    const oculusItems: InstanceItem[] = [];
+    const oculusRingItems: InstanceItem[] = [];
+    const slateItems: InstanceItem[] = [];
     const winRng = createRng(8616);
     const winPalette = ['#ffe0b0', '#ffd9a2', '#f7c787', '#e6c08c', '#fff0d2', '#9b8b76', '#776d5f', '#b7a389', '#ffe7c2', '#8f877c'];
     const snowMat = sharedSnowMat();
@@ -292,6 +300,44 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     const ironBox = (along: number, out: number, y0: number, y1: number, sx: number, sz: number, rotY = chateauRot): void => {
       const p = at(along, out, 0);
       ironItems.push({ x: p.x, y: (y0 + y1) / 2, z: p.z, sx, sy: y1 - y0, sz, rotY });
+    };
+
+    // R8.32: 棟の上のアイアンクレスト（連続する立子と先端の飾り・四隅のフィニアル）
+    const addCresting = (centerAlong: number, centerOut: number, halfX: number, halfZ: number, baseY: number, spacing: number): void => {
+      const railTop = baseY + 0.34;
+      // 4辺の上枠
+      ironBox(centerAlong, centerOut - halfZ, railTop, railTop + 0.06, halfX * 2 + 0.1, 0.06);
+      ironBox(centerAlong, centerOut + halfZ, railTop, railTop + 0.06, halfX * 2 + 0.1, 0.06);
+      ironBox(centerAlong - halfX, centerOut, railTop, railTop + 0.06, 0.06, halfZ * 2 + 0.1);
+      ironBox(centerAlong + halfX, centerOut, railTop, railTop + 0.06, 0.06, halfZ * 2 + 0.1);
+      // 立子と先端の飾り（沿う方向の2辺）
+      const nx = Math.max(2, Math.round((halfX * 2) / spacing));
+      for (let i = 0; i <= nx; i++) {
+        const t = centerAlong - halfX + (i / nx) * halfX * 2;
+        for (const side of [-1, 1]) {
+          const p = at(t, centerOut + side * halfZ, 0);
+          ironItems.push({ x: p.x, y: (baseY + railTop + 0.1) / 2, z: p.z, sx: 0.035, sy: railTop + 0.1 - baseY, sz: 0.035, rotY: chateauRot });
+          crestFinialItems.push({ x: p.x, y: railTop + 0.14, z: p.z, sx: 0.1, sy: 0.16, sz: 0.1 });
+        }
+      }
+      // 立子と先端の飾り（奥行き方向の2辺。角は四隅フィニアルに含める）
+      const nz = Math.max(2, Math.round((halfZ * 2) / spacing));
+      for (let i = 1; i < nz; i++) {
+        const t = centerOut - halfZ + (i / nz) * halfZ * 2;
+        for (const side of [-1, 1]) {
+          const p = at(centerAlong + side * halfX, t, 0);
+          ironItems.push({ x: p.x, y: (baseY + railTop + 0.1) / 2, z: p.z, sx: 0.035, sy: railTop + 0.1 - baseY, sz: 0.035, rotY: chateauRot });
+          crestFinialItems.push({ x: p.x, y: railTop + 0.14, z: p.z, sx: 0.1, sy: 0.16, sz: 0.1 });
+        }
+      }
+      // 四隅の大きなフィニアル（鉄の棒＋球）
+      for (const sa of [-1, 1]) {
+        for (const so of [-1, 1]) {
+          const p = at(centerAlong + sa * halfX, centerOut + so * halfZ, 0);
+          ironItems.push({ x: p.x, y: baseY + 0.42, z: p.z, sx: 0.06, sy: 0.84, sz: 0.06, rotY: chateauRot });
+          crestFinialItems.push({ x: p.x, y: baseY + 0.88, z: p.z, sx: 0.18, sy: 0.24, sz: 0.18 });
+        }
+      }
     };
 
     // 四角錐台のマンサード屋根（下端は長方形、上端は topScaleX / topScaleZ の長方形）
@@ -339,25 +385,24 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     addBlock(scene, { cx, cz, sx: bigW + 0.55, sz: bigD + 0.55, y0: G + 5.45, y1: G + 5.8, rotY: chateauRot, material: trim, name: 'chateau-stringcourse-1' });
     addBlock(scene, { cx, cz, sx: bigW + 0.9, sz: bigD + 0.9, y0: G + 11.25, y1: G + 11.85, rotY: chateauRot, material: trim, name: 'chateau-cornice' });
 
-    // ---- 角の方形パヴィリオン（円塔の代わり。参考写真の左右の大きな屋根） ----
+    // ---- 角の方形パヴィリオン（R8.32: 屋根を高く急にし、棟にクレストと四隅フィニアルを載せる） ----
     for (const s of [-1, 1]) {
       const p = at(s * 9.0, 0.25, 0);
       addBlock(scene, { cx: p.x, cz: p.z, sx: 6.0, sz: 13.8, y0: G, y1: G + 13.3, rotY: chateauRot, material: stone, name: 'chateau-corner-pavilion' });
       addBlock(scene, { cx: p.x, cz: p.z, sx: 6.5, sz: 14.3, y0: G + 12.85, y1: G + 13.45, rotY: chateauRot, material: trim, name: 'chateau-corner-cornice' });
-      addMansard(s * 9.0, 0.25, 3.35, 7.25, 0.42, 0.16, G + 13.45, 4.4, 'chateau-corner-roof');
-      addBlock(scene, { cx: p.x, cz: p.z, sx: 2.9, sz: 2.5, y0: G + 17.85, y1: G + 18.03, rotY: chateauRot, material: roofSlate, name: 'chateau-corner-roof-cap' });
-      // 棟の飾り（アイアンのクレスト）と雪
-      ironBox(s * 9.0, 0.25, G + 18.03, G + 18.5, 0.08, 2.1);
-      snowItems.push({ x: p.x, y: G + 18.09, z: p.z, sx: 1.3, sy: 0.12, sz: 2.1, rotY: chateauRot + Math.PI / 2 });
+      addMansard(s * 9.0, 0.25, 3.35, 7.25, 0.36, 0.12, G + 13.45, 5.35, 'chateau-corner-roof');
+      addBlock(scene, { cx: p.x, cz: p.z, sx: 2.75, sz: 2.05, y0: G + 18.8, y1: G + 18.98, rotY: chateauRot, material: roofSlate, name: 'chateau-corner-roof-cap' });
+      addCresting(s * 9.0, 0.25, 1.3, 0.96, G + 18.98, 0.5);
+      snowItems.push({ x: p.x, y: G + 19.05, z: p.z, sx: 1.7, sy: 0.12, sz: 1.15, rotY: chateauRot });
     }
 
-    // ---- 中央のマンサード屋根と棟飾り ----
-    addMansard(0, 0, 6.0, 6.55, 0.78, 0.3, G + 11.85, 3.05, 'chateau-main-roof');
+    // ---- 中央のマンサード屋根（R8.32: 高さとボリュームを増し、棟にクレストと雪を載せる） ----
+    addMansard(0, 0, 6.0, 6.55, 0.7, 0.24, G + 11.85, 4.15, 'chateau-main-roof');
     {
       const p = at(0, 0, 0);
-      addBlock(scene, { cx: p.x, cz: p.z, sx: 9.4, sz: 4.0, y0: G + 14.9, y1: G + 15.08, rotY: chateauRot, material: roofSlate, name: 'chateau-main-roof-cap' });
-      ironBox(0, 0, G + 15.08, G + 15.5, 0.08, 3.7);
-      snowItems.push({ x: p.x, y: G + 15.14, z: p.z, sx: 3.3, sy: 0.13, sz: 4.1, rotY: chateauRot });
+      addBlock(scene, { cx: p.x, cz: p.z, sx: 8.9, sz: 3.5, y0: G + 16.0, y1: G + 16.18, rotY: chateauRot, material: roofSlate, name: 'chateau-main-roof-cap' });
+      addCresting(0, 0, 4.45, 1.75, G + 16.18, 0.52);
+      snowItems.push({ x: p.x, y: G + 16.25, z: p.z, sx: 7.2, sy: 0.13, sz: 2.5, rotY: chateauRot });
     }
 
     // ---- 正面の張り出し（アヴァンコール）と三角ペディメント ----
@@ -395,6 +440,19 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       medCore.name = 'chateau-pediment-medallion-core';
       scene.add(medCore);
       ctx.addSparkle(med.x, med.y, med.z);
+      // R8.32: 正面ペディメント屋根の頂部に鉄のフィニアル（棒＋球）を立てる
+      const fp = at(0, 7.95, 0);
+      ironItems.push({ x: fp.x, y: G + 15.65 + 0.65, z: fp.z, sx: 0.055, sy: 1.3, sz: 0.055, rotY: chateauRot });
+      crestFinialItems.push({ x: fp.x, y: G + 17.0, z: fp.z, sx: 0.17, sy: 0.23, sz: 0.17 });
+      ctx.addSparkle(fp.x, G + 17.1, fp.z);
+      // 屋根の四方の隅に小さな飾り
+      for (const sa of [-1, 1]) {
+        for (const so of [-1, 1]) {
+          const ep = at(sa * 3.55, 7.95 + so * 1.95, 0);
+          ironItems.push({ x: ep.x, y: G + 13.15 + 0.35, z: ep.z, sx: 0.05, sy: 0.7, sz: 0.05, rotY: chateauRot });
+          crestFinialItems.push({ x: ep.x, y: G + 13.15 + 0.74, z: ep.z, sx: 0.13, sy: 0.18, sz: 0.13 });
+        }
+      }
     }
 
     // ---- 窓ヘルパー（正面・側面。すべてインスタンス1回で描く） ----
@@ -446,6 +504,17 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       trimSide(fa, out, y - h / 2 - 0.2, y - h / 2 - 0.03, w + 0.56, 0.36);
       trimSide(fa, out, y + h / 2 + 0.06, y + h / 2 + 0.26, w + 0.62, 0.34);
     };
+    // R8.32: 背面（南西を向く裏側の大壁）の窓。背面は out = -7.0
+    const addBackWindow = (along: number, y: number, w: number, h: number, color?: string): void => {
+      const faceOut = -7.0;
+      const wp = at(along, faceOut - 0.035, y);
+      windowItems.push({ x: wp.x, y, z: wp.z, sx: w, sy: h, sz: 1, rotY: frontRot + Math.PI, color: color ?? winRng.pick(winPalette) });
+      const fo = faceOut - 0.15;
+      trimFront(along - (w / 2 + 0.1), fo, y - h / 2 - 0.08, y + h / 2 + 0.1, 0.2, 0.26);
+      trimFront(along + (w / 2 + 0.1), fo, y - h / 2 - 0.08, y + h / 2 + 0.1, 0.2, 0.26);
+      trimFront(along, fo, y - h / 2 - 0.2, y - h / 2 - 0.03, w + 0.56, 0.36);
+      trimFront(along, fo, y + h / 2 + 0.06, y + h / 2 + 0.26, w + 0.62, 0.34);
+    };
 
     // ---- 正面窓の配置 ----
     // 角パヴィリオン（各3階）
@@ -478,6 +547,12 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
         addSideWindow(s, s * 12.0, o, G + 6.75, 1.35, 2.3);
         addSideWindow(s, s * 12.0, o, G + 10.0, 1.2, 1.9);
       }
+    }
+    // R8.32: 背面の窓（5ベイ×3階）。裏側から見ても空白の大壁にならないようにする
+    for (const along of [-9.0, -4.5, 0, 4.5, 9.0]) {
+      addBackWindow(along, G + 2.75, 1.45, 2.8);
+      addBackWindow(along, G + 6.75, 1.45, 2.4);
+      addBackWindow(along, G + 10.0, 1.3, 2.0);
     }
 
     // ---- 正面張り出しの石の付柱・クォイン（切り石の隅飾り） ----
@@ -558,7 +633,7 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       addGardenSign(ctx, 'chateau', 4.5, 0.58, sp.x, G + 12.85, sp.z, frontRot);
     }
 
-    // ---- ドーマー窓（角パヴィリオンと中央屋根） ----
+    // ---- ドーマー窓（角パヴィリオン・中央屋根の丸窓・側面・背面） ----
     for (const s of [-1, 1]) {
       const da = s * 9.0;
       trimBoxAt(da, 5.95, G + 14.25, G + 15.95, 1.75, 1.35);
@@ -567,31 +642,97 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       const dr = at(da, 5.95, 0);
       addPyramidRoof(scene, roofSlate, dr.x, dr.z, 1.05, 0.86, G + 15.95, 0.78, chateauRot, 'chateau-corner-dormer-roof');
       trimFront(da, 6.62, G + 15.72, G + 15.98, 1.5, 0.25);
+      // R8.32: アーチ型の石のまぐさ・要石・両脇の持送り
+      const ah = at(da, 6.68, 0);
+      archTrimItems.push({ x: ah.x, y: G + 15.52, z: ah.z, sx: 1.5, sy: 0.58, sz: 1, rotY: frontRot });
+      trimFront(da, 6.72, G + 15.8, G + 16.02, 0.26, 0.3);
+      for (const side of [-1, 1]) {
+        trimFront(da + side * 0.98, 6.6, G + 14.18, G + 15.9, 0.18, 0.24);
+        trimFront(da + side * 0.62, 6.74, G + 15.42, G + 15.72, 0.3, 0.22);
+        ctx.addGold(ah.x + Q.x * side * 0.55, G + 15.6, ah.z + Q.z * side * 0.55);
+      }
       snowItems.push({ x: dr.x, y: G + 16.55, z: dr.z, sx: 0.85, sy: 0.1, sz: 0.65, rotY: chateauRot });
       ctx.addSparkle(wp.x, wp.y, wp.z);
     }
+    // R8.32: 中央屋根の正面は、石の枠を持つ丸窓（オイユ・ド・ブフ）を左右2つずつ
+    {
+      const oculusColors = ['#f7c27a', '#ffe4b3', '#6f7f92', '#ffd28f'];
+      let oi = 0;
+      for (const s of [-1, 1]) {
+        for (const j of [-1, 1]) {
+          const da = s * (4.8 + j * 0.56);
+          // 正面からも見えるよう、屋根の裾（コーニスのすぐ上）に下ろして置く
+          const cy = G + 12.75;
+          // 小さな石のドーマー枠とスレート帽
+          trimBoxAt(da, 5.8, cy - 0.5, cy + 0.5, 1.0, 0.62);
+          const cap = at(da, 5.78, 0);
+          slateItems.push({ x: cap.x, y: cy + 0.59, z: cap.z, sx: 1.3, sy: 0.16, sz: 0.84, rotY: chateauRot });
+          snowItems.push({ x: cap.x, y: cy + 0.71, z: cap.z, sx: 0.98, sy: 0.08, sz: 0.56, rotY: chateauRot });
+          // 丸窓のガラス面・石のリング・アーチのまぐさ
+          const gp = at(da, 6.15, cy);
+          oculusItems.push({ x: gp.x, y: cy, z: gp.z, sx: 1, sy: 1, sz: 1, rotY: frontRot, color: oculusColors[oi % oculusColors.length] });
+          oculusRingItems.push({ x: gp.x, y: cy, z: gp.z, sx: 1, sy: 1, sz: 1, rotY: frontRot });
+          const hp = at(da, 6.19, 0);
+          archTrimItems.push({ x: hp.x, y: cy + 0.16, z: hp.z, sx: 1.0, sy: 0.54, sz: 1, rotY: frontRot });
+          trimBoxAt(da, 6.22, cy + 0.4, cy + 0.56, 0.2, 0.24);
+          ctx.addGold(gp.x, cy + 0.5, gp.z);
+          if (oi % 2 === 0) ctx.addSparkle(gp.x, cy + 0.54, gp.z);
+          oi++;
+        }
+      }
+    }
+    // R8.32: 角パヴィリオンの外側面（南東・北西端）の小さなドーマー
+    for (const s of [-1, 1]) {
+      trimSide(s * 11.65, 0.25, G + 14.55, G + 16.05, 1.5, 1.3);
+      const wp = at(s * 12.335, 0.25, G + 15.25);
+      windowItems.push({ x: wp.x, y: G + 15.25, z: wp.z, sx: 0.85, sy: 1.0, sz: 1, rotY: s > 0 ? sideRotPos : sideRotNeg, color: '#ffe4bb' });
+      const dr = at(s * 11.65, 0.25, 0);
+      addPyramidRoof(scene, roofSlate, dr.x, dr.z, 0.95, 0.82, G + 16.05, 0.72, chateauRot, 'chateau-side-dormer-roof');
+      trimSide(s * 12.3, 0.25, G + 15.86, G + 16.08, 1.25, 0.22);
+      snowItems.push({ x: dr.x, y: G + 16.62, z: dr.z, sx: 0.75, sy: 0.09, sz: 0.65, rotY: chateauRot });
+      ctx.addSparkle(wp.x, wp.y, wp.z);
+    }
+    // R8.32: 背面（南西向き）の屋根のドーマー2基
     for (const s of [-1, 1]) {
       const da = s * 4.75;
-      trimBoxAt(da, 4.7, G + 12.55, G + 14.1, 1.35, 1.3);
-      const wp = at(da, 5.38, G + 13.3);
-      windowItems.push({ x: wp.x, y: G + 13.3, z: wp.z, sx: 0.8, sy: 1.0, sz: 1, rotY: frontRot, color: '#ffe4bb' });
-      const dr = at(da, 4.7, 0);
-      addPyramidRoof(scene, roofSlate, dr.x, dr.z, 0.82, 0.78, G + 14.1, 0.66, chateauRot, 'chateau-main-dormer-roof');
-      trimFront(da, 5.37, G + 13.95, G + 14.15, 1.15, 0.22);
-      snowItems.push({ x: dr.x, y: G + 14.68, z: dr.z, sx: 0.68, sy: 0.09, sz: 0.58, rotY: chateauRot });
+      trimBoxAt(da, -4.6, G + 12.75, G + 14.25, 1.3, 1.3);
+      const wp = at(da, -5.27, G + 13.45);
+      windowItems.push({ x: wp.x, y: G + 13.45, z: wp.z, sx: 0.8, sy: 1.0, sz: 1, rotY: frontRot + Math.PI, color: '#ffe4bb' });
+      const dr = at(da, -4.6, 0);
+      addPyramidRoof(scene, roofSlate, dr.x, dr.z, 0.82, 0.78, G + 14.25, 0.7, chateauRot, 'chateau-rear-dormer-roof');
+      trimFront(da, -5.24, G + 14.1, G + 14.3, 1.15, 0.22);
+      snowItems.push({ x: dr.x, y: G + 14.82, z: dr.z, sx: 0.68, sy: 0.09, sz: 0.58, rotY: chateauRot });
       ctx.addSparkle(wp.x, wp.y, wp.z);
     }
 
-    // ---- 煙突3本（クリーム石の胴＋笠＋黒い筒＋雪） ----
-    for (const [tc, to, top] of [[-3.2, -1.3, 18.1], [0.15, -1.45, 18.45], [3.35, -1.3, 18.1]] as [number, number, number][]) {
-      const p = at(tc, to, 0);
-      trimItems.push({ x: p.x, y: G + (14.6 + top) / 2, z: p.z, sx: 0.95, sy: top - 14.6, sz: 0.82, rotY: chateauRot });
-      trimItems.push({ x: p.x, y: G + top + 0.12, z: p.z, sx: 1.32, sy: 0.24, sz: 1.12, rotY: chateauRot });
-      for (const off of [-0.26, 0.26]) {
-        const cp = at(tc + off, to, 0);
-        ironItems.push({ x: cp.x, y: G + top + 0.52, z: cp.z, sx: 0.24, sy: 0.56, sz: 0.24, rotY: chateauRot });
-      }
-      snowItems.push({ x: p.x, y: G + top + 0.27, z: p.z, sx: 0.95, sy: 0.1, sz: 0.78, rotY: chateauRot });
+    // ---- 煙突（R8.32: 正面に高く立つ石の煙突2本＋S字スクロール、低めの石の煙突2本） ----
+    {
+      const addStoneChimney = (tc: number, to: number, yBase: number, yTop: number, wAlong: number, wOut: number, scroll: boolean, pots: number): void => {
+        const p = at(tc, to, 0);
+        trimItems.push({ x: p.x, y: G + (yBase + yTop) / 2, z: p.z, sx: wAlong, sy: yTop - yBase, sz: wOut, rotY: chateauRot });
+        // 笠と雪
+        trimItems.push({ x: p.x, y: G + yTop + 0.14, z: p.z, sx: wAlong + 0.42, sy: 0.28, sz: wOut + 0.34, rotY: chateauRot });
+        snowItems.push({ x: p.x, y: G + yTop + 0.34, z: p.z, sx: wAlong + 0.26, sy: 0.12, sz: wOut + 0.2, rotY: chateauRot });
+        // 黒い円筒の煙突口
+        const potOffsets = pots === 2 ? [-wAlong * 0.24, wAlong * 0.24] : [0];
+        for (const off of potOffsets) {
+          const cp = at(tc + off, to, 0);
+          ironItems.push({ x: cp.x, y: G + yTop + 0.66, z: cp.z, sx: 0.24, sy: 0.52, sz: 0.24, rotY: chateauRot });
+        }
+        // 正面の鉄のスクロール（上下2つの半円アーチ）
+        if (scroll) {
+          const faceOut = to + wOut / 2 + 0.09;
+          const upper = at(tc, faceOut, G + yTop - 0.95);
+          archIronItems.push({ x: upper.x, y: upper.y, z: upper.z, sx: 0.6, sy: 0.56, sz: 1, rotY: frontRot });
+          const lower = at(tc, faceOut, G + yTop - 1.52);
+          archIronItems.push({ x: lower.x, y: lower.y, z: lower.z, sx: 0.6, sy: 0.56, sz: 1, rotY: frontRot, rz: Math.PI });
+        }
+        ctx.addSparkle(p.x, G + yTop + 0.35, p.z);
+      };
+      addStoneChimney(-2.6, 0.15, 15.2, 20.05, 1.15, 0.95, true, 2);
+      addStoneChimney(2.6, 0.15, 15.2, 20.05, 1.15, 0.95, true, 2);
+      addStoneChimney(-6.85, -2.2, 15.6, 19.35, 0.85, 0.72, false, 1);
+      addStoneChimney(6.85, -2.2, 15.6, 19.35, 0.85, 0.72, false, 1);
     }
 
     // ---- 前庭の石の欄干（中央の赤絨毯軸は空ける） ----
@@ -697,6 +838,13 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       addInstances(scene, new THREE.CylinderGeometry(0.5, 0.38, 1, 8), trim, balusterItems, 'chateau-balusters');
       addInstances(scene, new THREE.SphereGeometry(0.5, 12, 8), trim, finialItems, 'chateau-finials');
       addInstances(scene, new THREE.SphereGeometry(1, 8, 5), snowMat, snowItems, 'chateau-facade-snow');
+      // R8.32: 棟のクレスト飾り・アーチまぐさ・鉄のスクロール・丸窓・スレートの帽
+      addInstances(scene, new THREE.SphereGeometry(0.5, 6, 5), iron, crestFinialItems, 'chateau-crest-finials');
+      addInstances(scene, new THREE.TorusGeometry(0.5, 0.1, 6, 14, Math.PI), trim, archTrimItems, 'chateau-arch-hoods');
+      addInstances(scene, new THREE.TorusGeometry(0.5, 0.1, 6, 14, Math.PI), iron, archIronItems, 'chateau-iron-scrolls');
+      addInstances(scene, new THREE.CircleGeometry(0.3, 16), oculusMat, oculusItems, 'chateau-oculus-glass');
+      addInstances(scene, new THREE.TorusGeometry(0.35, 0.075, 6, 18), trim, oculusRingItems, 'chateau-oculus-frame');
+      addInstances(scene, boxGeo, roofSlate, slateItems, 'chateau-slate-trim');
     }
 
     // ---- 当たり判定（本体・正面張り出し・生け垣） ----
