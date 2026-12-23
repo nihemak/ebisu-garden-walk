@@ -1014,6 +1014,108 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       const b = { x: 322.9, z: 547.8 };
       addLitWindows(scene, { a, b, nx: -0.78, nz: -0.62, y: G + 2.9, height: 3.2, count: 2, material: mats.windowWarm, materials: [mats.windowWarm2, mats.windowDim], margin: 1.0, offset: 0.12, aspect: 1.2, name: 'blue-note-sw-window' });
     }
+    // R8.29: ブルーノート前のパティオ（木の格子フェンス、カフェテーブル、椅子、植栽、電飾）
+    {
+      const latticeMat = sharedMat('blueNotePatioLattice', () =>
+        new THREE.MeshStandardMaterial({ color: '#9a5d38', roughness: 0.66, metalness: 0.12, emissive: '#3b1e10', emissiveIntensity: 0.36 }),
+      ) as THREE.Material;
+      const postItems: InstanceItem[] = [];
+      const roundTableItems: InstanceItem[] = [];
+      const tablePedestalItems: InstanceItem[] = [];
+      const chairSeatItems: InstanceItem[] = [];
+      const chairBackItems: InstanceItem[] = [];
+      const chairLegItems: InstanceItem[] = [];
+      const planterItems: InstanceItem[] = [];
+      const planterHedgeItems: InstanceItem[] = [];
+
+      const addLatticeRun = (p0: { x: number; z: number }, p1: { x: number; z: number }, withCollider: boolean): void => {
+        const dx = p1.x - p0.x;
+        const dz = p1.z - p0.z;
+        const L = Math.hypot(dx, dz);
+        if (L < 0.25) return;
+        const ux = dx / L;
+        const uz = dz / L;
+        const rot = -Math.atan2(uz, ux);
+        const posts = Math.max(1, Math.round(L / 1.55));
+        for (let i = 0; i <= posts; i++) {
+          const t = i / posts;
+          postItems.push({ x: p0.x + dx * t, y: G + 0.62, z: p0.z + dz * t, sx: 0.085, sy: 1.24, sz: 0.085, rotY: rot });
+        }
+        for (const y of [G + 1.18, G + 0.16]) {
+          addBox(scene, { material: latticeMat, cx: (p0.x + p1.x) / 2, cz: (p0.z + p1.z) / 2, sx: L, sy: 0.055, sz: 0.055, y0: y, y1: y + 0.06, rotY: rot, name: 'blue-note-patio-rail' });
+        }
+        for (let i = 0; i < posts; i++) {
+          const t0 = i / posts;
+          const t1 = (i + 1) / posts;
+          const ax = p0.x + dx * t0;
+          const az = p0.z + dz * t0;
+          const bx = p0.x + dx * t1;
+          const bz = p0.z + dz * t1;
+          addChordBox(scene, { x: ax, y: G + 0.22, z: az }, { x: bx, y: G + 1.16, z: bz }, 0.04, 0.055, latticeMat, 'blue-note-patio-lattice');
+          addChordBox(scene, { x: bx, y: G + 0.22, z: bz }, { x: ax, y: G + 1.16, z: az }, 0.04, 0.055, latticeMat, 'blue-note-patio-lattice');
+        }
+        if (withCollider) collision.addWall(p0.x, p0.z, p1.x, p1.z, 'blue-note-patio-fence');
+        // フェンス上端の控えめな電飾
+        const nLights = Math.max(2, Math.round(L / 1.25));
+        for (let i = 0; i <= nLights; i++) {
+          const t = i / nLights;
+          ctx.addGold(p0.x + dx * t, G + 1.32, p0.z + dz * t);
+        }
+      };
+
+      const addChair = (cx: number, cz: number, awayX: number, awayZ: number): void => {
+        const rotY = Math.atan2(awayX, awayZ);
+        chairSeatItems.push({ x: cx, y: G + 0.48, z: cz, sx: 0.44, sy: 0.055, sz: 0.44, rotY });
+        chairBackItems.push({ x: cx + awayX * 0.205, y: G + 0.78, z: cz + awayZ * 0.205, sx: 0.44, sy: 0.46, sz: 0.055, rotY });
+        const rx = awayZ;
+        const rz = -awayX;
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            chairLegItems.push({ x: cx + rx * sx * 0.18 - awayX * sz * 0.18, y: G + 0.24, z: cz + rz * sx * 0.18 - awayZ * sz * 0.18, sx: 0.045, sy: 0.48, sz: 0.045, rotY });
+          }
+        }
+      };
+
+      const pods: [number, number][] = [[5.0, 13.6], [23.0, 32.2]];
+      const tableSpots: [number, number][] = [[7.0, 2.35], [11.4, 3.1], [24.8, 2.3], [30.2, 3.0]];
+      for (const [d0, d1] of pods) {
+        const outA = 1.42;
+        const outB = 3.85;
+        const a0 = bnAt(d0, outB);
+        const a1 = bnAt(d1, outB);
+        addLatticeRun(a0, a1, true);
+        const fl = bnAt(d0, outA + 0.25);
+        const fr = bnAt(d1, outA + 0.25);
+        addLatticeRun(fl, a0, true);
+        addLatticeRun(a1, fr, true);
+        // 植栽枡（両端）
+        for (const [d, out] of [[d0 + 0.3, outA + 0.35], [d1 - 0.3, outB - 0.45]] as [number, number][]) {
+          const p = bnAt(d, out);
+          planterItems.push({ x: p.x, y: G + 0.24, z: p.z, sx: 0.56, sy: 0.48, sz: 0.56, rotY: faceRot });
+          planterHedgeItems.push({ x: p.x, y: G + 0.66, z: p.z, sx: 0.46, sy: 0.42, sz: 0.46, rotY: faceRot });
+        }
+      }
+      for (const [d, out] of tableSpots) {
+        const p = bnAt(d, out);
+        roundTableItems.push({ x: p.x, y: G + 0.79, z: p.z, sx: 0.54, sy: 0.055, sz: 0.54 });
+        tablePedestalItems.push({ x: p.x, y: G + 0.39, z: p.z, sx: 0.075, sy: 0.78, sz: 0.075 });
+        collision.addBoxCenter(p.x, p.z, 1.0, 1.0, 'blue-note-patio-table');
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI * 2 + d * 0.2;
+          const ax = Math.cos(a);
+          const az = Math.sin(a);
+          addChair(p.x + ax * 0.98, p.z + az * 0.98, ax, az);
+        }
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), latticeMat, postItems, 'blue-note-patio-posts');
+      addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 16), mats.woodDark, roundTableItems, 'blue-note-patio-table-tops');
+      addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 10), mats.metalDark, tablePedestalItems, 'blue-note-patio-table-legs');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, chairSeatItems, 'blue-note-patio-chair-seats');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, chairBackItems, 'blue-note-patio-chair-backs');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, chairLegItems, 'blue-note-patio-chair-legs');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5RoseStone, planterItems, 'blue-note-patio-planters');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.foliageLit, planterHedgeItems, 'blue-note-patio-planter-greens');
+    }
     const bl = new THREE.PointLight('#ffd2a2', 360, 32, 1.5);
     const blPos = bnAt(len * 0.5, 2.5);
     bl.position.set(blPos.x, G + 5.4, blPos.z);
@@ -1491,12 +1593,24 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     addBed(432.5, 430.0, 4.2, 1.55, 0.1, 8151, { flowerCount: 12 });
     addBed(438.2, 406.8, 4.4, 1.55, -0.04, 8152, { flowerCount: 12 });
 
-    // ---- 本社北東側の水辺の庭園（OSM の garden / water basin に沿った曲線の池） ----
-    const pondPts: [number, number][] = [
-      [467.2, 415.5], [463.4, 418.7], [465.3, 420.9], [463.8, 422.5], [465.7, 424.0], [464.4, 425.8], [466.7, 428.1], [465.3, 429.3], [467.0, 430.9], [470.2, 427.9],
-      [508.3, 466.3], [503.2, 471.3], [504.1, 472.2], [505.9, 470.3], [507.1, 471.5], [508.5, 470.0], [510.2, 472.2], [511.9, 470.4], [513.7, 472.7], [515.0, 471.0],
-      [516.8, 472.8], [520.5, 469.5], [514.9, 463.6], [503.3, 452.5], [503.3, 448.0], [501.8, 441.9], [497.5, 437.3], [492.3, 434.6], [487.9, 433.8], [484.5, 434.0],
-      [473.4, 421.7], [467.2, 415.5],
+    // ---- 本社北東側の水辺の庭園（R8.29: 矩形の暗色タイル水盤＋ローズ石の縁＋レンガ階段） ----
+    // 本社の北東壁に沿うローカル座標 (s: 南東, v: 北東) で矩形の水盤を定義する。
+    const poolP0 = { x: 470.4, z: 427.8 };
+    const poolU = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+    const poolV = { x: Math.SQRT1_2, z: -Math.SQRT1_2 };
+    const poolS0 = 16.0;
+    const poolS1 = 38.0;
+    const poolV0 = 1.0;
+    const poolV1 = 6.5;
+    const poolAt = (s: number, v: number): { x: number; z: number } => ({
+      x: poolP0.x + poolU.x * s + poolV.x * v,
+      z: poolP0.z + poolU.z * s + poolV.z * v,
+    });
+    const poolCorners: [number, number][] = [
+      [poolS0, poolV0],
+      [poolS1, poolV0],
+      [poolS1, poolV1],
+      [poolS0, poolV1],
     ];
     // 庭園の下地（池の外側の芝・苔。冬なので落ち着いた緑）
     const gardenPts: [number, number][] = [
@@ -1543,76 +1657,115 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       }
     }
     {
-      const pondShape = new THREE.Shape();
-      pondShape.moveTo(pondPts[0][0], -pondPts[0][1]);
-      for (let i = 1; i < pondPts.length; i++) pondShape.lineTo(pondPts[i][0], -pondPts[i][1]);
-      pondShape.closePath();
-      const pondGeo = new THREE.ShapeGeometry(pondShape);
-      pondGeo.rotateX(-Math.PI / 2);
-      const pondMat = sharedMat('sapporoGardenPond', () =>
-        new THREE.MeshStandardMaterial({
-          color: '#2f7484',
-          roughness: 0.08,
-          metalness: 0.4,
-          emissive: '#1c5b6b',
-          emissiveIntensity: 0.95,
-          envMap: tex.nightEnv,
-          envMapIntensity: 1.3,
-          side: THREE.DoubleSide,
-        }),
-      ) as THREE.Material;
-      const pond = new THREE.Mesh(pondGeo, pondMat);
-      pond.position.y = G + 0.055;
-      pond.name = 'sapporo-garden-pond';
-      scene.add(pond);
+      const basinRot = -Math.atan2(poolU.z, poolU.x); // ローカル X を (s: 南東) に合わせる
+      const poolLen = poolS1 - poolS0;
+      const poolDep = poolV1 - poolV0;
+      const poolMid = { s: (poolS0 + poolS1) / 2, v: (poolV0 + poolV1) / 2 };
+      const poolCenter = poolAt(poolMid.s, poolMid.v);
 
-      // 池の縁取り（本社の壁に接する区間 9→10 を除く、低い石のへり）
-      const addRimEdge = (i: number, j: number): void => {
-        const a = pondPts[i];
-        const b = pondPts[j];
-        addChordBox(
-          scene,
-          { x: a[0], y: G + 0.18, z: a[1] },
-          { x: b[0], y: G + 0.18, z: b[1] },
-          0.34,
-          0.36,
-          mats.stoneDark,
-          'sapporo-garden-pond-rim',
-        );
-      };
-      for (let i = 10; i <= 30; i++) addRimEdge(i, i + 1);
-      for (let i = 0; i <= 8; i++) addRimEdge(i, i + 1);
+      // 水面（暗色のタイル張り。タイルは細い目地で表現する）
+      {
+        const shape = new THREE.Shape();
+        const c0 = poolAt(poolCorners[0][0], poolCorners[0][1]);
+        shape.moveTo(c0.x, -c0.z);
+        for (let i = 1; i < poolCorners.length; i++) {
+          const c = poolAt(poolCorners[i][0], poolCorners[i][1]);
+          shape.lineTo(c.x, -c.z);
+        }
+        shape.closePath();
+        const geo = new THREE.ShapeGeometry(shape);
+        geo.rotateX(-Math.PI / 2);
+        const waterMat = sharedMat('sapporoBasinTileWater', () =>
+          new THREE.MeshStandardMaterial({
+            color: '#243f48',
+            roughness: 0.10,
+            metalness: 0.42,
+            emissive: '#102a33',
+            emissiveIntensity: 0.82,
+            envMap: tex.nightEnv,
+            envMapIntensity: 1.15,
+            side: THREE.DoubleSide,
+          }),
+        ) as THREE.Material;
+        const water = new THREE.Mesh(geo, waterMat);
+        water.position.y = G + 0.055;
+        water.name = 'sapporo-basin-water';
+        scene.add(water);
+      }
 
-      // 池の表面の浮き葉と小石（控えめな彩り）
-      for (const [lx, lz, rr] of [[490, 440, 0.32], [496, 445, 0.26], [502, 452, 0.3], [480, 430, 0.24], [505, 455, 0.28]] as [number, number, number][]) {
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 0.035, 12), mats.foliageLit);
-        pad.position.set(lx, G + 0.09, lz);
-        pad.scale.z = 0.82;
-        pad.rotation.y = lx * 0.7;
-        pad.name = 'sapporo-garden-lily-pad';
-        scene.add(pad);
+      // 目地（タイルの格子）：水面に沿う細い暗色の帯
+      {
+        const groutMat = sharedMat('sapporoBasinGrout', () =>
+          new THREE.MeshStandardMaterial({ color: '#13272e', roughness: 0.45, metalness: 0.18, emissive: '#081a20', emissiveIntensity: 0.3 }),
+        ) as THREE.Material;
+        const groutItems: InstanceItem[] = [];
+        const lineY = G + 0.065;
+        const cols = 7;
+        for (let i = 1; i <= cols; i++) {
+          const sline = poolS0 + (poolLen * i) / (cols + 1);
+          const c = poolAt(sline, poolMid.v);
+          groutItems.push({ x: c.x, y: lineY, z: c.z, sx: 0.045, sy: 0.018, sz: poolDep - 0.1, rotY: basinRot });
+        }
+        const rows = 3;
+        for (let j = 1; j <= rows; j++) {
+          const vline = poolV0 + (poolDep * j) / (rows + 1);
+          const c = poolAt(poolMid.s, vline);
+          groutItems.push({ x: c.x, y: lineY + 0.002, z: c.z, sx: poolLen - 0.1, sy: 0.018, sz: 0.045, rotY: basinRot });
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), groutMat, groutItems, 'sapporo-basin-grout');
       }
-      for (const [rx, rz, rr] of [[489, 440.8, 0.26], [502.5, 452.4, 0.22], [505.2, 455.2, 0.2]] as [number, number, number][]) {
-        const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(rr, 0), mats.stoneDark);
-        rock.position.set(rx, G + 0.18, rz);
-        rock.scale.y = 0.7;
-        rock.rotation.y = rx;
-        rock.name = 'sapporo-garden-pond-rock';
-        scene.add(rock);
+
+      // ローズ石の縁とクリーム石の笠（4辺）
+      {
+        const rimOf = (a: { x: number; z: number }, sx: number, sz: number, nm: string): void => {
+          addBox(scene, { material: mats.b5RoseStone, cx: a.x, cz: a.z, sx, sz, y0: G, y1: G + 0.38, rotY: basinRot, name: nm });
+          addBox(scene, { material: mats.b5CreamTrim, cx: a.x, cz: a.z, sx: sx + 0.08, sz: sz + 0.08, y0: G + 0.36, y1: G + 0.48, rotY: basinRot, name: `${nm}-cap` });
+        };
+        for (const side of [0, 1]) {
+          const vv = side === 0 ? poolV0 - 0.2 : poolV1 + 0.2;
+          rimOf(poolAt(poolMid.s, vv), poolLen + 0.8, 0.42, 'sapporo-basin-rim');
+        }
+        for (const side of [0, 1]) {
+          const ss = side === 0 ? poolS0 - 0.2 : poolS1 + 0.2;
+          rimOf(poolAt(ss, poolMid.v), 0.42, poolDep + 0.8, 'sapporo-basin-rim-end');
+        }
       }
-      // 池のへりに沿う控えめな電飾と雪だまり
-      const pondLights = [0, 3, 6, 12, 16, 20, 24, 27, 30];
-      for (const idx of pondLights) {
-        const p = pondPts[idx];
-        ctx.addGold(p[0], G + 0.42, p[1]);
-        if (idx % 6 === 0) ctx.addSparkle(p[0], G + 0.46, p[1]);
+
+      // 北東側（v > poolV1）のレンガ階段テラス 2 段（花崗岩の縁から lawn 側へ下がる）
+      {
+        const stepLen = poolLen - 2.4;
+        for (const [vOff, depth, h] of [[poolV1 + 0.62, 0.82, 0.30], [poolV1 + 1.42, 0.82, 0.16]] as [number, number, number][]) {
+          const c = poolAt(poolMid.s, vOff);
+          addBox(scene, { material: mats.brick, cx: c.x, cz: c.z, sx: stepLen, sz: depth, y0: G, y1: G + h, rotY: basinRot, name: 'sapporo-basin-terrace-step' });
+          const edge = poolAt(poolMid.s, vOff + depth / 2 + 0.03);
+          addBox(scene, { material: mats.b5CreamTrim, cx: edge.x, cz: edge.z, sx: stepLen + 0.04, sz: 0.08, y0: G + h - 0.035, y1: G + h + 0.015, rotY: basinRot, name: 'sapporo-basin-terrace-nosing' });
+        }
+      }
+
+      // 池の水面に映る控えめな灯りと、縁の雪だまり
+      for (const [sOff, vOff] of [[0.28, 0.3], [0.5, 0.65], [0.72, 0.35], [0.88, 0.6]] as [number, number][]) {
+        const p = poolAt(poolS0 + poolLen * sOff, poolV0 + poolDep * vOff);
+        ctx.addSparkle(p.x, G + 0.12, p.z);
       }
       const rimSnow: InstanceItem[] = [];
-      for (const [idx, w] of [[1, 0.5], [5, 0.45], [12, 0.55], [17, 0.5], [24, 0.5], [28, 0.45]] as [number, number][]) {
-        const p = pondPts[idx];
-        rimSnow.push({ x: p[0], y: G + 0.4, z: p[1], sx: w, sy: 0.09, sz: w * 0.7, rotY: idx });
+      for (const [sOff, side] of [[0.12, 0], [0.36, 1], [0.62, 0], [0.86, 1], [0.22, 1], [0.74, 0]] as [number, number][]) {
+        const p = poolAt(poolS0 + poolLen * sOff, side === 0 ? poolV0 - 0.2 : poolV1 + 0.2);
+        rimSnow.push({ x: p.x, y: G + 0.51, z: p.z, sx: 0.52, sy: 0.08, sz: 0.28, rotY: basinRot + (side ? 0.2 : -0.2) });
       }
-      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), rimSnow, 'sapporo-garden-rim-snow');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), rimSnow, 'sapporo-basin-rim-snow');
+
+      // 池の当たり判定（外周ポリゴン）— 既存の順路・広場動線から離れている
+      collision.addPolygon(
+        [
+          poolAt(poolS0 - 0.2, poolV0 - 0.2),
+          poolAt(poolS1 + 0.2, poolV0 - 0.2),
+          poolAt(poolS1 + 0.2, poolV1 + 0.2),
+          poolAt(poolS0 - 0.2, poolV1 + 0.2),
+        ],
+        'sapporo-basin',
+        true,
+      );
+      void poolCenter;
     }
 
     // 池の外側（本社北東〜東側）の低い花壇と植栽。歩行ルートからは離す。

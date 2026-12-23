@@ -758,6 +758,31 @@ async function main() {
       );
     }
 
+    // R8.29: クイックウィン外観改修（時計広場の曲線帯・北側街路樹・矩形水盤・Blue Noteパティオ・シャトー植栽・美術館ファサード・地下通路・外周生け垣）
+    {
+      const r829 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const basin = p(482.14, 438.4);
+        const stair = p(522.5, 534.5);
+        const planterA = p(466.5, 566.5);
+        const planterB = p(500.8, 592.5);
+        const planterC = p(448.5, 591.0);
+        const routePts = [[482, 584], [495, 598], [486, 612], [529, 540], [523, 556], [529, 470], [499, 411], [531, 432], [325, 484], [342, 484]];
+        const blockedRoute = routePts.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          basin: basin.res.hit && basin.near.some((n) => n.includes('sapporo-basin')),
+          stair: stair.res.hit && stair.near.some((n) => n.includes('terrace2-underground-stair')),
+          planters: [planterA, planterB, planterC].every((r) => r.res.hit && r.near.some((n) => n.includes('chateau-round-planter'))),
+          routeClear: blockedRoute.length === 0,
+        };
+      });
+      check(
+        'R8.29: 矩形の水盤・地下通路入口・シャトーの丸プランターに当たり判定があり、既存の順路を塞いでいない',
+        r829.basin && r829.stair && r829.planters && r829.routeClear,
+        `basin=${r829.basin} stair=${r829.stair} planters=${r829.planters} routeClear=${r829.routeClear}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

@@ -2629,6 +2629,145 @@ export function makeRoseTileTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** R8.29: 写真美術館の外観（花崗岩の腰壁＋青灰の金属・ガラスパネル＋折り畳みファセット） */
+export function makeMuseumPanelFacadeTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture(
+    512,
+    512,
+    (ctx, w, h) => {
+      const rng = createRng(8282);
+      // 上部：青灰の金属・ガラスパネル
+      const upperH = 382;
+      const g = ctx.createLinearGradient(0, 0, 0, upperH);
+      g.addColorStop(0, '#9cafba');
+      g.addColorStop(0.55, '#7f949f');
+      g.addColorStop(1, '#687c88');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, upperH);
+      const cols = 6;
+      const rows = 4;
+      const cw = w / cols;
+      const rh = upperH / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = c * cw;
+          const y = r * rh;
+          const shade = rng.range(-10, 10);
+          const rr = Math.max(0, Math.min(255, 150 + shade));
+          const gg = Math.max(0, Math.min(255, 171 + shade));
+          const bb = Math.max(0, Math.min(255, 184 + shade));
+          ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+          ctx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+          // 折り畳み・ダイヤモンド状のファセット（三角のハイライトと影）
+          const facetType = (r * cols + c) % 5;
+          ctx.fillStyle = 'rgba(236,246,250,0.18)';
+          ctx.beginPath();
+          ctx.moveTo(x + 2, y + 2);
+          ctx.lineTo(x + cw - 2, y + 2);
+          ctx.lineTo(x + cw - 2, y + rh * 0.52);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(30,52,66,0.14)';
+          ctx.beginPath();
+          ctx.moveTo(x + 2, y + rh - 2);
+          ctx.lineTo(x + cw - 2, y + rh - 2);
+          ctx.lineTo(x + 2, y + rh * 0.45);
+          ctx.closePath();
+          ctx.fill();
+          if (facetType === 1) {
+            ctx.fillStyle = 'rgba(240,246,248,0.22)';
+            ctx.beginPath();
+            ctx.moveTo(x + 2, y + 2);
+            ctx.lineTo(x + cw * 0.56, y + 2);
+            ctx.lineTo(x + 2, y + rh * 0.78);
+            ctx.closePath();
+            ctx.fill();
+          } else if (facetType === 3) {
+            ctx.fillStyle = 'rgba(226,242,248,0.25)';
+            ctx.beginPath();
+            ctx.moveTo(x + cw - 2, y + 2);
+            ctx.lineTo(x + cw - 2, y + rh * 0.82);
+            ctx.lineTo(x + cw * 0.42, y + 2);
+            ctx.closePath();
+            ctx.fill();
+          }
+          // 一部はガラス窓（暖色・寒色の控えめな灯り）
+          if (facetType === 2 && rng.chance(0.62)) {
+            ctx.fillStyle = rng.chance(0.35) ? 'rgba(255,228,176,0.62)' : 'rgba(202,225,238,0.52)';
+            ctx.fillRect(x + cw * 0.22, y + rh * 0.22, cw * 0.56, rh * 0.58);
+            ctx.strokeStyle = 'rgba(34,53,64,0.75)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x + cw * 0.22, y + rh * 0.22, cw * 0.56, rh * 0.58);
+            ctx.beginPath();
+            ctx.moveTo(x + cw * 0.5, y + rh * 0.22);
+            ctx.lineTo(x + cw * 0.5, y + rh * 0.8);
+            ctx.stroke();
+          }
+          // パネルの目地と小口のハイライト
+          ctx.strokeStyle = 'rgba(37,54,64,0.78)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(x + 1.5, y + 1.5, cw - 3, rh - 3);
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
+          ctx.fillRect(x + 4, y + 4, cw - 8, 2);
+          ctx.fillStyle = 'rgba(20,35,45,0.15)';
+          ctx.fillRect(x + 4, y + rh - 6, cw - 8, 2);
+        }
+      }
+      // 下部：淡いピンク花崗岩の腰壁（大判の石パネル）
+      const baseY = upperH;
+      const baseH = h - baseY;
+      ctx.fillStyle = '#c9ada0';
+      ctx.fillRect(0, baseY, w, baseH);
+      const baseCols = 4;
+      const baseRows = 2;
+      const bw = w / baseCols;
+      const bh = baseH / baseRows;
+      for (let r = 0; r < baseRows; r++) {
+        for (let c = 0; c < baseCols; c++) {
+          const x = c * bw;
+          const y = baseY + r * bh;
+          const shade = rng.range(-9, 9);
+          ctx.fillStyle = `rgb(${Math.max(0, 201 + shade)},${Math.max(0, 173 + shade)},${Math.max(0, 160 + shade)})`;
+          ctx.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+          // 石の細かい粒・雲状のむら
+          for (let k = 0; k < 7; k++) {
+            const sx = x + rng.range(8, bw - 8);
+            const sy = y + rng.range(8, bh - 8);
+            const rr = rng.range(8, 26);
+            const rg = ctx.createRadialGradient(sx, sy, 1, sx, sy, rr);
+            rg.addColorStop(0, rng.chance(0.5) ? 'rgba(255,235,225,0.16)' : 'rgba(110,82,72,0.14)');
+            rg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = rg;
+            ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
+          }
+          ctx.strokeStyle = 'rgba(111,82,73,0.6)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+          ctx.fillStyle = 'rgba(255,244,236,0.24)';
+          ctx.fillRect(x + 4, y + 4, bw - 8, 3);
+          ctx.fillStyle = 'rgba(88,58,50,0.18)';
+          ctx.fillRect(x + 4, y + bh - 7, bw - 8, 3);
+        }
+      }
+      // 腰壁と上部の間の影の帯
+      ctx.fillStyle = 'rgba(20,26,30,0.55)';
+      ctx.fillRect(0, baseY - 6, w, 8);
+      // 冬の薄い霜
+      for (let i = 0; i < 5; i++) {
+        const cx = rng.range(0, w);
+        const cy = rng.range(0, h);
+        const rr = rng.range(30, 70);
+        const rg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+        rg.addColorStop(0, 'rgba(232,242,250,0.12)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+      }
+    },
+    { anisotropy: 8 },
+  );
+}
+
 /** R8.19: 写真美術館の縦長サイン（128×512、創作の「PHOTO MUSEUM」縦組み） */
 export function makeMuseumVerticalSignTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(

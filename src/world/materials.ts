@@ -26,6 +26,7 @@ import {
   makeCenterPlazaFacadeTexture,
   makeGlassSquareFacadeTexture,
   makeRoseTileTexture,
+  makeMuseumPanelFacadeTexture,
   makeMuseumVerticalSignTexture,
   makeCinemaLobbyTexture,
   makeMuseumLobbyTexture,
@@ -214,17 +215,7 @@ export function createWorldTextures(): WorldTextures {
     height: 256,
     litPalette: ['#f7e8c9', '#ffe9be', '#d6e6f4', '#ffe2b0'],
   });
-  const museumFacade = makeFacadeTexture({
-    cols: 6,
-    rows: 3,
-    base: '#5f6368',
-    litRatio: 0.55,
-    seed: 808,
-    warm: false,
-    width: 256,
-    height: 256,
-    litPalette: ['#ffe3b5', '#f6d9a8', '#dce8f3', '#fff0d2'],
-  });
+  const museumFacade = makeMuseumPanelFacadeTexture();
   const hallFacade = makeFacadeTexture({
     cols: 6,
     rows: 2,

@@ -160,6 +160,73 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalLight, railItems, 'road-north-guardrail');
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, postItems, 'road-north-posts');
   }
+  // R8.29: 北側道路（くすのき通り）の街路樹と北側の低い生け垣
+  {
+    const segLens: number[] = [];
+    let total = 0;
+    for (let i = 0; i < roadPts.length - 1; i++) {
+      const l = Math.hypot(roadPts[i + 1].x - roadPts[i].x, roadPts[i + 1].z - roadPts[i].z);
+      segLens.push(l);
+      total += l;
+    }
+    const sample = (dist: number): { x: number; z: number; tx: number; tz: number } => {
+      let d = Math.max(0, Math.min(total, dist));
+      let i = 0;
+      while (i < segLens.length - 1 && d > segLens[i]) {
+        d -= segLens[i];
+        i++;
+      }
+      const a = roadPts[i];
+      const b = roadPts[i + 1];
+      const len = segLens[i] || 1e-6;
+      const tx = (b.x - a.x) / len;
+      const tz = (b.z - a.z) / len;
+      const t = Math.min(len, d);
+      return { x: a.x + tx * t, z: a.z + tz * t, tx, tz };
+    };
+    const nearCrossing = (x: number, z: number): boolean =>
+      Math.hypot(x - 277.5, z - 465.0) < 11.5 || Math.hypot(x - 269.4, z - 448.6) < 8.5;
+    // 南側（ガーデン側）と北側（道路外側）に大径の街路樹を列植する
+    for (const [side, phase, seedBase] of [[1, 14, 9301], [-1, 21, 9351]] as [number, number, number][]) {
+      let idx = 0;
+      for (let d = phase; d < total - 4; d += 14.5) {
+        const p = sample(d);
+        const nx = -p.tz;
+        const nz = p.tx;
+        const x = p.x + nx * side * 6.0;
+        const z = p.z + nz * side * 6.0;
+        if (x < 298 || nearCrossing(x, z)) continue;
+        props.addTree({
+          x,
+          z,
+          baseY: G - 0.02,
+          height: 6.8 + (idx % 4) * 0.42,
+          style: 'evergreen',
+          lights: 26,
+          seed: seedBase + idx * 17,
+          leafScale: 0.96,
+          contactShadow: 2.0,
+        });
+        idx++;
+      }
+    }
+    // 北側歩道の外側に低い生け垣とローズ石の植栽枡を連続させる（当たり判定なし）
+    for (let d = 28; d < total - 6; d += 7.4) {
+      const p0 = sample(d);
+      const p1 = sample(Math.min(total - 4, d + 6.2));
+      const n0x = -p0.tz;
+      const n0z = p0.tx;
+      const n1x = -p1.tz;
+      const n1z = p1.tx;
+      const ax = p0.x - n0x * 7.95;
+      const az = p0.z - n0z * 7.95;
+      const bx = p1.x - n1x * 7.95;
+      const bz = p1.z - n1z * 7.95;
+      if ((ax + bx) / 2 < 302) continue;
+      props.addHedgeLine(ax, az, bx, bz, 0.62, 0.72, G - 0.02, false, true);
+    }
+  }
+
   // 街灯（道路沿い）
   for (const [x, z, off] of [
     [292, 462, 5.6],
@@ -1153,6 +1220,65 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     addPavingPlane(scene, plazaMat, 59, 94.5, 327.5, G + 0.022, 510.75, 59 / 4.2, 94.5 / 4.5, 'clock-plaza-paving-west');
     // 北側ブロック（坂道開始の北。x 357..398 / z 463.5..482.5）
     addPavingPlane(scene, plazaMat, 41, 19, 377.5, G + 0.021, 473.0, 41 / 4.2, 19 / 4.5, 'clock-plaza-paving-north');
+  }
+  // R8.29: 時計広場の花崗岩の曲線帯（ツリーを中心にした大きな同心円の石帯）
+  {
+    const rects = [
+      { x0: 298, x1: 357, z0: 463.5, z1: 558 },
+      { x0: 357, x1: 398, z0: 463.5, z1: 482.5 },
+    ];
+    const inPaved = (x: number, z: number): boolean =>
+      rects.some((r) => x >= r.x0 + 0.05 && x <= r.x1 - 0.05 && z >= r.z0 + 0.05 && z <= r.z1 - 0.05);
+    const lightMat = sharedMat('clockPlazaBandLight', () =>
+      new THREE.MeshStandardMaterial({ color: '#c7beb0', roughness: 0.56, metalness: 0.08, emissive: '#5b5346', emissiveIntensity: 0.28, side: THREE.DoubleSide }),
+    ) as THREE.Material;
+    const darkMat = sharedMat('clockPlazaBandDark', () =>
+      new THREE.MeshStandardMaterial({ color: '#8a8072', roughness: 0.62, metalness: 0.05, emissive: '#3c372d', emissiveIntensity: 0.22, side: THREE.DoubleSide }),
+    ) as THREE.Material;
+    const buildArcGeometry = (cx: number, cz: number, r0: number, r1: number, y: number, segments = 180): THREE.BufferGeometry => {
+      const pos: number[] = [];
+      const idx: number[] = [];
+      const step = (Math.PI * 2) / segments;
+      const at = (r: number, a: number): { x: number; z: number } => ({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r });
+      const valid = (q: { x: number; z: number }): boolean => inPaved(q.x, q.z);
+      for (let i = 0; i < segments; i++) {
+        const a0 = i * step;
+        const a1 = a0 + step;
+        const A = at(r0, a0);
+        const B = at(r1, a0);
+        const C = at(r1, a1);
+        const D = at(r0, a1);
+        const samples = [A, B, C, D, { x: (A.x + B.x) / 2, z: (A.z + B.z) / 2 }, { x: (B.x + C.x) / 2, z: (B.z + C.z) / 2 }, { x: (C.x + D.x) / 2, z: (C.z + D.z) / 2 }, { x: (D.x + A.x) / 2, z: (D.z + A.z) / 2 }, { x: (A.x + B.x + C.x + D.x) / 4, z: (A.z + B.z + C.z + D.z) / 4 }];
+        if (!samples.every(valid)) continue;
+        const base = pos.length / 3;
+        pos.push(A.x, y, A.z, D.x, y, D.z, C.x, y, C.z, B.x, y, B.z);
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const bands: [number, number, THREE.Material, number][] = [
+      [11.9, 12.85, lightMat, 0.032],
+      [13.15, 13.58, darkMat, 0.034],
+      [15.8, 16.55, lightMat, 0.033],
+      [18.7, 19.2, darkMat, 0.034],
+      [19.45, 20.35, lightMat, 0.035],
+      [22.8, 23.5, lightMat, 0.036],
+      [23.72, 24.05, darkMat, 0.038],
+    ];
+    for (const [r0, r1, mat, dy] of bands) {
+      const geo = buildArcGeometry(TREE.x, TREE.z, r0, r1, G + dy);
+      if (geo.getAttribute('position').count === 0) {
+        geo.dispose();
+        continue;
+      }
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = 'clock-plaza-granite-arc';
+      scene.add(mesh);
+    }
   }
   // R7: ツリーの台座（コンパクトで背の高い深紅の花鉢型プランター。底半径 3.15m・上端 3.45m・高さ 1.16m）
   {

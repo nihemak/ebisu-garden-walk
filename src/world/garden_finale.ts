@@ -12,7 +12,7 @@ import {
 } from './layout';
 import type { GardenProps } from './garden_common';
 import { addGardenSign } from './garden_common';
-import { addBlock, addFacadeBlock, addLitWindows, addPolygonColliders, addPrism, makeFacadeMat, markLowHide, polyCenter, sharedMat, sharedSnowMat } from './garden_util';
+import { addBlock, addChordBox, addFacadeBlock, addLitWindows, addPolygonColliders, addPrism, makeFacadeMat, markLowHide, polyCenter, sharedMat, sharedSnowMat } from './garden_util';
 import { createRng } from './rng';
 
 const G = GARDEN_Y;
@@ -99,6 +99,28 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.stoneLight, stoneBlocks, 'garden-boundary-stone');
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.foliageLit, hedgeBlocks, 'garden-boundary-hedge');
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowSoft, capLights, 'garden-boundary-lights');
+    // R8.29: 南〜東側境界の内側に連続する高めの生け垣とローズ石の植栽枡を追加（外周の緑の量を増やす）
+    for (let i = southStartIdx; i < northStartIdx; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.5) continue;
+      const nx = -dz / len;
+      const nz = dx / len;
+      const segs = Math.max(1, Math.round(len / 2.8));
+      for (let k = 0; k < segs; k++) {
+        const t0 = k / segs;
+        const t1 = (k + 1) / segs;
+        const off = -0.88;
+        const ax = a.x + dx * t0 + nx * off;
+        const az = a.z + dz * t0 + nz * off;
+        const bx = a.x + dx * t1 + nx * off;
+        const bz = a.z + dz * t1 + nz * off;
+        props.addHedgeLine(ax, az, bx, bz, 0.78, 1.05, G - 0.02, false, true);
+      }
+    }
     // 北入口の両ポストに付く柵の端の石柱（skywalk 側で建てたポストと重なる場合は高さのみ調整）
     // 線路側の背景: 線路の架線柱と街明かり（フェンス越しに鉄道が見える）
     const trackLight: InstanceItem[] = [];
@@ -210,6 +232,83 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       addBox(scene, { material: roseTile, cx: 517.02, cz: 548.0, sx: 0.28, sz: 2.2, y0: G + 5.15, y1: G + 6.65, name: 'terrace2-east-sign-panel' });
       addBox(scene, { material: cream, cx: 517.06, cz: 548.0, sx: 0.34, sz: 2.44, y0: G + 5.02, y1: G + 5.15, name: 'terrace2-east-sign-panel-trim-bottom' });
       addBox(scene, { material: cream, cx: 517.06, cz: 548.0, sx: 0.34, sz: 2.44, y0: G + 6.65, y1: G + 6.78, name: 'terrace2-east-sign-panel-trim-top' });
+    }
+    // R8.29: テラス弐番館の東側に、ガラス・ヴォールトの屋根を持つ地下通路入口（階段）を追加
+    {
+      const cx = 522.5;
+      const cz = 534.5;
+      const widthX = 2.7;
+      const lengthZ = 4.2;
+      const springY = G + 0.74;
+      const R = 1.62;
+      const z0 = cz - lengthZ / 2 - 0.2;
+      const z1 = cz + lengthZ / 2 + 0.2;
+      // 花崗岩の側壁・笠・雪
+      for (const side of [-1, 1]) {
+        const wx = cx + side * (widthX / 2 + 0.12);
+        addBox(scene, { material: mats.b5RoseStone, cx: wx, cz, sx: 0.24, sz: lengthZ + 0.36, y0: G, y1: G + 0.44, name: 'terrace2-underground-cheek' });
+        addBox(scene, { material: mats.b5CreamTrim, cx: wx, cz, sx: 0.34, sz: lengthZ + 0.48, y0: G + 0.40, y1: G + 0.54, name: 'terrace2-underground-cheek-cap' });
+        addBox(scene, { material: sharedSnowMat(), cx: wx, cz, sx: 0.28, sz: lengthZ + 0.4, y0: G + 0.53, y1: G + 0.6, name: 'terrace2-underground-cheek-snow' });
+      }
+      // 奥の壁と暗い通路開口
+      addBox(scene, { material: mats.b5RoseStone, cx, cz: cz + lengthZ / 2 + 0.1, sx: widthX + 0.5, sz: 0.22, y0: G, y1: G + 0.96, name: 'terrace2-underground-back-wall' });
+      addBox(scene, { material: mats.b5CreamTrim, cx, cz: cz + lengthZ / 2 + 0.1, sx: widthX + 0.58, sz: 0.3, y0: G + 0.92, y1: G + 1.04, name: 'terrace2-underground-back-cap' });
+      addBox(scene, { material: mats.metalDark, cx, cz: cz + lengthZ / 2 + 0.02, sx: widthX - 0.28, sz: 0.08, y0: G + 0.14, y1: G + 2.18, name: 'terrace2-underground-mouth' });
+      // 下り階段（北側から南側へ少しずつ下がる）
+      for (let i = 0; i < 4; i++) {
+        const topY = G + 0.30 - i * 0.06;
+        const zc = cz - lengthZ / 2 + 0.55 + i * 0.84;
+        addBox(scene, { material: mats.stoneLight, cx, cz: zc, sx: widthX - 0.26, sz: 0.78, y0: G, y1: topY, name: 'terrace2-underground-step' });
+        addBox(scene, { material: mats.b5CreamTrim, cx, cz: zc - 0.36, sx: widthX - 0.3, sz: 0.06, y0: topY - 0.025, y1: topY + 0.012, name: 'terrace2-underground-step-nosing' });
+      }
+      // 支え柱 4 本とガラス・ヴォールト
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          addBox(scene, { material: mats.b5TealSteel, cx: cx + sx * (widthX / 2 + 0.08), cz: cz + sz * (lengthZ / 2 - 0.12), sx: 0.1, sz: 0.1, y0: G + 0.54, y1: springY, name: 'terrace2-underground-post' });
+        }
+      }
+      {
+        const arcSeg = 12;
+        const pos: number[] = [];
+        const uvs: number[] = [];
+        const idx: number[] = [];
+        for (let iz = 0; iz < 2; iz++) {
+          for (let i = 0; i <= arcSeg; i++) {
+            const th = (Math.PI * i) / arcSeg;
+            pos.push(cx + R * Math.cos(th), springY + R * Math.sin(th), iz === 0 ? z0 : z1);
+            uvs.push(i / arcSeg, iz);
+          }
+        }
+        for (let i = 0; i < arcSeg; i++) {
+          const a = i;
+          const b = i + 1;
+          const c = arcSeg + 1 + i;
+          const d = arcSeg + 1 + i + 1;
+          idx.push(a, b, c, b, d, c);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        const glass = new THREE.Mesh(geo, mats.glassRoof);
+        glass.name = 'terrace2-underground-canopy-glass';
+        scene.add(glass);
+      }
+      for (const rz of [z0, cz, z1]) {
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(R, 0.055, 6, 20, Math.PI), mats.b5TealSteel);
+        rib.position.set(cx, springY, rz);
+        rib.name = 'terrace2-underground-canopy-rib';
+        scene.add(rib);
+      }
+      addChordBox(scene, { x: cx, y: springY + R, z: z0 - 0.05 }, { x: cx, y: springY + R, z: z1 + 0.05 }, 0.07, 0.09, mats.b5TealSteel, 'terrace2-underground-ridge');
+      for (const side of [-1, 1]) {
+        addChordBox(scene, { x: cx + side * R, y: springY, z: z0 - 0.05 }, { x: cx + side * R, y: springY, z: z1 + 0.05 }, 0.08, 0.1, mats.b5TealSteel, 'terrace2-underground-eave');
+      }
+      addBox(scene, { material: mats.glowWarm, cx, cz, sx: 0.34, sy: 0.05, sz: lengthZ - 0.2, y0: springY + R - 0.16, y1: springY + R - 0.11, name: 'terrace2-underground-light' });
+      ctx.addSparkle(cx, springY + R - 0.08, cz);
+      // 地下入口の当たり判定（既存の順路・プラタナス通りから離れている）
+      collision.addBoxCenter(cx, cz, widthX + 0.55, lengthZ + 0.7, 'terrace2-underground-stair');
     }
     const tl = new THREE.PointLight('#ffe0b6', 480, 36, 1.42);
     tl.position.set(493.0, G + 4.9, 573.0);

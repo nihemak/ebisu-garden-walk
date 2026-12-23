@@ -110,6 +110,36 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     props.addTopiary(470.0, 562.0, G, 1.9);
     props.addTopiary(506.5, 563.0, G, 1.8);
     props.addTopiary(500.5, 580.5, G, 1.9);
+    // R8.29: 通年の丸い石のプランター（ローズ石の鉢＋クリーム石の縁＋常緑小高木）と雪帽子
+    {
+      const roundPlanters: [number, number, number][] = [
+        [466.5, 566.5, 3.6],
+        [500.8, 592.5, 3.8],
+        [448.5, 591.0, 3.4],
+      ];
+      for (const [px, pz, th] of roundPlanters) {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.44, 0.54, 24), mats.b5RoseStone);
+        pot.position.set(px, G + 0.27, pz);
+        pot.name = 'chateau-round-planter';
+        scene.add(pot);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.1, 8, 28), mats.b5CreamTrim);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(px, G + 0.56, pz);
+        rim.name = 'chateau-round-planter-rim';
+        scene.add(rim);
+        const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.1, 24), mats.foliageLit);
+        soil.position.set(px, G + 0.58, pz);
+        soil.name = 'chateau-round-planter-soil';
+        scene.add(soil);
+        props.addTree({ x: px, z: pz, baseY: G + 0.62, height: th, style: 'evergreen', lights: 24, seed: 7190 + Math.round(px * 3 + pz), leafScale: 0.64, baseCover: false, contactShadow: 1.5 });
+        const snow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 5), sharedSnowMat());
+        snow.scale.set(2.35, 0.15, 2.35);
+        snow.position.set(px, G + 0.66, pz);
+        snow.name = 'chateau-round-planter-snow';
+        scene.add(snow);
+        collision.addBoxCenter(px, pz, 2.7, 2.7, 'chateau-round-planter');
+      }
+    }
     // テラコッタの植木鉢（シャトー広場の彩り）
     {
       const potSpots: [number, number][] = [[469.0, 556.5], [510.0, 566.5], [496.0, 570.5], [457.5, 563.0]];
@@ -921,6 +951,35 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       if (t.side > 0) collision.addBoxCenter(t.x, t.z, 0.85, 0.85, 'platanus-trunk');
       ctx.addSparkle(t.x, G + 6.9, t.z);
     }
+    // R8.29: プラタナス通りの両側に連続する低い生け垣とローズ石の植栽枡（横断歩道・既存植栽台・水景は避ける）
+    {
+      const sStart = 96;
+      const sEnd = totalLen - 8;
+      const step = 4.6;
+      for (let s = sStart; s < sEnd; s += step) {
+        const s1 = Math.min(sEnd, s + step - 0.4);
+        if (s1 - s < 1.8) continue;
+        const p0 = pointAt(s);
+        const p1 = pointAt(s1);
+        const midS = (s + s1) / 2;
+        const midP = pointAt(midS);
+        if (Math.abs(midP.z - 581) < 5.8 || Math.abs(midP.z - 636) < 5.8) continue;
+        const n0x = -p0.tz;
+        const n0z = p0.tx;
+        const n1x = -p1.tz;
+        const n1z = p1.tx;
+        for (const side of [1, -1] as const) {
+          if ((side === 1 && Math.abs(midS - 138.8) < 2.8) || (side === -1 && Math.abs(midS - 233.3) < 2.8)) continue;
+          const off = side * (PLATANUS_HALF_W + 3.05);
+          const ax = p0.x + n0x * off;
+          const az = p0.z + n0z * off;
+          const bx = p1.x + n1x * off;
+          const bz = p1.z + n1z * off;
+          if (side === 1 && Math.hypot((ax + bx) / 2 - 505.0, (az + bz) / 2 - 590.0) < 7.5) continue;
+          props.addHedgeLine(ax, az, bx, bz, 0.68, 0.82, G - 0.02, false, true);
+        }
+      }
+    }
     // 通り沿いの街灯（西側の歩道）
     for (const s of [112, 150, 190, 230, 268]) {
       if (s > totalLen - 8) continue;
@@ -1019,7 +1078,7 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
   // ============================================================
   {
     const side = makeFacadeMat(tex.museumFacade, { tint: '#eef5ff' });
-    (side.map as THREE.Texture).repeat.set(1.6, 1.0);
+    (side.map as THREE.Texture).repeat.set(1.0, 1.0);
     addPrism(scene, { pts: MUSEUM_POLY, y0: G, y1: G + 19.0, side, top: mats.roofDark, uScale: 20, name: 'photo-museum' });
     addPolygonColliders(collision, MUSEUM_POLY, 'photo-museum');
     // 屋上のスカイライト（ガラス）と塔屋
