@@ -2046,3 +2046,31 @@
 
 - センタープラザの高さ・上階ボリューム（OSM height 53.0m）と屋根・側面アーケードの関係は屋根ラウンドで再検討する。
 - タワー1階ロビー／タワー基壇の外観（ピンク花崗岩の柱列・市松床・ガラスカーテンウォール・スカイライト・モザイク舗装）と、屋根・側面アーケード・両端の納まりの再構成が次の候補。
+
+---
+
+## 2026-12-23 R8.22 タワー1階ロビー／タワー基壇の外観の再構成（完了）
+
+- **状況**: Street View 再確認で判明したロビー／基壇外観の差分に対応した（詳細は `docs/R8_22_REFERENCE.md`）。
+- **新テクスチャ・マテリアル**: `lobbySkylight`（512×512、白い格子スカイライト8×8）、`lobbyMosaic`（512×512、16×16の赤・グレー・ベージュのモザイクタイル）、`b22PinkGranite`（`#c18a7f`・polished pink granite）を追加した。
+- **ロビー内部（`garden_facilities.ts`）**: 床を `checkerTile` クローン（`repeat(6,6)`・`.5,.5`・`rotation=π/4`）の白黒斜め市松にし、赤絨毯を撤去。天井をスカイライト＋クリーム石の縁取り＋白いリング照明2灯に変更した。壁をローズ石壁 `towerLobbyRoseWall`（`stoneBlock` 共有・`#d8a694`・emissive `#4b2a21`・0.42）へ変更し、南壁に `shop_lumi`・`shop_flower2` の暖色ガラス店先2区画と濃色金属枠、西壁に `shop_kasa`・`shop_record`、北壁に `windowWarm`・`windowCool` の窓を追加した。東壁のエレベーターバンク3基と `TOWER LOBBY` 看板（`G+4.55`）、受付カウンター（花崗岩筐体＋クリーム石天板＋発光、`lobby-desk` 維持）、プランター（花崗岩、`lobby-planter` 維持）、ベンチ2台は維持・更新した。
+- **屋外コロネード**: 基壇北西辺の `(350.5,532.0)→(340.1,550.5)` に4本、`(360.0,522.0)→(367.8,514.2)` に2本のピンク花崗岩の角柱（1.05m角・高さ6m、台座・柱頭付き）を追加し、当たり判定 `tower-colonnade-column`（1.15m角）を付けた。各辺にローズ花崗岩の梁（`G+5.75`〜`G+6.25`）とクリーム石コーニス（`G+6.25`〜`G+6.5`）、外側に幅2.7mのモザイクタイル舗装 `tower-arcade-mosaic`（`lobbyMosaic`・`addRibbon`・当たり判定なし）を追加した。
+- **キャノピー・照明**: 入口の庇をガラス屋根（`mats.glassRoof`）＋ピンク花崗岩ファシアに変更し、発光ライン・真鍮まぐさ・`TOWER LOBBY` 看板・金の粒を維持した。点光源22は維持し、`ll` を `#fff2de`・115・距離32、`llOutside` を `#ffe2bd`・85・距離26 に調整した。
+- **維持したもの**: Zone G の順路、既存の当たり判定（`lobby-desk`・`lobby-planter`）、点光源22、ヒーロービュー11のカメラ、建物外形、順路81点。
+- **ドキュメント**: `docs/R8_22_REFERENCE.md` を新規作成し、`SPEC.md` 第48章、`README.md`、`docs/PROGRESS.md`、`docs/FINAL_REPORT.md` 第38節、`docs/EXTERIOR_GAP_ANALYSIS.md` 第17節、`docs/RESEARCH.md` 第37章、`CREDITS.md` を更新した。
+
+### 検証結果（R8.22）
+
+- `npm run verify`: **成功（exit 0）**、ログ: `artifacts/verify-r8_22.log`
+  - `typecheck`: 成功
+  - `test`（vitest）: **30 / 30 成功**
+  - `build`: 成功（dist **3.71MB**・11ファイル）
+  - `smoke`: **79 / 79 成功**（ヒーロービュー11 mean=108.66、全ヒーロービューの輝度基準、予算チェック、エラー0）
+  - `smoke:mobile`: **33 / 33 成功**
+  - `traverse`: **8 / 8 成功**（**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0）
+  - `budget`: 高 **518コール／949,297三角形**、中 **518コール／949,297三角形**、低 **251コール／445,869三角形**（いずれも north_gate）、テクスチャ概算 **102.4MB**、点光源22、金色ポイント **39,258**、きらめき **6,837**、赤307、エラー0
+- 比較画像: `artifacts/shots/r822-hero11.png`、`r822-hero04.png`、`r822-lobby-north.png`、`r822-lobby-inside-se.png`、`r822-lobby-inside-ne.png`、`r822-tower-base-from-plaza.png`
+
+### 残る作業・申し送り
+
+- 基壇全体の曲面ガラスカーテンウォールや多層アーケードは未再現。次は屋根・側面アーケード・両端の納まりの再構成（R8.23）を予定。

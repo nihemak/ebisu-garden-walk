@@ -808,3 +808,17 @@ Street View・航空写真・OSM の再確認（[`docs/STREETVIEW_REFERENCE.md`]
 5. **色の調整**: 外周擁壁 `slopeEdgeWallStone` を `#bfa886`→`#c99d8b`（emissive `#3a211b`・0.26）、笠 `slopeEdgeCap` を `#d2c3a6`→`#e6d0b9`、歩道 `slope-walkway` を `#cbb4a1`（emissive `#2e1d14`・0.06）、側帯 `slope-side-strip` を `#d8bfad` に変更した
 6. **維持したもの**: 並木（左右6本ずつ）、柵内の植栽枡（3か所×両側）、丸鉢（5か所×両側）、ベンチ（2か所×両側）、街灯4本、赤絨毯＋真鍮の縁取り、マンホール2枚・排水グレーチング12、`PROMENADE` サイン、点光源3本、外周擁壁と柵の当たり判定、順路
 7. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **526コール／948,257三角形**、低 **255コール／445,337三角形**（最悪 north_gate）、テクスチャ概算 **99.73MB**、dist **3.70MB**（11ファイル）。ヒーロービュー2 mean=115.15・4 mean=144.63・8 mean=112.88。比較画像は `artifacts/shots/r821-*.png`（参考画像は不使用）
+
+---
+
+## 48. R8.22 タワー1階ロビー／タワー基壇の外観の再構成（2026-12-23）
+
+Street View の再確認（[`docs/STREETVIEW_REFERENCE.md`](./docs/STREETVIEW_REFERENCE.md)）で判明したロビー／基壇外観の差分への対応。第47章までの契約（順路・ウェイポイント81点・ヒーロービューのカメラ・ゾーン A〜G・看板の創作名・完全オフライン・予算上限・屋根の範囲と形状）は維持する（詳細は [`docs/R8_22_REFERENCE.md`](./docs/R8_22_REFERENCE.md)・`docs/FINAL_REPORT.md` 第38節）。
+
+1. **新テクスチャ（`textures.ts`）**: `lobbySkylight`（512×512、白い格子状スカイライト8×8・淡い空色ガラス・雲・映り込み）、`lobbyMosaic`（512×512、16×16の赤・グレー・ベージュ・暖色グレーのモザイクタイル）を追加した
+2. **マテリアル（`materials.ts`）**: `lobbySkylight`（`MeshBasicMaterial`）、`lobbyMosaic`（`MeshStandardMaterial`・roughness 0.55・metalness 0.1・emissive `#3a2a22`・0.18）、`b22PinkGranite`（`#c18a7f`・roughness 0.34・metalness 0.14・emissive `#3e211d`・0.3・`envMap` 0.55）を追加した
+3. **ロビー内部（`garden_facilities.ts`）**: 床を `checkerTile` クローン（`repeat(6,6)`・中心 `.5,.5`・`rotation = π/4`）の白黒斜め市松にし、赤絨毯を撤去。天井を `lobbySkylight` スカイライト＋クリーム石の縁取り＋白いリング照明2灯に変更。壁をローズ石壁 `towerLobbyRoseWall`（`stoneBlock` 共有・`#d8a694`・emissive `#4b2a21`・0.42）へ変更し、腰板は木調を維持。南壁のアートパネル・ルーバーを撤去して暖色ガラス店先2区画（`shop_lumi`・`shop_flower2`）と濃色金属枠を追加し、西壁は `shop_kasa`・`shop_record`、北壁は `windowWarm`・`windowCool` の窓に変更。東壁のエレベーターバンク3基と `TOWER LOBBY` 看板は維持。ピンク花崗岩の付柱7本、受付カウンター（花崗岩筐体＋クリーム石天板＋発光、当たり判定 `lobby-desk` 維持）、プランター（花崗岩、当たり判定 `lobby-planter` 維持）、ベンチ2台を配置した
+4. **屋外コロネード**: 基壇北西辺の `(350.5,532.0)→(340.1,550.5)` に4本、`(360.0,522.0)→(367.8,514.2)` に2本のピンク花崗岩の角柱（1.05m角・高さ6m、台座・柱頭付き）を追加し、各柱に当たり判定 `tower-colonnade-column`（1.15m角）を追加。各辺にローズ花崗岩の梁（`G+5.75`〜`G+6.25`）とクリーム石コーニス（`G+6.25`〜`G+6.5`）、外側に幅2.7mのモザイク舗装 `tower-arcade-mosaic`（`lobbyMosaic`・`addRibbon`・当たり判定なし）を追加した
+5. **キャノピー・照明**: 入口の庇をガラス屋根（`mats.glassRoof`）＋ピンク花崗岩のファシアに変更し、発光ライン・真鍮まぐさ・`TOWER LOBBY` 看板・金の粒を維持。点光源22は維持し、ロビー内 `ll` を `#fff2de`・115・距離32、屋外 `llOutside` を `#ffe2bd`・85・距離26 に調整した
+6. **維持したもの**: ロビー・SA の歩行順路（Zone G）、既存の当たり判定（`lobby-desk`・`lobby-planter` を含む）、点光源22、ヒーロービュー11のカメラ、建物外形
+7. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **518コール／949,297三角形**、低 **251コール／445,869三角形**（最悪 north_gate）、テクスチャ概算 **102.4MB**、dist **3.71MB**（11ファイル）。ヒーロービュー11 mean=108.66。比較画像は `artifacts/shots/r822-*.png`（参考画像は不使用）

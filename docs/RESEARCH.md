@@ -1029,3 +1029,12 @@
 - `textures.ts` の `makePromenadePavingTexture`／`Normal`／`Roughness` を `drawPromenadeMosaic`（9×9ジッター格子・26%対角線分割、目地 `#6b6053`、ローズ・クリーム・グレー系12色、面取り・色むら・霜）によるクラレット風モザイクへ置換した。外周擁壁を `#c99d8b`、笠 `#e6d0b9`、歩道 `#cbb4a1`、側帯 `#d8bfad` に調整した。
 - 既存の並木・植栽枡・丸鉢・ベンチ・街灯・赤絨毯・マンホール・グレーチング・`PROMENADE` サイン・点光源3本・柵と外周擁壁の当たり判定は維持し、建物外形・順路81点・ヒーロービュー11視点のカメラ・点光源22も変更していない。
 - 詳細は [`docs/R8_21_REFERENCE.md`](./R8_21_REFERENCE.md)。ヒーロービュー2 mean=115.15・4 mean=144.63・8 mean=112.88、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算は高 526コール／948,257三角形、低 255コール／445,337三角形（最悪 north_gate）、テクスチャ概算 99.73MB、dist 3.70MB。
+
+---
+
+## 37. R8.22 タワー1階ロビー／タワー基壇の外観の再構成メモ（2026-12-23）
+
+- [`docs/STREETVIEW_REFERENCE.md`](./STREETVIEW_REFERENCE.md) の所見に基づき、`garden_facilities.ts` のロビーを刷新した。床は `checkerTile` を複製して `repeat(6,6)`・45°回転した白黒斜め市松にし、赤絨毯を撤去。天井は新テクスチャ `lobbySkylight`（512×512）の白い格子スカイライト＋クリーム石の縁取り＋白いリング照明2灯へ変更した。壁は `stoneBlock` 共有の明るいローズ石壁 `towerLobbyRoseWall` にし、南壁に `shop_lumi`・`shop_flower2` の店先2区画と濃色金属枠、西壁に `shop_kasa`・`shop_record`、北壁に `windowWarm`・`windowCool` を追加した。東壁のエレベーターバンク3基と `TOWER LOBBY` 看板、受付カウンター（当たり判定 `lobby-desk`）、プランター（当たり判定 `lobby-planter`）、ベンチ2台は維持・更新した。
+- 基壇北西辺の `(350.5,532.0)→(340.1,550.5)` に4本、`(360.0,522.0)→(367.8,514.2)` に2本のピンク花崗岩の角柱（`b22PinkGranite`、1.05m角・高さ6m、台座・柱頭付き）を追加し、当たり判定 `tower-colonnade-column`（1.15m角）を付けた。各辺にローズ花崗岩の梁（`G+5.75`〜`G+6.25`）とクリーム石コーニス（`G+6.25`〜`G+6.5`）、外側に幅2.7mのモザイクタイル舗装 `tower-arcade-mosaic`（新テクスチャ `lobbyMosaic`、当たり判定なし）を追加した。入口の庇はガラス屋根＋花崗岩ファシアに変更した。
+- 点光源22は維持し、ロビー内 `ll` を `#fff2de`・115・距離32、屋外 `llOutside` を `#ffe2bd`・85・距離26 に調整した。建物外形・順路81点・ヒーロービュー11視点のカメラは変更していない。
+- 詳細は [`docs/R8_22_REFERENCE.md`](./R8_22_REFERENCE.md)。ヒーロービュー11 mean=108.66、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算は高 518コール／949,297三角形、低 251コール／445,869三角形（最悪 north_gate）、テクスチャ概算 102.4MB、dist 3.71MB。

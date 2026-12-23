@@ -3011,3 +3011,111 @@ export function makeTowerGlassFacadeTexture(): THREE.CanvasTexture {
   tex.anisotropy = 8;
   return tex;
 }
+
+/** R8.22: タワー1階ロビーの白い格子状スカイライト（512×512） */
+export function makeLobbySkylightTexture(): THREE.CanvasTexture {
+  const tex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    const rng = createRng(2221);
+    // 淡い空色〜白のガラス面
+    const base = ctx.createLinearGradient(0, 0, w, h);
+    base.addColorStop(0, '#dbe6ee');
+    base.addColorStop(0.45, '#e9f0f4');
+    base.addColorStop(1, '#cfdde7');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+    // ガラス面の淡い雲・映り込み
+    for (let i = 0; i < 12; i++) {
+      const cx = rng.range(0, w);
+      const cy = rng.range(0, h);
+      const rr = rng.range(30, 90);
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+      g.addColorStop(0, rng.chance(0.5) ? 'rgba(255,255,255,0.35)' : 'rgba(150,175,195,0.18)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+    // 白い格子枠（8×8）
+    const n = 8;
+    const s = w / n;
+    for (let i = 0; i <= n; i++) {
+      const x = i * s;
+      ctx.fillStyle = '#f4f7f9';
+      ctx.fillRect(x - 6, 0, 12, h);
+      ctx.fillStyle = 'rgba(108,124,138,0.45)';
+      ctx.fillRect(x + 6, 0, 3, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(x - 6, 0, 2, h);
+    }
+    for (let j = 0; j <= n; j++) {
+      const y = j * s;
+      ctx.fillStyle = '#f4f7f9';
+      ctx.fillRect(0, y - 6, w, 12);
+      ctx.fillStyle = 'rgba(108,124,138,0.45)';
+      ctx.fillRect(0, y + 6, w, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(0, y - 6, w, 2);
+    }
+    // ガラス面の斜めの映り込み
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const off of [0.1, 0.42, 0.74]) {
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.beginPath();
+      ctx.moveTo(w * off, 0);
+      ctx.lineTo(w * off + 42, 0);
+      ctx.lineTo(w * off - 30, h);
+      ctx.lineTo(w * off - 72, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** R8.22: タワー基壇の屋外モザイクタイル（赤・グレー・ベージュの小タイル／512×512） */
+export function makeLobbyMosaicTexture(): THREE.CanvasTexture {
+  const tex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    const rng = createRng(2222);
+    const n = 16;
+    const ts = w / n;
+    const pal = ['#a85a4b', '#b86b55', '#c19172', '#928d86', '#77726b', '#d9c8b1', '#cbb69e', '#9c5d50', '#b8a48c', '#7b766f', '#c48e72', '#e3d3bd'];
+    ctx.fillStyle = '#4f4a43';
+    ctx.fillRect(0, 0, w, h);
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const x = c * ts;
+        const y = r * ts;
+        // 帯状の色パターンを作る（赤系とグレー系・ベージュ系を交互に）
+        let idx: number;
+        const band = ((r + c) % 4 + 4) % 4;
+        if (band === 0) idx = 0 + Math.floor(rng.range(0, 2));
+        else if (band === 1) idx = 3 + Math.floor(rng.range(0, 2));
+        else if (band === 2) idx = 5 + Math.floor(rng.range(0, 2));
+        else idx = 8 + Math.floor(rng.range(0, 4));
+        ctx.fillStyle = pal[idx % pal.length];
+        ctx.fillRect(x + 1.5, y + 1.5, ts - 3, ts - 3);
+        ctx.fillStyle = rng.chance(0.5) ? 'rgba(255,245,232,0.12)' : 'rgba(30,20,16,0.10)';
+        ctx.fillRect(x + 2, y + 2, ts - 4, 2.5);
+        if (rng.chance(0.3)) {
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(x + rng.range(3, ts - 6), y + rng.range(4, ts - 6), 3, 1.5);
+        }
+      }
+    }
+    // 薄い霜・汚れ
+    for (let i = 0; i < 7; i++) {
+      const cx = rng.range(0, w);
+      const cy = rng.range(0, h);
+      const rr = rng.range(20, 70);
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+      g.addColorStop(0, rng.chance(0.5) ? 'rgba(235,242,250,0.08)' : 'rgba(30,24,20,0.10)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+  });
+  tex.anisotropy = 8;
+  return tex;
+}

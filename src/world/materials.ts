@@ -30,6 +30,8 @@ import {
   makeCinemaLobbyTexture,
   makeMuseumLobbyTexture,
   makeTowerGlassFacadeTexture,
+  makeLobbySkylightTexture,
+  makeLobbyMosaicTexture,
 } from './textures';
 import { createRng } from './rng';
 
@@ -77,6 +79,8 @@ export interface WorldTextures {
   museumVerticalSign: THREE.CanvasTexture;
   cinemaLobby: THREE.CanvasTexture;
   museumLobby: THREE.CanvasTexture;
+  lobbySkylight: THREE.CanvasTexture;
+  lobbyMosaic: THREE.CanvasTexture;
   cityA: THREE.CanvasTexture;
   cityB: THREE.CanvasTexture;
   cityC: THREE.CanvasTexture;
@@ -510,6 +514,8 @@ export function createWorldTextures(): WorldTextures {
   const museumVerticalSign = makeMuseumVerticalSignTexture();
   const cinemaLobby = makeCinemaLobbyTexture();
   const museumLobby = makeMuseumLobbyTexture();
+  const lobbySkylight = makeLobbySkylightTexture();
+  const lobbyMosaic = makeLobbyMosaicTexture();
   const headquartersFacade = makeHeadquartersFacadeTexture();
   // R8.20: 背景の街並みを「青灰ガラス」「暖色のコンクリート」「濃いスレート」へ描き分ける
   const cityA = makeCityBlockTexture(501, 0.38, '#1b2836', ['#d9e6f2', '#ffe2b5', '#f3d09b', '#edf2f7', '#ffd9a1']);
@@ -614,6 +620,8 @@ export function createWorldTextures(): WorldTextures {
     museumVerticalSign,
     cinemaLobby,
     museumLobby,
+    lobbySkylight,
+    lobbyMosaic,
     cityA,
     cityB,
     cityC,
@@ -675,6 +683,9 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     b5RosePaving: get('b5RosePaving', () => new THREE.MeshStandardMaterial({ map: tex.stonePaving, normalMap: tex.stonePavingNormal, roughnessMap: tex.stonePavingRoughness, color: '#e6c2ad', roughness: 1.0, metalness: 0.06, normalScale: new THREE.Vector2(0.7, 0.7), envMap: tex.nightEnv, envMapIntensity: 0.35, side: THREE.DoubleSide })),
     cinemaLobby: get('cinemaLobby', () => basic('#ffffff', { map: tex.cinemaLobby })),
     museumLobby: get('museumLobby', () => basic('#ffffff', { map: tex.museumLobby })),
+    lobbySkylight: get('lobbySkylight', () => basic('#ffffff', { map: tex.lobbySkylight, side: THREE.DoubleSide })),
+    lobbyMosaic: get('lobbyMosaic', () => stdDS('#ffffff', 0.55, 0.1, { map: tex.lobbyMosaic, emissive: '#3a2a22', emissiveIntensity: 0.18, envMap: tex.nightEnv, envMapIntensity: 0.25 })),
+    b22PinkGranite: get('b22PinkGranite', () => stdDS('#c18a7f', 0.34, 0.14, { emissive: '#3e211d', emissiveIntensity: 0.3, envMap: tex.nightEnv, envMapIntensity: 0.55 })),
     // 動画を参考にした創作ポスター・路線図の自己発光パネル（低画質では非表示）
     // 発光・灯り（MeshBasic で夜を照らす）
     glowWarm: get('glowWarm', () => basic('#ffd08a')),

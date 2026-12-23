@@ -1805,3 +1805,51 @@ M4 の簡略モデルに対してユーザーから「マップが実際と違�
 - 並木・植栽枡・丸鉢・ベンチ・街灯・赤絨毯の配置は R7/R8 のものを維持しており、Street View の細かな植栽位置・石の縁取りとは完全一致ではない。
 - センタープラザの高さ・上階ボリューム（OSM height 53.0m）と屋根・側面アーケードとの関係は次の屋根ラウンドで扱う。
 - タワー1階ロビー／タワー基壇の外観と、屋根・側面アーケード・両端の納まりの再構成が次の候補。
+
+---
+
+## 38. R8.22 タワー1階ロビー／タワー基壇の外観の再構成（2026-12-23）— 実施結果
+
+### 38.1 概要
+
+- Street View の再確認で判明したロビー／基壇外観の差分に対応し、閉じたベージュのロビーを、白黒斜め市松床・ローズ石壁・白い格子スカイライト・ピンク花崗岩の付柱・暖色ガラス店先・白いリング照明を持つ空間へ刷新した。
+- タワー基壇北西辺にピンク花崗岩の屋外コロネード（角柱6本・梁・コーニス）とモザイクタイル舗装を追加し、入口の庇をガラス屋根＋花崗岩ファシアへ変更した。順路・既存の当たり判定・点光源22・ヒーロービュー11のカメラは維持した。
+
+### 38.2 主な変更
+
+| 対象 | 内容 |
+|---|---|
+| 新テクスチャ（`src/world/textures.ts`） | `lobbySkylight`（512×512、白い格子スカイライト8×8・淡い空色ガラス・雲・映り込み）と `lobbyMosaic`（512×512、16×16の赤・グレー・ベージュ・暖色グレーのモザイクタイル）を追加 |
+| マテリアル（`src/world/materials.ts`） | `lobbySkylight`（`MeshBasicMaterial`）、`lobbyMosaic`（`MeshStandardMaterial`・roughness 0.55・metalness 0.1・emissive `#3a2a22`・0.18）、`b22PinkGranite`（`#c18a7f`・roughness 0.34・metalness 0.14・emissive `#3e211d`・0.3・`envMap` 0.55）を追加 |
+| ロビー内部（`src/world/garden_facilities.ts`） | 床を `checkerTile` クローン（`repeat(6,6)`・中心 `.5,.5`・`rotation=π/4`）の白黒斜め市松にし、赤絨毯を撤去。天井を `lobbySkylight` スカイライト＋クリーム石の縁取り＋白いリング照明2灯に変更。壁をローズ石壁 `towerLobbyRoseWall`（`stoneBlock` 共有・`#d8a694`・emissive `#4b2a21`・0.42）へ変更。南壁のアートパネル・ルーバーを撤去して暖色ガラス店先2区画（`shop_lumi`・`shop_flower2`）と濃色金属枠を追加し、西壁は `shop_kasa`・`shop_record`、北壁は `windowWarm`・`windowCool` に変更。東壁のエレベーターバンク3基と `TOWER LOBBY` 看板は維持。ピンク花崗岩の付柱7本、受付カウンター（花崗岩筐体＋クリーム石天板＋発光、`lobby-desk` 維持）、プランター（花崗岩、`lobby-planter` 維持）、ベンチ2台を配置 |
+| 屋外コロネード | 基壇北西辺 `(350.5,532.0)→(340.1,550.5)` に4本、`(360.0,522.0)→(367.8,514.2)` に2本のピンク花崗岩の角柱（1.05m角・高さ6m、台座・柱頭付き）を追加し、各柱に当たり判定 `tower-colonnade-column`（1.15m角）を追加。各辺にローズ花崗岩の梁（`G+5.75`〜`G+6.25`）とクリーム石コーニス（`G+6.25`〜`G+6.5`）、外側に幅2.7mのモザイク舗装 `tower-arcade-mosaic`（`lobbyMosaic`・`addRibbon`・当たり判定なし）を追加 |
+| キャノピー・照明 | 入口の庇をガラス屋根（`mats.glassRoof`）＋ピンク花崗岩ファシアに変更し、発光ライン・真鍮まぐさ・`TOWER LOBBY` 看板・金の粒を維持。点光源22は維持し、`ll` を `#fff2de`・115・距離32、`llOutside` を `#ffe2bd`・85・距離26 に調整 |
+| 維持したもの | Zone G の順路、既存の当たり判定（`lobby-desk`・`lobby-planter`）、点光源22、ヒーロービュー11のカメラ、建物外形、順路81点 |
+| テスト・ドキュメント | `docs/R8_22_REFERENCE.md` を新規作成し、`SPEC.md` 第48章・`README.md`・`docs/EXTERIOR_GAP_ANALYSIS.md` 第17節・`docs/RESEARCH.md` 第37章・`docs/PROGRESS.md`・`docs/FINAL_REPORT.md` 第38節・`CREDITS.md` を更新した |
+
+### 38.3 最終検証（R8.22・`npm run verify` 成功・exit 0）
+
+| 項目 | 結果 |
+|---|---|
+| `typecheck` | 成功（`tsc --noEmit`） |
+| `test`（vitest） | **30 / 30 成功** |
+| `build` | 成功。dist **3.71MB**（11ファイル、≤100MB） |
+| `smoke`（デスクトップ） | **79 / 79 成功**（ヒーロービュー11 mean=108.66、全11視点の輝度基準、予算チェック、エラー0） |
+| `smoke:mobile` | **33 / 33 成功** |
+| `traverse`（実入力踏破） | **8 / 8 成功**。**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0 |
+| `budget` 高画質 | 最大 **518コール／949,297三角形**（最悪 north_gate） |
+| `budget` 中画質 | 最大 **518コール／949,297三角形**（最悪 north_gate） |
+| `budget` 低画質 | 最大 **251コール／445,869三角形**（最悪 north_gate） |
+| テクスチャ | 概算 **102.4MB**（高67／中102／低88枚、≤128MB） |
+| 点光源・光の粒 | 点光源 **22**、金色ポイント **39,258**、きらめき **6,837**、赤307 |
+| コンソール/ページエラー・失敗・HTTP 4xx/5xx・外部リクエスト | 0 |
+
+- 証跡: `artifacts/verify-r8_22.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`、`artifacts/shots/r822-*.png`
+- 比較画像（`artifacts/shots/`）: `r822-hero11.png`、`r822-hero04.png`、`r822-lobby-north.png`、`r822-lobby-inside-se.png`、`r822-lobby-inside-ne.png`、`r822-tower-base-from-plaza.png`
+
+### 38.4 既知の限界・次の候補
+
+- タワー基壇の外観は既存プリズムの上に柱列・梁・モザイク舗装・キャノピーを追加したもので、基壇全体の曲面ガラスカーテンウォールや多層アーケードは再現していない。ロビー内の店先は既存の創作店名を使用している。
+- 柱列の当たり判定を6本に追加した（順路・smoke・traverse では干渉しないことを確認）。
+- テクスチャは `lobbySkylight`・`lobbyMosaic` の2枚を追加（各512×512）。テクスチャ概算は 99.73MB → 102.4MB。
+- 次は屋根・側面アーケード・両端の納まりの再構成。
