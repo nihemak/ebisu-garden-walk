@@ -743,6 +743,19 @@ async function main() {
         r825.rampClear,
         `openingClear=${r825.rampClear}`,
       );
+      const r826 = await page.evaluate(() => {
+        const points = [[354.7, 596.94], [402.7, 649.04], [388.15, 650.62]];
+        const hits = points.map(([x, z]) => {
+          const p = window.__ew.probeCollision(x, z);
+          return { hit: p.res.hit, tag: p.near.some((n) => n.includes('tower-outer-colonnade-column')) };
+        });
+        return { hits, lobbyClear: !window.__ew.probeCollision(362, 535).res.hit };
+      });
+      check(
+        'R8.26: タワー基壇の南西・南東・南側ファサードに屋外コロネード柱の当たり判定があり、ロビー内は通行可能',
+        r826.hits.every((h) => h.hit && h.tag) && r826.lobbyClear,
+        `hits=${r826.hits.map((h) => `${h.hit}/${h.tag}`).join(',')} lobbyClear=${r826.lobbyClear}`,
+      );
     }
 
     // 終了 → 最初から歩く → タイトルへ戻る の流れ

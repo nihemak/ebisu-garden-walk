@@ -1862,6 +1862,176 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, colItems, 'tower-colonnade-columns');
       addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, baseItems, 'tower-colonnade-caps');
     }
+    // ---- R8.26: 基壇の南西・南東・西側ファサードに多層アーケードの帯・柱・ガラスキューポラを追加 ----
+    {
+      const outerColumns: InstanceItem[] = [];
+      const outerCaps: InstanceItem[] = [];
+      const outerPilasters: InstanceItem[] = [];
+      const atriumMullions: InstanceItem[] = [];
+      const makeFrame = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1e-6;
+        const tx = dx / len;
+        const tz = dz / len;
+        let nx = -tz;
+        let nz = tx;
+        const mx = (a.x + b.x) / 2;
+        const mz = (a.z + b.z) / 2;
+        if (nx * (mx - TOWER.cx) + nz * (mz - TOWER.cz) < 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        return {
+          len,
+          tx,
+          tz,
+          nx,
+          nz,
+          rot: -Math.atan2(tz, tx),
+          P: (t: number, out: number): { x: number; z: number } => ({
+            x: a.x + dx * t + nx * out,
+            z: a.z + dz * t + nz * out,
+          }),
+        };
+      };
+      const addOuterEdge = (
+        a: { x: number; z: number },
+        b: { x: number; z: number },
+        opts: {
+          cols: number[];
+          pilasters: number[];
+          mosaicScale: number;
+          mosaic?: boolean;
+          lights?: boolean;
+        },
+      ): void => {
+        const f = makeFrame(a, b);
+        for (const t of opts.cols) {
+          const p = f.P(t, 0.62);
+          outerColumns.push({ x: p.x, y: G + 3.0, z: p.z, sx: 1.05, sy: 6.0, sz: 1.05, rotY: f.rot });
+          outerCaps.push({ x: p.x, y: G + 0.2, z: p.z, sx: 1.32, sy: 0.4, sz: 1.32, rotY: f.rot });
+          outerCaps.push({ x: p.x, y: G + 5.52, z: p.z, sx: 1.32, sy: 0.36, sz: 1.32, rotY: f.rot });
+          collision.addBoxCenter(p.x, p.z, 1.15, 1.15, 'tower-outer-colonnade-column');
+        }
+        const beam = f.P(0.5, 0.62);
+        addBox(scene, { material: granite, cx: beam.x, cz: beam.z, sx: f.len + 0.4, sz: 1.25, y0: G + 5.75, y1: G + 6.25, rotY: f.rot, name: 'tower-outer-colonnade-beam' });
+        addBox(scene, { material: mats.b5CreamTrim, cx: beam.x, cz: beam.z, sx: f.len + 0.6, sz: 1.45, y0: G + 6.25, y1: G + 6.5, rotY: f.rot, name: 'tower-outer-colonnade-cornice' });
+        if (opts.mosaic !== false) {
+          const p1 = f.P(0, 1.35);
+          const p2 = f.P(1, 1.35);
+          addRibbon(scene, { material: mats.lobbyMosaic, points: [p1, p2], halfW: 1.35, y: () => G + 0.028, vScale: opts.mosaicScale, uvAcross: 1.0, name: 'tower-outer-arcade-mosaic' });
+        }
+        // 多層アーケードのクラシカルな水平帯（下層・中層・頂部の3段）
+        for (const [y0, y1, nm, mat] of [
+          [G + 7.15, G + 7.6, 'tower-podium-band-lower', mats.b5CreamTrim],
+          [G + 14.35, G + 14.85, 'tower-podium-band-upper', mats.b5CreamTrim],
+          [G + 21.25, G + 21.65, 'tower-podium-band-top', granite],
+        ] as [number, number, string, THREE.Material][]) {
+          const c = f.P(0.5, 0.16);
+          addBox(scene, { material: mat, cx: c.x, cz: c.z, sx: f.len + 0.3, sz: 0.34, y0, y1, rotY: f.rot, name: nm });
+        }
+        for (const t of opts.pilasters) {
+          const p = f.P(t, 0.18);
+          outerPilasters.push({ x: p.x, y: (G + 6.5 + G + 21.2) / 2, z: p.z, sx: 0.82, sy: 14.7, sz: 0.34, rotY: f.rot });
+        }
+        if (opts.lights !== false) {
+          const n = Math.max(2, Math.round(f.len / 2.2));
+          for (let i = 0; i <= n; i++) {
+            const p = f.P(i / n, 0.78);
+            ctx.addGold(p.x, G + 6.56, p.z);
+            if (i % 6 === 0) ctx.addSparkle(p.x, G + 6.58, p.z);
+          }
+        }
+      };
+
+      // 南西側（プロムナード・タワー西側から見える辺）、南東側（ガーデンホール側）、南側の切欠き
+      addOuterEdge({ x: 385.2, z: 626.2 }, { x: 335.1, z: 576.7 }, { cols: [0.12, 0.36, 0.6, 0.84], pilasters: [0.06, 0.2, 0.34, 0.66, 0.8, 0.94], mosaicScale: 10 });
+      addOuterEdge({ x: 443.1, z: 609.7 }, { x: 394.5, z: 656.0 }, { cols: [0.12, 0.36, 0.6, 0.84], pilasters: [0.06, 0.2, 0.34, 0.48, 0.62, 0.76, 0.9], mosaicScale: 9 });
+      addOuterEdge({ x: 394.5, z: 656.0 }, { x: 374.8, z: 636.6 }, { cols: [0.3, 0.72], pilasters: [0.1, 0.36, 0.62, 0.88], mosaicScale: 4 });
+      // 既存の北西コロネードの上にも水平帯とピラスターを重ね、基壇全体の階層をそろえる
+      addOuterEdge({ x: 350.5, z: 532.0 }, { x: 340.1, z: 550.5 }, { cols: [], pilasters: [0.1, 0.4, 0.7, 0.95], mosaicScale: 4, mosaic: false, lights: false });
+      addOuterEdge({ x: 360.0, z: 522.0 }, { x: 367.8, z: 514.2 }, { cols: [], pilasters: [0.2, 0.65], mosaicScale: 4, mosaic: false, lights: false });
+
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, outerColumns, 'tower-outer-colonnade-columns');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, outerCaps, 'tower-outer-colonnade-caps');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, outerPilasters, 'tower-podium-pilasters');
+
+      // 南西側の中央に、白い格子スカイライトのキャノピーとガラスキューポラ（屋外から見えるアトリウム）を追加
+      {
+        const f = makeFrame({ x: 385.2, z: 626.2 }, { x: 335.1, z: 576.7 });
+        const t0 = 0.375;
+        const t1 = 0.585;
+        const midT = (t0 + t1) / 2;
+        const segLen = (t1 - t0) * f.len;
+        const gx = f.P(midT, 0.08);
+        const glassRot = Math.atan2(f.nx, f.nz);
+        const glassY0 = G + 7.65;
+        const glassY1 = G + 14.25;
+        addPlane(scene, mats.glassRoof, segLen, glassY1 - glassY0, gx.x, (glassY0 + glassY1) / 2, gx.z, glassRot, 0, 'tower-podium-atrium-glass');
+        // ガラス面の縦桟と横桟
+        const mullionN = 6;
+        for (let i = 0; i <= mullionN; i++) {
+          const p = f.P(t0 + (t1 - t0) * (i / mullionN), 0.14);
+          atriumMullions.push({ x: p.x, y: (glassY0 + glassY1) / 2, z: p.z, sx: 0.1, sy: glassY1 - glassY0, sz: 0.12, rotY: f.rot });
+        }
+        for (const y of [G + 9.0, G + 11.2, G + 13.4]) {
+          const c = f.P(midT, 0.14);
+          addBox(scene, { material: mats.metalDark, cx: c.x, cz: c.z, sx: segLen + 0.1, sz: 0.12, y0: y - 0.05, y1: y + 0.05, rotY: f.rot, name: 'tower-podium-atrium-transom' });
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, atriumMullions, 'tower-podium-atrium-mullions');
+
+        // 白い格子スカイライトの傾斜キャノピー（6 面の格子パネルを1つのジオメトリにまとめる）
+        const halfW = segLen / 2 + 0.35;
+        const outTop = 0.18;
+        const outLow = 3.55;
+        const yTop = G + 8.35;
+        const yLow = G + 6.55;
+        const C = f.P(midT, 0);
+        const pt = (u: number, out: number, y: number): { x: number; y: number; z: number } => ({
+          x: C.x + f.tx * u + f.nx * out,
+          y,
+          z: C.z + f.tz * u + f.nz * out,
+        });
+        const panels = 6;
+        const pos: number[] = [];
+        const uvs: number[] = [];
+        const idx: number[] = [];
+        for (let i = 0; i < panels; i++) {
+          const u0 = -halfW + (i / panels) * halfW * 2;
+          const u1 = -halfW + ((i + 1) / panels) * halfW * 2;
+          const A = pt(u0, outTop, yTop);
+          const B = pt(u1, outTop, yTop);
+          const C2 = pt(u1, outLow, yLow);
+          const D = pt(u0, outLow, yLow);
+          const base = i * 4;
+          pos.push(A.x, A.y, A.z, B.x, B.y, B.z, C2.x, C2.y, C2.z, D.x, D.y, D.z);
+          uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+        const canopyGeo = new THREE.BufferGeometry();
+        canopyGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        canopyGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        canopyGeo.setIndex(idx);
+        canopyGeo.computeVertexNormals();
+        const canopy = new THREE.Mesh(canopyGeo, mats.lobbySkylight);
+        canopy.name = 'tower-podium-atrium-skylight';
+        scene.add(canopy);
+        // キャノピーの外周フレーム（花崗岩の妻梁・側梁）と中間リブ
+        const A0 = pt(-halfW, outTop, yTop);
+        const B0 = pt(halfW, outTop, yTop);
+        const C0 = pt(halfW, outLow, yLow);
+        const D0 = pt(-halfW, outLow, yLow);
+        addChordBox(scene, A0, B0, 0.14, 0.18, granite, 'tower-podium-atrium-frame-top');
+        addChordBox(scene, D0, C0, 0.18, 0.22, granite, 'tower-podium-atrium-eave');
+        addChordBox(scene, A0, D0, 0.14, 0.18, granite, 'tower-podium-atrium-frame-side');
+        addChordBox(scene, B0, C0, 0.14, 0.18, granite, 'tower-podium-atrium-frame-side');
+        for (const frac of [-0.5, 0, 0.5]) {
+          const uu = frac * halfW;
+          addChordBox(scene, pt(uu, outTop, yTop), pt(uu, outLow, yLow), 0.07, 0.11, mats.metalDark, 'tower-podium-atrium-rib');
+        }
+      }
+    }
     // 正面のガラス越しの明るいロビーの見た目を強調する透明ガラス面
     addPlane(scene, new THREE.MeshStandardMaterial({ color: '#dcebf5', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false, emissive: '#7e9bb0', emissiveIntensity: 0.35 }), 13.5, 5.4, 355.25, G + 2.72, 527.0, 0.811, 0, 'lobby-front-glass');
     // 入口のキャノピー（基壇の北西辺から張り出すガラス屋根）と頭上サイン
