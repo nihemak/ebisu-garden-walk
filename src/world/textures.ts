@@ -3119,3 +3119,159 @@ export function makeLobbyMosaicTexture(): THREE.CanvasTexture {
   tex.anisotropy = 8;
   return tex;
 }
+
+/** R8.23: センタープラザの上階（ローズ石＋2フロアの窓・クリーム石の帯・コーニス）512×512 */
+export function makeCenterPlazaUpperFacadeTexture(): THREE.CanvasTexture {
+  const tex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+    const rng = createRng(2321);
+    // ローズ石のベース
+    const base = ctx.createLinearGradient(0, 0, 0, h);
+    base.addColorStop(0, '#d9a493');
+    base.addColorStop(0.55, '#cc8e80');
+    base.addColorStop(1, '#bd7e72');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+    // 石積みの目地と色むら
+    const course = 22;
+    for (let r = 0; r < Math.ceil(h / course); r++) {
+      const y0 = r * course;
+      for (let x = -((r % 2) * 28); x < w; x += 56) {
+        const xx = Math.max(0, x);
+        const x1 = Math.min(w, x + 56);
+        if (x1 <= xx) continue;
+        if (rng.chance(0.35)) {
+          ctx.fillStyle = rng.chance(0.5) ? 'rgba(255,236,224,0.06)' : 'rgba(74,34,28,0.06)';
+          ctx.fillRect(xx, y0, x1 - xx, course);
+        }
+      }
+      ctx.strokeStyle = 'rgba(72,34,28,0.20)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(0, y0 + 0.5);
+      ctx.lineTo(w, y0 + 0.5);
+      ctx.stroke();
+      for (let x = (r % 2) * 28; x < w; x += 56) {
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, y0);
+        ctx.lineTo(x + 0.5, y0 + course);
+        ctx.stroke();
+      }
+    }
+    // 最上部のクリーム石コーニスとデンティル
+    ctx.fillStyle = '#ecdcc1';
+    ctx.fillRect(0, 0, w, 24);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(0, 0, w, 4);
+    ctx.fillStyle = 'rgba(40,24,18,0.32)';
+    ctx.fillRect(0, 24, w, 4);
+    ctx.fillStyle = '#dcc8a9';
+    for (let x = 0; x < w; x += 22) ctx.fillRect(x + 4, 28, 12, 7);
+    // ベイ（4ベイ・横12m）と付柱
+    const bayW = w / 4;
+    const drawPilaster = (px: number) => {
+      const g = ctx.createLinearGradient(px - 10, 0, px + 10, 0);
+      g.addColorStop(0, 'rgba(255,235,220,0.22)');
+      g.addColorStop(0.45, 'rgba(255,235,220,0.05)');
+      g.addColorStop(1, 'rgba(60,26,20,0.20)');
+      ctx.fillStyle = g;
+      ctx.fillRect(px - 10, 42, 20, h - 70);
+      ctx.fillStyle = '#ead7bd';
+      ctx.fillRect(px - 14, 38, 28, 12);
+      ctx.fillRect(px - 14, h - 46, 28, 10);
+    };
+    drawPilaster(8);
+    drawPilaster(w - 8);
+    // 2フロアの窓（上段 y=58..198、下段 y=278..442）
+    const floors: [number, number, number][] = [
+      [58, 128, 22],
+      [278, 144, 20],
+    ];
+    for (const [wy, wh, wxOff] of floors) {
+      for (let b = 0; b < 4; b++) {
+        const x0 = b * bayW;
+        const wx = x0 + wxOff;
+        const ww = bayW - wxOff * 2;
+        // 窓枠の影とクリーム石の枠
+        ctx.fillStyle = 'rgba(52,24,20,0.28)';
+        ctx.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
+        ctx.fillStyle = '#eddac1';
+        ctx.fillRect(wx - 7, wy - 7, ww + 14, wh + 14);
+        // ガラス
+        const lit = rng.chance(0.66);
+        const wg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+        if (lit) {
+          wg.addColorStop(0, '#ffe8c0');
+          wg.addColorStop(0.55, '#f2c58f');
+          wg.addColorStop(1, '#c78955');
+        } else {
+          wg.addColorStop(0, '#4b5b6e');
+          wg.addColorStop(1, '#222c3b');
+        }
+        ctx.fillStyle = wg;
+        ctx.fillRect(wx, wy, ww, wh);
+        if (lit) {
+          ctx.fillStyle = 'rgba(120,70,38,0.26)';
+          ctx.fillRect(wx + 6, wy + wh * 0.64, ww - 12, 5);
+          ctx.fillRect(wx + rng.range(8, 34), wy + wh * 0.38, rng.range(16, 30), wh * 0.4);
+          ctx.fillStyle = 'rgba(255,248,226,0.2)';
+          ctx.fillRect(wx + ww * 0.56, wy + 6, 8, wh - 12);
+        }
+        // 映り込み
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(wx, wy, ww, wh);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.beginPath();
+        ctx.moveTo(wx + 10, wy);
+        ctx.lineTo(wx + 30, wy);
+        ctx.lineTo(wx + 2, wy + wh);
+        ctx.lineTo(wx - 18, wy + wh);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        // 窓枠の十字桟とクリーム石のアーチ風まぐさ
+        ctx.fillStyle = '#4a3224';
+        ctx.fillRect(wx + ww / 2 - 3, wy, 6, wh);
+        ctx.fillRect(wx, wy + wh * 0.46 - 2.5, ww, 5);
+        ctx.fillStyle = '#e8d3b8';
+        ctx.fillRect(wx - 10, wy - 15, ww + 20, 9);
+        ctx.fillStyle = '#6e4334';
+        ctx.beginPath();
+        ctx.arc(wx + ww / 2, wy - 16, ww * 0.5, Math.PI, Math.PI * 2);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(232,211,184,0.9)';
+        ctx.stroke();
+        ctx.fillStyle = '#e8d3b8';
+        ctx.fillRect(wx - 9, wy + wh + 4, ww + 18, 9);
+      }
+    }
+    // 階間のクリーム石帯と影
+    ctx.fillStyle = '#ead4b8';
+    ctx.fillRect(0, 222, w, 30);
+    ctx.fillStyle = 'rgba(255,255,255,0.24)';
+    ctx.fillRect(0, 222, w, 4);
+    ctx.fillStyle = 'rgba(45,22,18,0.28)';
+    ctx.fillRect(0, 248, w, 4);
+    // 底部の帯（下層ファサードのコーニスと接続）
+    ctx.fillStyle = '#d9c2a5';
+    ctx.fillRect(0, 486, w, 26);
+    ctx.fillStyle = 'rgba(45,22,18,0.3)';
+    ctx.fillRect(0, 482, w, 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(0, 486, w, 3);
+    // 薄い霜・汚れ
+    for (let i = 0; i < 8; i++) {
+      const cx = rng.range(0, w);
+      const cy = rng.range(30, h - 20);
+      const rr = rng.range(26, 80);
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+      g.addColorStop(0, rng.chance(0.5) ? 'rgba(255,245,235,0.06)' : 'rgba(60,30,24,0.06)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+  });
+  tex.anisotropy = 8;
+  return tex;
+}

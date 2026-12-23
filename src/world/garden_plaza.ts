@@ -835,6 +835,32 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         );
       }
     }
+    // R8.23: スプリングライン（両サイドの壁際）に沿う深緑の鉄骨トラス（弦材・垂直材・斜材）
+    {
+      const tEdge = HALF_W - 0.28;
+      const yBot = SPRING + 0.22;
+      const yTop = SPRING + 0.86;
+      const P = (s: number, t: number, y: number): { x: number; y: number; z: number } => ({
+        x: M_NW.x + axis.x * s + qn.x * t,
+        y,
+        z: M_NW.z + axis.z * s + qn.z * t,
+      });
+      for (const side of [-1, 1]) {
+        const t = side * tEdge;
+        for (let i = 0; i < ribCount - 1; i++) {
+          const s0 = (i / (ribCount - 1)) * vaultLen;
+          const s1 = ((i + 1) / (ribCount - 1)) * vaultLen;
+          addChordBox(scene, P(s0, t, yBot), P(s1, t, yBot), 0.16, 0.2, ribMat, 'center-vault-edge-truss');
+          addChordBox(scene, P(s0, t, yTop), P(s1, t, yTop), 0.16, 0.2, ribMat, 'center-vault-edge-truss');
+          if (i % 2 === 0) addChordBox(scene, P(s0, t, yBot), P(s1, t, yTop), 0.09, 0.12, ribMat, 'center-vault-edge-truss');
+          else addChordBox(scene, P(s0, t, yTop), P(s1, t, yBot), 0.09, 0.12, ribMat, 'center-vault-edge-truss');
+        }
+        for (let i = 0; i < ribCount; i++) {
+          const s = (i / (ribCount - 1)) * vaultLen;
+          addChordBox(scene, P(s, t, yBot), P(s, t, yTop), 0.11, 0.14, ribMat, 'center-vault-edge-truss');
+        }
+      }
+    }
     // リブに沿った金色の電飾（大屋根の骨格をなぞる）
     for (let i = 0; i < ribCount; i++) {
       const s = (i / (ribCount - 1)) * vaultLen;
@@ -873,25 +899,39 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     const wdir = { x: qn.x, z: qn.z };
     const segGeo = new THREE.BoxGeometry(1, 0.34, 0.5);
     const fromX = new THREE.Vector3(1, 0, 0);
-    for (let j = 0; j < archSegs; j++) {
-      const t0 = -HALF_W + (j / archSegs) * HALF_W * 2;
-      const t1 = -HALF_W + ((j + 1) / archSegs) * HALF_W * 2;
-      const y0 = archY(t0) + 0.08;
-      const y1 = archY(t1) + 0.08;
-      const x0 = center.x + wdir.x * t0;
-      const z0 = center.z + wdir.z * t0;
-      const x1 = center.x + wdir.x * t1;
-      const z1 = center.z + wdir.z * t1;
-      const dx = x1 - x0;
-      const dy = y1 - y0;
-      const dz = z1 - z0;
-      const segLen = Math.hypot(dx, dy, dz);
-      const mesh = new THREE.Mesh(segGeo, ribMat);
-      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-      mesh.quaternion.setFromUnitVectors(fromX, new THREE.Vector3(dx / segLen, dy / segLen, dz / segLen));
-      mesh.scale.set(segLen + 0.15, 1, 1);
-      mesh.name = 'center-vault-end-rib';
-      scene.add(mesh);
+    const isNW = Math.abs(center.x - M_NW.x) < 0.01 && Math.abs(center.z - M_NW.z) < 0.01;
+    const inward = isNW ? axis : { x: -axis.x, z: -axis.z };
+    // R8.23: アーチ端を二重リブ＋横材のトラスにして、参考の立体的なアーチ口に寄せる
+    for (const off of [0, 0.58]) {
+      const cx = center.x + inward.x * off;
+      const cz = center.z + inward.z * off;
+      for (let j = 0; j < archSegs; j++) {
+        const t0 = -HALF_W + (j / archSegs) * HALF_W * 2;
+        const t1 = -HALF_W + ((j + 1) / archSegs) * HALF_W * 2;
+        const y0 = archY(t0) + 0.08;
+        const y1 = archY(t1) + 0.08;
+        const x0 = cx + wdir.x * t0;
+        const z0 = cz + wdir.z * t0;
+        const x1 = cx + wdir.x * t1;
+        const z1 = cz + wdir.z * t1;
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const dz = z1 - z0;
+        const segLen = Math.hypot(dx, dy, dz);
+        const mesh = new THREE.Mesh(segGeo, ribMat);
+        mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+        mesh.quaternion.setFromUnitVectors(fromX, new THREE.Vector3(dx / segLen, dy / segLen, dz / segLen));
+        mesh.scale.set(segLen + 0.15, 1, 1);
+        mesh.name = 'center-vault-end-rib';
+        scene.add(mesh);
+      }
+    }
+    for (let j = 0; j <= archSegs; j += 3) {
+      const t = -HALF_W + (j / archSegs) * HALF_W * 2;
+      const y = archY(t) + 0.08;
+      const x0 = center.x + wdir.x * t;
+      const z0 = center.z + wdir.z * t;
+      addChordBox(scene, { x: x0, y, z: z0 }, { x: x0 + inward.x * 0.58, y, z: z0 + inward.z * 0.58 }, 0.12, 0.2, ribMat, 'center-vault-end-truss');
     }
   };
   const addEndWall = (center: Vec2, openHalf: number, openingBottom: number, openingTop: number): void => {

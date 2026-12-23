@@ -822,3 +822,16 @@ Street View の再確認（[`docs/STREETVIEW_REFERENCE.md`](./docs/STREETVIEW_RE
 5. **キャノピー・照明**: 入口の庇をガラス屋根（`mats.glassRoof`）＋ピンク花崗岩のファシアに変更し、発光ライン・真鍮まぐさ・`TOWER LOBBY` 看板・金の粒を維持。点光源22は維持し、ロビー内 `ll` を `#fff2de`・115・距離32、屋外 `llOutside` を `#ffe2bd`・85・距離26 に調整した
 6. **維持したもの**: ロビー・SA の歩行順路（Zone G）、既存の当たり判定（`lobby-desk`・`lobby-planter` を含む）、点光源22、ヒーロービュー11のカメラ、建物外形
 7. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **518コール／949,297三角形**、低 **251コール／445,869三角形**（最悪 north_gate）、テクスチャ概算 **102.4MB**、dist **3.71MB**（11ファイル）。ヒーロービュー11 mean=108.66。比較画像は `artifacts/shots/r822-*.png`（参考画像は不使用）
+
+---
+
+## 49. R8.23 屋根・側面アーケード・両端の納まりとセンタープラザ上階（2026-12-23）
+
+Street View の再確認（[`docs/STREETVIEW_REFERENCE.md`](./docs/STREETVIEW_REFERENCE.md)）を踏まえた屋根まわりとセンタープラザ上階の調整。第48章までの契約（順路・ウェイポイント81点・ヒーロービューのカメラ・ゾーン A〜G・看板の創作名・完全オフライン・予算上限・屋根の平面範囲と形状）は維持する（詳細は [`docs/R8_23_REFERENCE.md`](./docs/R8_23_REFERENCE.md)・`docs/FINAL_REPORT.md` 第39節）。
+
+1. **センタープラザ上階（`textures.ts`・`garden_facilities.ts`）**: 新テクスチャ `makeCenterPlazaUpperFacadeTexture()`（512×512、ローズ石壁・石積み目地・クリーム石コーニス＋デンティル・4ベイの付柱・2フロア分の窓・階間帯・霜）を追加し、`WorldTextures.centerPlazaUpperFacade` に登録。既存下層ファサード（`B1_Y`〜`G+12.6`）の上へ同外形 `CENTER_PLAZA_BLDG` の上階プリズム `center-plaza-upper`（`G+12.6`〜`G+21.0`、`uScale: 12`、`uvScale: [1,1]`、`top: mats.roofDark`）を追加した。当たり判定 `center-plaza-building` は既存のまま。屋上のスカイライト3連を撤去し、ドームを `G+21.6`（ドーム `G+22.2`・頂飾り `G+24.9`）へ移動した
+2. **屋根のスプリングライン鉄骨トラス（`garden_plaza.ts`）**: 大屋根の両サイド `t=±(HALF_W-0.28)`・`y=SPRING+0.22`〜`SPRING+0.86` に深緑 `ribMat` の上下弦材・垂直材・交互の斜材からなる `center-vault-edge-truss` を追加した（`addChordBox`、マージ済み）
+3. **アーチ端の二重リブ＋横材（`garden_plaza.ts`）**: `addEndRib` を、アーチ端の内側0.58mにもう1本のアーチリブを追加する二重リブ構成にし、3区間おきに横材 `center-vault-end-truss` を追加した（北西端・南東端の両方）
+4. **夜空下地の調整（`materials.ts`）**: `vaultRoofSky` のグラデーションを `#1d4368` / `#132f54` / `#081a36` / `#040f24` に変更し、天頂の青み・天の川風の帯のアルファを低減。星を480→360個（アルファ0.12〜0.62・半径0.5〜1.5）、きらめきのアルファを0.10、月のグローも控えめにした
+5. **維持したもの**: 屋根の範囲・半楕円形状（`HALF_W=16.25`・`SPRING=G+4.7`・`VAULT_RISE=9.2`）、`createVaultGlassMaterial` の基本パラメータ、パーリン・金色電飾・ロッジア・市松床・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22
+6. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **520コール／952,911三角形**、低 **252コール／447,640三角形**（最悪 north_gate）、テクスチャ概算 **103.73MB**、dist **3.71MB**（11ファイル）。ヒーロービュー4 mean=146.39・5 mean=135.11・6 mean=139.73・8 mean=124.66。比較画像は `artifacts/shots/r823-*.png`（参考画像は不使用）

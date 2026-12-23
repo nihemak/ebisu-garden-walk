@@ -1853,3 +1853,51 @@ M4 の簡略モデルに対してユーザーから「マップが実際と違�
 - 柱列の当たり判定を6本に追加した（順路・smoke・traverse では干渉しないことを確認）。
 - テクスチャは `lobbySkylight`・`lobbyMosaic` の2枚を追加（各512×512）。テクスチャ概算は 99.73MB → 102.4MB。
 - 次は屋根・側面アーケード・両端の納まりの再構成。
+
+---
+
+## 39. R8.23 屋根・側面アーケード・両端の納まりとセンタープラザ上階の再構成（2026-12-23）— 実施結果
+
+### 39.1 概要
+
+- Street View の再確認を踏まえ、大屋根にスプリングラインの深緑鉄骨トラスとアーチ端の二重リブ＋横材を追加し、夜空下地 `vaultRoofSky` を落ち着いた夜の青へ調整した。屋根の平面範囲・半楕円形状は OSM・航空写真と整合するため維持した。
+- センタープラザにはローズ石＋2フロアの窓からなる上階プリズム（`G+12.6`〜`G+21.0`）を同外形で追加し、屋上のスカイライト3連を撤去してドームを上階の屋根へ移動した。既存の当たり判定・順路・カメラ・点光源22は維持した。
+
+### 39.2 主な変更
+
+| 対象 | 内容 |
+|---|---|
+| 新テクスチャ（`src/world/textures.ts`） | `makeCenterPlazaUpperFacadeTexture()`（512×512、ローズ石壁・石積みの目地と色むら・クリーム石コーニス＋デンティル・4ベイの付柱・2フロアの窓（クリーム石枠・アーチ風まぐさ・十字桟・映り込み）・階間帯・底部の帯・霜）を追加し、`WorldTextures.centerPlazaUpperFacade` に登録 |
+| センタープラザ上階（`src/world/garden_facilities.ts`） | 既存下層ファサードの上に、同外形 `CENTER_PLAZA_BLDG` の上階プリズム `center-plaza-upper`（`G+12.6`〜`G+21.0`、`uScale: 12`、`uvScale: [1,1]`、`top: mats.roofDark`）を追加した。当たり判定 `center-plaza-building` は既存のまま。屋上のスカイライト3連（`center-plaza-roof-skylight`・`center-plaza-skylight-glow`）を撤去し、ドームを `G+21.6`（ドーム `G+22.2`・頂飾り `G+24.9`）へ移動した |
+| 屋根のスプリングライン鉄骨トラス（`src/world/garden_plaza.ts`） | 両サイド `t=±(HALF_W-0.28)`・`y=SPRING+0.22`〜`SPRING+0.86` に、深緑 `ribMat` の上下弦材・垂直材・交互の斜材からなる `center-vault-edge-truss` を追加した（`addChordBox`、マージ済み） |
+| アーチ端の二重リブ＋横材（`garden_plaza.ts`） | `addEndRib` を、アーチ端の内側0.58mにもう1本のアーチリブを追加する二重リブ構成にし、3区間おきに横材 `center-vault-end-truss` を追加した（北西端・南東端の両方） |
+| 夜空下地の調整（`src/world/materials.ts`） | `vaultRoofSky` のグラデーションを `#1d4368` / `#132f54` / `#081a36` / `#040f24` に変更し、天頂の青み・天の川風の帯のアルファを低減。星を480→360個（アルファ0.12〜0.62・半径0.5〜1.5）、きらめきのアルファを0.10、月のグローを控えめにした |
+| 維持したもの | 屋根の範囲・半楕円形状（`HALF_W=16.25`・`SPRING=G+4.7`・`VAULT_RISE=9.2`）、`createVaultGlassMaterial` の基本パラメータ、パーリン・金色電飾・ロッジア・市松床・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22 |
+| テスト・ドキュメント | 追加した当たり判定はなし。`docs/R8_23_REFERENCE.md` を新規作成し、`SPEC.md` 第49章・`README.md`・`docs/EXTERIOR_GAP_ANALYSIS.md` 第18節・`docs/RESEARCH.md` 第38章・`docs/PROGRESS.md`・`docs/FINAL_REPORT.md` 第39節・`CREDITS.md` を更新した |
+
+### 39.3 最終検証（R8.23・`npm run verify` 成功・exit 0）
+
+| 項目 | 結果 |
+|---|---|
+| `typecheck` | 成功（`tsc --noEmit`） |
+| `test`（vitest） | **30 / 30 成功** |
+| `build` | 成功。dist **3.71MB**（11ファイル、≤100MB） |
+| `smoke`（デスクトップ） | **79 / 79 成功**（ヒーロービュー4 mean=146.39・5 mean=135.11・6 mean=139.73・8 mean=124.66、全11視点の輝度基準、予算チェック、エラー0） |
+| `smoke:mobile` | **33 / 33 成功** |
+| `traverse`（実入力踏破） | **8 / 8 成功**。**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0 |
+| `budget` 高画質 | 最大 **520コール／952,911三角形**（最悪 north_gate） |
+| `budget` 中画質 | 最大 **520コール／952,911三角形**（最悪 north_gate） |
+| `budget` 低画質 | 最大 **252コール／447,640三角形**（最悪 north_gate） |
+| テクスチャ | 概算 **103.73MB**（高68／中103／低89枚、≤128MB） |
+| 点光源・光の粒 | 点光源 **22**、金色ポイント **39,258**、きらめき **6,837**、赤307 |
+| コンソール/ページエラー・失敗・HTTP 4xx/5xx・外部リクエスト | 0 |
+
+- 証跡: `artifacts/verify-r8_23.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`、`artifacts/shots/r823-*.png`
+- 比較画像（`artifacts/shots/`）: `r823-hero04.png`、`r823-hero05.png`、`r823-hero06.png`、`r823-hero08.png`、`r823-roof-inside-se.png`、`r823-roof-inside-nw.png`、`r823-slope-top-ne.png`、`r823-centerplaza-tall.png`、`r823-slope-to-center.png`
+
+### 39.4 既知の限界・次の候補
+
+- 屋根の平面範囲は OSM・国土地理院航空写真と整合するため変更していない。リブ本数・部材断面・南東端の開口/階段までは未再現。
+- センタープラザ上階は既存ポリゴンをそのまま押し上げた外形で、実際のセットバック・ドーム位置の詳細は推定の範囲（高さ `G+21.0m`、OSM height 53.0m までは上げていない）。
+- 屋上のスカイライト3連は上階追加後に撤去し、ドームを上階の屋根へ移動した。
+- テクスチャは `centerPlazaUpperFacade`（512×512）を1枚追加。テクスチャ概算は 102.4MB → 103.73MB。既存上限内。

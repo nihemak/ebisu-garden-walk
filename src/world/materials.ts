@@ -32,6 +32,7 @@ import {
   makeTowerGlassFacadeTexture,
   makeLobbySkylightTexture,
   makeLobbyMosaicTexture,
+  makeCenterPlazaUpperFacadeTexture,
 } from './textures';
 import { createRng } from './rng';
 
@@ -74,6 +75,7 @@ export interface WorldTextures {
   vaultRoofSky: THREE.CanvasTexture;
   checkerTile: THREE.CanvasTexture;
   centerPlazaFacade: THREE.CanvasTexture;
+  centerPlazaUpperFacade: THREE.CanvasTexture;
   glassSquareFacade: THREE.CanvasTexture;
   roseTile: THREE.CanvasTexture;
   museumVerticalSign: THREE.CanvasTexture;
@@ -398,19 +400,19 @@ export function createWorldTextures(): WorldTextures {
   // R8.17: 大屋根の内側から見える夜空の下地（グラデーション＋星＋淡い天の川。ビルは描かない）
   const vaultRoofSky = makeCanvasTexture(1024, 512, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#25527f');
-    g.addColorStop(0.16, '#173a66');
-    g.addColorStop(0.42, '#0a1d40');
-    g.addColorStop(0.5, '#061634');
-    g.addColorStop(0.58, '#0a1d40');
-    g.addColorStop(0.84, '#173a66');
-    g.addColorStop(1, '#25527f');
+    g.addColorStop(0, '#1d4368');
+    g.addColorStop(0.16, '#132f54');
+    g.addColorStop(0.42, '#081a36');
+    g.addColorStop(0.5, '#040f24');
+    g.addColorStop(0.58, '#081a36');
+    g.addColorStop(0.84, '#132f54');
+    g.addColorStop(1, '#1d4368');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     // 天頂の青み
     const zenith = ctx.createRadialGradient(w * 0.52, h * 0.46, 12, w * 0.52, h * 0.46, w * 0.55);
-    zenith.addColorStop(0, 'rgba(44,100,166,0.34)');
-    zenith.addColorStop(0.5, 'rgba(24,58,110,0.14)');
+    zenith.addColorStop(0, 'rgba(44,100,166,0.22)');
+    zenith.addColorStop(0.5, 'rgba(24,58,110,0.08)');
     zenith.addColorStop(1, 'rgba(8,20,44,0)');
     ctx.fillStyle = zenith;
     ctx.fillRect(0, 0, w, h);
@@ -420,21 +422,21 @@ export function createWorldTextures(): WorldTextures {
     ctx.rotate(-0.42);
     const band = ctx.createLinearGradient(0, -90, 0, 90);
     band.addColorStop(0, 'rgba(120,160,220,0)');
-    band.addColorStop(0.5, 'rgba(120,160,220,0.11)');
+    band.addColorStop(0.5, 'rgba(120,160,220,0.07)');
     band.addColorStop(1, 'rgba(120,160,220,0)');
     ctx.fillStyle = band;
     ctx.fillRect(-w * 0.9, -90, w * 1.8, 180);
     ctx.restore();
     const rng = createRng(8618);
-    for (let i = 0; i < 480; i++) {
+    for (let i = 0; i < 360; i++) {
       const x = rng.range(0, w);
       const y = rng.range(0, h);
-      const a = rng.range(0.18, 0.85);
+      const a = rng.range(0.12, 0.62);
       ctx.fillStyle = `rgba(228,238,255,${a.toFixed(3)})`;
-      const r = rng.range(0.6, 1.8);
+      const r = rng.range(0.5, 1.5);
       ctx.fillRect(x, y, r, r);
       if (i % 37 === 0) {
-        ctx.fillStyle = 'rgba(230,240,255,0.16)';
+        ctx.fillStyle = 'rgba(230,240,255,0.10)';
         ctx.fillRect(x - 2, y, r + 4, 1);
         ctx.fillRect(x, y - 2, 1, r + 4);
       }
@@ -443,9 +445,9 @@ export function createWorldTextures(): WorldTextures {
     const mx = w * 0.3;
     const my = h * 0.36;
     const mg = ctx.createRadialGradient(mx, my, 2, mx, my, 78);
-    mg.addColorStop(0, 'rgba(236,244,255,0.88)');
-    mg.addColorStop(0.12, 'rgba(208,226,255,0.4)');
-    mg.addColorStop(0.5, 'rgba(130,170,230,0.14)');
+    mg.addColorStop(0, 'rgba(236,244,255,0.72)');
+    mg.addColorStop(0.12, 'rgba(208,226,255,0.3)');
+    mg.addColorStop(0.5, 'rgba(130,170,230,0.1)');
     mg.addColorStop(1, 'rgba(90,130,210,0)');
     ctx.fillStyle = mg;
     ctx.fillRect(mx - 82, my - 82, 164, 164);
@@ -509,6 +511,7 @@ export function createWorldTextures(): WorldTextures {
   checkerTile.anisotropy = 8;
   // R8.19: センタープラザ／グラススクエア／シネマ・美術館用の新テクスチャ
   const centerPlazaFacade = makeCenterPlazaFacadeTexture();
+  const centerPlazaUpperFacade = makeCenterPlazaUpperFacadeTexture();
   const glassSquareFacade = makeGlassSquareFacadeTexture();
   const roseTile = makeRoseTileTexture();
   const museumVerticalSign = makeMuseumVerticalSignTexture();
@@ -615,6 +618,7 @@ export function createWorldTextures(): WorldTextures {
     vaultRoofSky,
     checkerTile,
     centerPlazaFacade,
+    centerPlazaUpperFacade,
     glassSquareFacade,
     roseTile,
     museumVerticalSign,

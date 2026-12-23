@@ -1038,3 +1038,13 @@
 - 基壇北西辺の `(350.5,532.0)→(340.1,550.5)` に4本、`(360.0,522.0)→(367.8,514.2)` に2本のピンク花崗岩の角柱（`b22PinkGranite`、1.05m角・高さ6m、台座・柱頭付き）を追加し、当たり判定 `tower-colonnade-column`（1.15m角）を付けた。各辺にローズ花崗岩の梁（`G+5.75`〜`G+6.25`）とクリーム石コーニス（`G+6.25`〜`G+6.5`）、外側に幅2.7mのモザイクタイル舗装 `tower-arcade-mosaic`（新テクスチャ `lobbyMosaic`、当たり判定なし）を追加した。入口の庇はガラス屋根＋花崗岩ファシアに変更した。
 - 点光源22は維持し、ロビー内 `ll` を `#fff2de`・115・距離32、屋外 `llOutside` を `#ffe2bd`・85・距離26 に調整した。建物外形・順路81点・ヒーロービュー11視点のカメラは変更していない。
 - 詳細は [`docs/R8_22_REFERENCE.md`](./R8_22_REFERENCE.md)。ヒーロービュー11 mean=108.66、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算は高 518コール／949,297三角形、低 251コール／445,869三角形（最悪 north_gate）、テクスチャ概算 102.4MB、dist 3.71MB。
+
+---
+
+## 38. R8.23 屋根・両端の納まりとセンタープラザ上階の再構成メモ（2026-12-23）
+
+- [`docs/STREETVIEW_REFERENCE.md`](./STREETVIEW_REFERENCE.md) の所見に基づき、`textures.ts` に `makeCenterPlazaUpperFacadeTexture()`（512×512、ローズ石壁・石積み目地・4ベイの付柱・2フロアの窓・クリーム石コーニス＋デンティル・階間帯・霜）を追加し、`materials.ts` の `WorldTextures` に `centerPlazaUpperFacade` を追加した。`garden_facilities.ts` のセンタープラザは同外形 `CENTER_PLAZA_BLDG` の上階プリズム `center-plaza-upper`（`G+12.6`〜`G+21.0`、`uScale: 12`、`uvScale: [1,1]`、`top: mats.roofDark`）を追加し、屋上のスカイライト3連を撤去、ドームを `G+21.6`（ドーム `G+22.2`・頂飾り `G+24.9`）へ移動した。当たり判定 `center-plaza-building` は既存のまま。
+- `garden_plaza.ts` では両サイドのスプリングライン `t=±(HALF_W-0.28)`・`y=SPRING+0.22`〜`SPRING+0.86` に深緑 `ribMat` の上下弦材・垂直材・交互斜材からなる `center-vault-edge-truss` を追加した（`addChordBox`）。`addEndRib` はアーチ端の内側0.58mにもう1本のアーチリブを追加する二重リブ構成にし、3区間おきに横材 `center-vault-end-truss` を追加した（北西端・南東端の両方）。
+- `materials.ts` の `vaultRoofSky` はグラデーションを `#1d4368` / `#132f54` / `#081a36` / `#040f24` に沈め、天頂の青み・天の川風の帯・月のグローを控えめにした。星は480→360個（アルファ0.12〜0.62・半径0.5〜1.5）、きらめきのアルファは0.10に変更した。
+- 屋根の範囲・半楕円形状（`HALF_W=16.25`・`SPRING=G+4.7`・`VAULT_RISE=9.2`）、ガラスシェーダーの基本パラメータ、パーリン・金色電飾・ロッジア・市松床・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22は変更していない。屋根の平面外形は OSM `way 343173487` と国土地理院航空写真に整合するため変更していない。
+- 詳細は [`docs/R8_23_REFERENCE.md`](./R8_23_REFERENCE.md)。ヒーロービュー4 mean=146.39・5 mean=135.11・6 mean=139.73・8 mean=124.66、`smoke` 79/79、`smoke:mobile` 33/33、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算は高 520コール／952,911三角形、低 252コール／447,640三角形（最悪 north_gate）、テクスチャ概算 103.73MB、dist 3.71MB。

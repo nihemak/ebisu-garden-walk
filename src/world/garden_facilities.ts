@@ -43,6 +43,20 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       uvScale: [1.0, 1.0],
       name: 'center-plaza-building',
     });
+    // R8.23: Street View の再確認に合わせ、ローズ石＋2フロアの窓の上階ボリュームを追加（外形・当たり判定は不変）
+    {
+      const upperSide = makeFacadeMat(tex.centerPlazaUpperFacade, { tint: '#fff4ea' });
+      addPrism(scene, {
+        pts: CENTER_PLAZA_BLDG,
+        y0: G + 12.6,
+        y1: G + 21.0,
+        side: upperSide,
+        top: mats.roofDark,
+        uScale: 12,
+        uvScale: [1.0, 1.0],
+        name: 'center-plaza-upper',
+      });
+    }
     addPolygonColliders(collision, CENTER_PLAZA_BLDG, 'center-plaza-building');
     // R8.19: 見える西〜南西ファサードにローズ石の付柱・クリーム石の帯・深緑の日除けを追加（当たり判定なし）
     {
@@ -105,15 +119,7 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         cum += len;
       }
     }
-    // 屋上のスカイライト（3 連のガラスドーム）と植栽
-    for (const [x, z, w, d] of [
-      [399, 512, 11, 8],
-      [443, 531, 13, 9],
-      [490, 545, 10, 9],
-    ] as [number, number, number, number][]) {
-      addBlock(scene, { cx: x, cz: z, sx: w, sz: d, y0: G + 12.6, y1: G + 13.6, rotY: -Math.PI / 4, material: mats.glassRoof, name: 'center-plaza-roof-skylight' });
-      addBox(scene, { material: mats.glowSoft, cx: x, cz: z, sx: w * 0.7, sy: 0.08, sz: d * 0.6, y0: G + 13.6, y1: G + 13.68, rotY: -Math.PI / 4, name: 'center-plaza-skylight-glow' });
-    }
+    // R8.23: 上階ボリューム追加に伴い、屋上のスカイライト3連は撤去（上空に浮いて見えるため）
     // R8: 時計広場に面するローズピンクのアーチ玄関（センター広場の西側ファサードに移設）
     {
       const O = { x: 366.78, z: 467.95 }; // 西側ファサードの中点（壁面上）
@@ -260,18 +266,18 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         const dx = 386.0;
         const dz = 462.5;
         const drum = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.25, 1.25, 24), mats.pinkStone);
-        drum.position.set(dx, G + 13.2, dz);
+        drum.position.set(dx, G + 21.6, dz);
         drum.name = 'center-plaza-dome-drum';
         scene.add(drum);
         const dome = new THREE.Mesh(new THREE.SphereGeometry(3.0, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mats.creamStone);
-        dome.position.set(dx, G + 13.8, dz);
+        dome.position.set(dx, G + 22.2, dz);
         dome.scale.y = 0.85;
         dome.name = 'center-plaza-dome';
         scene.add(dome);
         const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mats.glowGold);
-        finial.position.set(dx, G + 16.5, dz);
+        finial.position.set(dx, G + 24.9, dz);
         scene.add(finial);
-        ctx.addSparkle(dx, G + 16.5, dz);
+        ctx.addSparkle(dx, G + 24.9, dz);
       }
     }
     // シャトー広場に面する南東ウィングの店先
