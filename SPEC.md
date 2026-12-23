@@ -904,3 +904,16 @@ R8.28 の全エリア差分監査（[`docs/STREETVIEW_GAP_AUDIT.md`](./STREETVIE
 8. **南〜東側境界の連続生け垣（`garden_finale.ts`）**: `southStartIdx`〜`northStartIdx` の内側0.88mに、約2.8m区間の連続する生け垣（深さ0.78m・高さ1.05m・`props.addHedgeLine`、当たり判定なし）とローズ石の植栽枡・雪帽子を追加した
 9. **維持したもの**: 建物の平面外形・既存の当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22・完全オフライン・既存の看板（創作名）・雪・イルミネーション・マーケット。追加した点光源はなし。新規テクスチャは `museumFacade` の差し替え1枚のみ
 10. **検証**: `vitest` **33/33**、`smoke` **90/90**（R8.29 の当たり判定・順路テスト1項目を追加）、`smoke:mobile` **35/35**、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **532コール／1,071,851三角形**、低 **258コール／489,879三角形**（最悪 north_gate）、テクスチャ概算 **104.73MB**、dist **3.74MB**（11ファイル）。比較画像は `artifacts/shots/r829-*.png`
+
+---
+
+## 55. R8.30 センタープラザ西側のガラス・ヴォールト（アトリウム屋根）（2026-12-24）
+
+R8.28 の差分監査で P1 とされた B-01 / D-03 に対応し、センタープラザのペントハウス屋上にガラス・ヴォールトのアトリウム屋根を追加した。第54章までの契約（建物外形・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22・完全オフライン・予算上限）は維持する（詳細は [`docs/R8_30_REFERENCE.md`](./R8_30_REFERENCE.md)・`docs/FINAL_REPORT.md` 第46節）。
+
+1. **配置（`garden_facilities.ts`）**: ペントハウス屋上の西側、中心 `(392.0,474.5)`、建物の軸方向 `u=(√1/2,√1/2)`・幅方向 `v=(√1/2,-√1/2)`、長さ16.0m（halfLen=8.0）・幅8.0m（halfWid=4.0）にガラス・ヴォールトを配置した。四隅は約 `(383.5,471.7)`・`(389.2,466.0)`・`(394.8,483.0)`・`(400.5,477.3)` で、`CENTER_PLAZA_PENTHOUSE` の内側に収まり、既存ドーム `(386,462.5)`・屋上スカイライト・空調設備・ベントと干渉しない
+2. **ドラム（台座）**: `G+21.0m` のペントハウス屋上に高さ1.2mのドラム（頂部 `G+22.2m`）を置き、ローズ石の側壁 `center-plaza-atrium-drum`、クリーム石のコーニス `center-plaza-atrium-cornice`（`G+22.04〜22.32m`）、四隅の付柱 `center-plaza-atrium-pier`、長辺の雪帽子 `center-plaza-atrium-cornice-snow` を配置した
+3. **ガラス・ヴォールト**: `y(t)=drumTop+6.0×cos((t/4.0)×π/2)` のアーチ（頂部 `G+28.2m`）を 10×16 分割の BufferGeometry `center-plaza-atrium-vault-glass`（`mats.glassRoof`）で架け、両端を扇状三角形分割のガラス面 `center-plaza-atrium-vault-end` で塞いだ
+4. **鉄骨と光**: 共有マテリアル `centerPlazaAtriumSteel`（`#d6d0c2`・roughness 0.36・metalness 0.55・淡い発光）で、アーチリブ9箇所（両端は太め、各16分割、`center-plaza-atrium-vault-rib`）、縦パーリン5本（`-0.82 / -0.5 / 0 / 0.5 / 0.82`、`center-plaza-atrium-vault-purlin`）、軒梁2本（`center-plaza-atrium-vault-eave`）を配置した。長辺内側に `center-plaza-atrium-glow`（`mats.glowWarm`）を2本入れ、棟37点・側面38点の金色ポイントと6点おきのきらめきを追加した。新しい点光源・テクスチャは追加していない
+5. **維持したもの**: 建物外形 `CENTER_PLAZA_BLDG`・上階 `center-plaza-upper`（`G+12.6〜18.2m`）・ペントハウス `center-plaza-penthouse`（`G+18.2〜21.0m`）・ドーム・屋上テラス・パラペット・笠・プランター・スカイライト・空調設備・ベント・アーチ玄関・`CENTER PLAZA` 看板・赤絨毯・付柱・コーニス・緑の日除け・当たり判定・順路81点・ヒーロービュー11視点・点光源22
+6. **検証**: `vitest` **33/33**、`smoke` **90/90**、`smoke:mobile` **35/35**、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **534コール／1,076,563三角形**、低 **259コール／492,563三角形**（最悪 north_gate）、テクスチャ概算 **104.73MB**、dist **3.74MB**（11ファイル）。ヒーロービュー3 mean=**112.49**・4 mean=**146.62**・8 mean=**123.05**・10 mean=**98.18**。比較画像は `artifacts/shots/r830-*.png`

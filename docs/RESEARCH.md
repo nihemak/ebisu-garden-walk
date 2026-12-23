@@ -1112,3 +1112,13 @@
 - `garden_street.ts`: シャトー前庭 `(466.5,566.5)`・`(500.8,592.5)`・`(448.5,591.0)` に丸い石のプランター3基（`chateau-round-planter` 2.7m角、常緑小高木3.4〜3.8m・`lights:24`・雪帽子）を追加し、マルシェ小屋と干渉しない位置へ調整した。プラタナス通りの両側±7.45m・`s=96m` 以降に、約4.2m区間の連続する低い生け垣＋植栽枡＋雪帽子（`props.addHedgeLine`・当たり判定なし）を追加した。写真美術館は `makeMuseumPanelFacadeTexture()`（512×512、上部は青灰金属/ガラスパネル6×4・折り畳みファセット・一部窓、下部はピンク花崗岩4×2、霜）へ `tex.museumFacade` を差し替えた。
 - `garden_finale.ts`: テラス弐番館の東側 `(522.5,534.5)` に、花崗岩の側壁・笠・雪、奥壁、4段の下り階段、青緑支柱、半円筒ガラス・ヴォールト（半径1.62m、`terrace2-underground-canopy-glass`）、アーチリブ3本、梁、発光ラインからなる地下通路入口を追加し、`terrace2-underground-stair`（3.25×4.9m）の当たり判定を付けた。南〜東境界の内側0.88mには約2.8m区間の連続する高めの生け垣＋植栽枡＋雪帽子を追加した。
 - 新しい点光源は追加していない（点光源22のまま）。新規テクスチャは `museumFacade` の差し替え1枚のみ。既存の建物外形・順路81点・ヒーロービュー11視点のカメラは維持し、`vitest` 33/33、`smoke` 90/90、`smoke:mobile` 35/35、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算・実測値は `docs/R8_29_REFERENCE.md` を参照。
+
+---
+
+## 45. R8.30 センタープラザのガラス・ヴォールト実施メモ（2026-12-24）
+
+- R8.28 の差分監査の P1「B-01 / D-03 センタープラザ西側のガラス・ヴォールト屋根（アトリウム）」に対応した。詳細は [`docs/R8_30_REFERENCE.md`](./R8_30_REFERENCE.md)、監査台帳の更新は [`docs/STREETVIEW_GAP_AUDIT.md`](./STREETVIEW_GAP_AUDIT.md) 第9節。
+- `garden_facilities.ts` のセンタープラザのペントハウス屋上に、中心 `(392.0,474.5)`・建物の軸方向 `u=(√1/2,√1/2)`・幅方向 `v=(√1/2,-√1/2)`・長さ16.0m・幅8.0mのガラス・ヴォールトを追加した。四隅は約 `(383.5,471.7)`・`(389.2,466.0)`・`(394.8,483.0)`・`(400.5,477.3)` で、`CENTER_PLAZA_PENTHOUSE` の内側に収まり、既存ドーム `(386,462.5)`・屋上スカイライト・空調設備・ベントと干渉しない。
+- `G+21.0m` の屋上に高さ1.2mのドラム（頂部 `G+22.2m`、ローズ石の側壁、クリーム石のコーニス `G+22.04〜22.32m`、四隅の付柱、長辺の雪帽子）を置き、`y(t)=drumTop+6.0×cos((t/4.0)×π/2)` のアーチ（頂部 `G+28.2m`）を10×16分割の BufferGeometry `center-plaza-atrium-vault-glass`（`mats.glassRoof`）で架けた。両端は扇状三角形分割のガラス面 `center-plaza-atrium-vault-end` で塞いだ。
+- 鉄骨は共有マテリアル `centerPlazaAtriumSteel`（`#d6d0c2`・roughness 0.36・metalness 0.55・淡い発光）で、アーチリブ9箇所（両端は太め、各16分割、`center-plaza-atrium-vault-rib`）、縦パーリン5本（`-0.82 / -0.5 / 0 / 0.5 / 0.82`、`center-plaza-atrium-vault-purlin`）、軒梁2本（`center-plaza-atrium-vault-eave`）を配置した。長辺内側に `center-plaza-atrium-glow`（`mats.glowWarm`）を2本入れ、棟37点・側面38点の金色ポイントと6点おきのきらめきを追加した。新しい点光源・テクスチャは追加していない。
+- 既存の建物外形・上階・ペントハウス・ドーム・屋上テラス・スカイライト・空調設備・当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22は維持した。`vitest` 33/33、`smoke` 90/90、`smoke:mobile` 35/35、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算・実測値は `docs/R8_30_REFERENCE.md` を参照。

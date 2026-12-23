@@ -151,6 +151,152 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         addBox(scene, { material: sharedSnowMat(), cx: vx, cz: vz, sx: 0.42, sz: 0.42, y0: G + 21.0 + vh, y1: G + 21.0 + vh + 0.07, name: 'center-plaza-roof-vent-snow' });
       }
     }
+    // R8.30: センタープラザ西側のガラス・ヴォールト（アトリウム屋根）
+    // ペントハウス屋上 G+21.0m に低いドラムを載せ、その上にガラス・ヴォールトと鉄骨リブを架ける。
+    {
+      const cx = 392.0;
+      const cz = 474.5;
+      const ux = Math.SQRT1_2;
+      const uz = Math.SQRT1_2; // 北西→南東（建物の軸）
+      const vx = Math.SQRT1_2;
+      const vz = -Math.SQRT1_2; // 北東（アーチの幅方向）
+      const halfLen = 8.0;
+      const halfWid = 4.0;
+      const rot = -Math.atan2(uz, ux);
+      const at = (s: number, t: number): { x: number; z: number } => ({
+        x: cx + ux * s + vx * t,
+        z: cz + uz * s + vz * t,
+      });
+      const drumTop = G + 22.2;
+      const rise = 6.0;
+      const steelMat = sharedMat('centerPlazaAtriumSteel', () =>
+        new THREE.MeshStandardMaterial({ color: '#d6d0c2', roughness: 0.36, metalness: 0.55, emissive: '#4a463d', emissiveIntensity: 0.4 }),
+      ) as THREE.Material;
+      const archYAt = (t: number): number => drumTop + rise * Math.cos((t / halfWid) * (Math.PI / 2));
+
+      // 低いドラム（ローズ石の台座・クリーム石のコーニス・雪）
+      for (const side of [-1, 1]) {
+        const p = at(0, side * halfWid);
+        addBox(scene, { material: mats.b5RoseStone, cx: p.x, cz: p.z, sx: halfLen * 2 + 0.3, sz: 0.34, y0: G + 21.0, y1: drumTop, rotY: rot, name: 'center-plaza-atrium-drum' });
+        const cap = at(0, side * (halfWid + 0.05));
+        addBox(scene, { material: mats.b5CreamTrim, cx: cap.x, cz: cap.z, sx: halfLen * 2 + 0.5, sz: 0.46, y0: drumTop - 0.16, y1: drumTop + 0.12, rotY: rot, name: 'center-plaza-atrium-cornice' });
+        const snow = at(0, side * (halfWid + 0.05));
+        addBox(scene, { material: sharedSnowMat(), cx: snow.x, cz: snow.z, sx: halfLen * 2 + 0.2, sz: 0.34, y0: drumTop + 0.11, y1: drumTop + 0.17, rotY: rot, name: 'center-plaza-atrium-cornice-snow' });
+      }
+      for (const side of [-1, 1]) {
+        const p = at(side * halfLen, 0);
+        addBox(scene, { material: mats.b5RoseStone, cx: p.x, cz: p.z, sx: 0.34, sz: halfWid * 2 + 0.3, y0: G + 21.0, y1: drumTop, rotY: rot, name: 'center-plaza-atrium-drum' });
+        const cap = at(side * (halfLen + 0.05), 0);
+        addBox(scene, { material: mats.b5CreamTrim, cx: cap.x, cz: cap.z, sx: 0.46, sz: halfWid * 2 + 0.5, y0: drumTop - 0.16, y1: drumTop + 0.12, rotY: rot, name: 'center-plaza-atrium-cornice' });
+      }
+      for (const ss of [-1, 1]) {
+        for (const tt of [-1, 1]) {
+          const p = at(ss * (halfLen + 0.08), tt * (halfWid + 0.08));
+          addBox(scene, { material: mats.b5CreamTrim, cx: p.x, cz: p.z, sx: 0.48, sz: 0.48, y0: G + 21.0, y1: drumTop + 0.12, rotY: rot, name: 'center-plaza-atrium-pier' });
+        }
+      }
+
+      // ガラス・ヴォールト本体（半円筒の曲面）と両端のガラス面
+      {
+        const lenSeg = 10;
+        const arcSeg = 16;
+        const pos: number[] = [];
+        const uvs: number[] = [];
+        const idx: number[] = [];
+        for (let i = 0; i <= lenSeg; i++) {
+          const s = -halfLen + (i / lenSeg) * halfLen * 2;
+          for (let j = 0; j <= arcSeg; j++) {
+            const t = -halfWid + (j / arcSeg) * halfWid * 2;
+            const p = at(s, t);
+            pos.push(p.x, archYAt(t), p.z);
+            uvs.push((i / lenSeg) * 3, j / arcSeg);
+          }
+        }
+        for (let i = 0; i < lenSeg; i++) {
+          for (let j = 0; j < arcSeg; j++) {
+            const a = i * (arcSeg + 1) + j;
+            const b = a + 1;
+            const c = a + (arcSeg + 1);
+            const d = c + 1;
+            idx.push(a, c, b, b, c, d);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        const glass = new THREE.Mesh(geo, mats.glassRoof);
+        glass.name = 'center-plaza-atrium-vault-glass';
+        scene.add(glass);
+        // 両端のガラス・アーチ面（扇状の三角形分割）
+        for (const side of [-1, 1]) {
+          const s = side * halfLen;
+          const base = at(s, 0);
+          const epos: number[] = [base.x, drumTop, base.z];
+          const eidx: number[] = [];
+          for (let j = 0; j <= arcSeg; j++) {
+            const t = -halfWid + (j / arcSeg) * halfWid * 2;
+            const p = at(s, t);
+            epos.push(p.x, archYAt(t), p.z);
+          }
+          for (let j = 0; j < arcSeg; j++) eidx.push(0, j + 1, j + 2);
+          const eg = new THREE.BufferGeometry();
+          eg.setAttribute('position', new THREE.Float32BufferAttribute(epos, 3));
+          eg.setIndex(eidx);
+          eg.computeVertexNormals();
+          const em = new THREE.Mesh(eg, mats.glassRoof);
+          em.name = 'center-plaza-atrium-vault-end';
+          scene.add(em);
+        }
+      }
+
+      // 鉄骨のアーチリブ・縦パーリン・軒梁
+      const ribStations = 8;
+      for (let i = 0; i <= ribStations; i++) {
+        const s = -halfLen + (i / ribStations) * halfLen * 2;
+        const thick = i === 0 || i === ribStations ? 0.16 : 0.12;
+        for (let j = 0; j < 16; j++) {
+          const t0 = -halfWid + (j / 16) * halfWid * 2;
+          const t1 = -halfWid + ((j + 1) / 16) * halfWid * 2;
+          const p0 = at(s, t0);
+          const p1 = at(s, t1);
+          addChordBox(scene, { x: p0.x, y: archYAt(t0), z: p0.z }, { x: p1.x, y: archYAt(t1), z: p1.z }, thick, 0.2, steelMat, 'center-plaza-atrium-vault-rib');
+        }
+      }
+      for (const frac of [-0.82, -0.5, 0, 0.5, 0.82]) {
+        const t = frac * halfWid;
+        const y = archYAt(t) + 0.02;
+        const a = at(-halfLen, t);
+        const b = at(halfLen, t);
+        addChordBox(scene, { x: a.x, y, z: a.z }, { x: b.x, y, z: b.z }, 0.1, 0.14, steelMat, 'center-plaza-atrium-vault-purlin');
+      }
+      for (const side of [-1, 1]) {
+        const a = at(-halfLen, side * halfWid);
+        const b = at(halfLen, side * halfWid);
+        addChordBox(scene, { x: a.x, y: drumTop + 0.04, z: a.z }, { x: b.x, y: drumTop + 0.04, z: b.z }, 0.16, 0.22, steelMat, 'center-plaza-atrium-vault-eave');
+      }
+
+      // 内部の暖色の光（発光ラインと金色の粒。点光源は増やさない）
+      for (const side of [-1, 1]) {
+        const p = at(0, side * (halfWid - 0.55));
+        addBox(scene, { material: mats.glowWarm, cx: p.x, cz: p.z, sx: halfLen * 2 - 1.2, sz: 0.12, y0: drumTop + 0.04, y1: drumTop + 0.10, rotY: rot, name: 'center-plaza-atrium-glow' });
+      }
+      for (let i = 0; i <= 36; i++) {
+        const s = -halfLen + 1.0 + (i / 36) * (halfLen * 2 - 2.0);
+        const p = at(s, 0);
+        ctx.addGold(p.x, archYAt(0) - 0.35, p.z);
+        if (i % 6 === 0) ctx.addSparkle(p.x, archYAt(0) - 0.32, p.z);
+      }
+      for (let i = 0; i <= 18; i++) {
+        const s = -halfLen + 0.8 + (i / 18) * (halfLen * 2 - 1.6);
+        for (const side of [-1, 1]) {
+          const t = side * halfWid * 0.62;
+          const p = at(s, t);
+          ctx.addGold(p.x, archYAt(t) - 0.3, p.z);
+        }
+      }
+    }
     addPolygonColliders(collision, CENTER_PLAZA_BLDG, 'center-plaza-building');
     // R8.19: 見える西〜南西ファサードにローズ石の付柱・クリーム石の帯・深緑の日除けを追加（当たり判定なし）
     {
