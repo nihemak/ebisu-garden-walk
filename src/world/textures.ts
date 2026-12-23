@@ -1586,200 +1586,156 @@ export function makeDuskEnvironmentTexture(): THREE.CanvasTexture {
   );
 }
 
-export function makePromenadePavingTexture(): THREE.CanvasTexture {
-  return makeCanvasTexture(512, 512, (ctx, w, h) => {
-    const rng = createRng(6301);
-    // 目地（下地）
-    ctx.fillStyle = '#4d4036';
+/**
+ * R8.21: 坂道プロムナードの敷石（不規則な石を組み合わせたクラレット風モザイク）。
+ * 色・高さ・粗さの3マップで同じ石割りを使う。
+ */
+function drawPromenadeMosaic(
+  ctx: Ctx2D,
+  w: number,
+  h: number,
+  mode: 'color' | 'height' | 'rough',
+  seed = 6301,
+): void {
+  const rng = createRng(seed);
+  const n = 9;
+  const cell = w / n;
+  const jitter = cell * 0.3;
+  const pts: { x: number; y: number }[][] = [];
+  for (let i = 0; i <= n; i++) {
+    const row: { x: number; y: number }[] = [];
+    for (let j = 0; j <= n; j++) {
+      let x = i * cell;
+      let y = j * cell;
+      if (i > 0 && i < n) x += rng.range(-jitter, jitter);
+      if (j > 0 && j < n) y += rng.range(-jitter, jitter);
+      row.push({ x, y });
+    }
+    pts.push(row);
+  }
+  if (mode === 'color') {
+    ctx.fillStyle = '#6b6053'; // 目地
     ctx.fillRect(0, 0, w, h);
-    // 赤レンガ調のフィールド（y=64..512 に 14 段 × 8 列、奇数段は半個ずらす）
-    const bandH = 64;
-    const bh = 32;
-    const bw = 64;
-    const palette = ['#8a5642', '#7f4e3c', '#94614a', '#865240', '#9b6a50', '#7a4b3a', '#a3755a', '#8d5c47', '#96614a', '#84503d'];
-    const drawRectWrapped = (x: number, y: number, rw: number, rh: number, fill: string) => {
-      ctx.fillStyle = fill;
-      ctx.fillRect(x, y, rw, rh);
-      ctx.fillRect(x - w, y, rw, rh);
-    };
-    for (let row = 0; row < 14; row++) {
-      const y = bandH + row * bh;
-      const off = (row % 2) * (bw / 2);
-      for (let col = 0; col < 8; col++) {
-        const px = off + col * bw;
-        const base = rng.pick(palette);
-        const v = rng.range(0.9, 1.07);
-        ctx.fillStyle = base;
-        ctx.globalAlpha = 1;
-        // パレット色を明るさ補正して描く（hex をそのまま使い、上に明暗レイヤーを重ねる）
-        drawRectWrapped(px + 1.5, y + 1.5, bw - 3, bh - 3, base);
-        ctx.globalAlpha = 0.14 * (v - 0.9) / 0.17;
-        drawRectWrapped(px + 1.5, y + 1.5, bw - 3, bh - 3, v > 1 ? '#ffe2c4' : '#1b0f0a');
-        ctx.globalAlpha = 1;
-        // 上端のハイライト・下端の影
-        drawRectWrapped(px + 1.5, y + 1.5, bw - 3, 2, 'rgba(255,232,205,0.09)');
-        drawRectWrapped(px + 1.5, y + bh - 3.5, bw - 3, 2, 'rgba(18,12,8,0.16)');
-        // 表面の細かな色むら・汚れ
-        if (rng.chance(0.45)) {
-          ctx.fillStyle = 'rgba(30,20,14,0.10)';
-          ctx.fillRect(px + rng.range(4, bw * 0.55), y + rng.range(6, bh * 0.6), rng.range(8, 24), rng.range(1.5, 3));
+  } else if (mode === 'height') {
+    ctx.fillStyle = '#1e1e1e';
+    ctx.fillRect(0, 0, w, h);
+  } else {
+    ctx.fillStyle = '#c8c8c8';
+    ctx.fillRect(0, 0, w, h);
+  }
+  const palette = ['#a98f7f', '#c2a996', '#9f8a7c', '#bfa48f', '#ad9382', '#d0b8a4', '#947f70', '#c9ad98', '#b59a86', '#cdb49f', '#b29c8c', '#d6c0ac'];
+  const drawPoly = (poly: { x: number; y: number }[], colIdx: number, tone: number) => {
+    let cx = 0;
+    let cy = 0;
+    for (const pt of poly) {
+      cx += pt.x;
+      cy += pt.y;
+    }
+    cx /= poly.length;
+    cy /= poly.length;
+    const shrink = 0.9;
+    const sp = poly.map((pt) => ({ x: cx + (pt.x - cx) * shrink, y: cy + (pt.y - cy) * shrink }));
+    ctx.beginPath();
+    ctx.moveTo(sp[0].x, sp[0].y);
+    for (let i = 1; i < sp.length; i++) ctx.lineTo(sp[i].x, sp[i].y);
+    ctx.closePath();
+    if (mode === 'color') {
+      ctx.fillStyle = palette[colIdx];
+      ctx.fill();
+      // 石の面取りの明暗
+      ctx.fillStyle = tone > 0.5 ? 'rgba(255,243,228,0.09)' : 'rgba(60,40,30,0.10)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,246,232,0.14)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(sp[0].x, sp[0].y);
+      ctx.lineTo(sp[1].x, sp[1].y);
+      ctx.lineTo(sp[2].x, sp[2].y);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(46,36,28,0.26)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // 細かな色むら
+      ctx.fillStyle = tone > 0.6 ? 'rgba(255,244,228,0.08)' : 'rgba(60,42,30,0.09)';
+      const ex = cx + (tone - 0.5) * cell * 0.3;
+      const ey = cy + (tone - 0.5) * cell * 0.2;
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, cell * (0.12 + tone * 0.12), cell * 0.07, tone * 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mode === 'height') {
+      const v = Math.round(150 + tone * 78);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fill();
+    } else {
+      const v = Math.round(118 + tone * 76);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fill();
+    }
+  };
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const p00 = pts[i][j];
+      const p10 = pts[i + 1][j];
+      const p11 = pts[i + 1][j + 1];
+      const p01 = pts[i][j + 1];
+      const colIdx = Math.floor(rng.range(0, palette.length)) % palette.length;
+      const tone = rng.range(0, 1);
+      const split = rng.chance(0.26);
+      const diagPick = rng.chance(0.5);
+      const tone2 = rng.range(0, 1);
+      if (split) {
+        if (diagPick) {
+          drawPoly([p00, p10, p11], colIdx, tone);
+          drawPoly([p00, p11, p01], (colIdx + 3) % palette.length, tone2);
+        } else {
+          drawPoly([p00, p10, p01], colIdx, tone);
+          drawPoly([p10, p11, p01], (colIdx + 3) % palette.length, tone2);
         }
-        if (rng.chance(0.28)) {
-          ctx.fillStyle = 'rgba(255,234,210,0.07)';
-          ctx.fillRect(px + rng.range(4, bw * 0.55), y + rng.range(7, bh * 0.55), rng.range(8, 20), rng.range(1, 2));
-        }
+      } else {
+        drawPoly([p00, p10, p11, p01], colIdx, tone);
       }
     }
-    // 明るい石の横帯（y=0..64 の 4 枚の石板）
-    const slabW = w / 4;
-    for (let i = 0; i < 4; i++) {
-      const shade = rng.range(0.93, 1.05);
-      const r = Math.round(201 * shade);
-      const g = Math.round(191 * shade);
-      const b = Math.round(174 * shade);
-      ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(i * slabW + 1.5, 1.5, slabW - 3, bandH - 4);
-      ctx.fillStyle = 'rgba(255,248,235,0.12)';
-      ctx.fillRect(i * slabW + 1.5, 1.5, slabW - 3, 2);
-      ctx.fillStyle = 'rgba(60,52,44,0.20)';
-      ctx.fillRect(i * slabW + 1.5, bandH - 5.5, slabW - 3, 3);
-      // 石板の細かい点・霜・割れ目風の筋
-      for (let k = 0; k < 14; k++) {
-        ctx.fillStyle = rng.chance(0.6) ? 'rgba(70,60,50,0.12)' : 'rgba(235,242,250,0.12)';
-        ctx.fillRect(i * slabW + rng.range(4, slabW - 4), rng.range(6, bandH - 6), rng.range(1, 3), rng.range(1, 2));
-      }
-    }
-    // 濡れ・汚れのむら（タイリングを考慮して上下左右に複製）
+  }
+  if (mode === 'color' || mode === 'rough') {
+    // 冬の薄い霜・汚れ
+    const rng2 = createRng(seed + 7);
     for (let i = 0; i < 9; i++) {
       fillWrappedBlob(
         ctx,
         w,
         h,
-        rng.range(0, w),
-        rng.range(0, h),
-        rng.range(40, 120),
-        rng.range(26, 72),
-        rng.range(0, Math.PI),
-        [
-          [0, 'rgba(26,18,14,0.20)'],
-          [0.55, 'rgba(26,18,14,0.07)'],
-          [1, 'rgba(26,18,14,0)'],
-        ],
+        rng2.range(0, w),
+        rng2.range(0, h),
+        rng2.range(30, 90),
+        rng2.range(18, 54),
+        rng2.range(0, 3),
+        mode === 'color'
+          ? [
+              [0, rng2.chance(0.5) ? 'rgba(232,240,248,0.10)' : 'rgba(62,44,34,0.10)'],
+              [1, 'rgba(0,0,0,0)'],
+            ]
+          : [
+              [0, 'rgba(90,90,90,0.35)'],
+              [1, 'rgba(90,90,90,0)'],
+            ],
       );
     }
-    // 霜・雪の白い粒と汚れの粒
-    for (let i = 0; i < 1200; i++) {
-      const r = rng.next();
-      if (r < 0.5) ctx.fillStyle = 'rgba(12,9,7,0.12)';
-      else if (r < 0.82) ctx.fillStyle = 'rgba(255,238,218,0.07)';
-      else ctx.fillStyle = 'rgba(226,238,252,0.24)';
-      const size = rng.chance(0.82) ? 2 : 3;
-      ctx.fillRect(rng.range(0, w), rng.range(0, h), size, size);
-    }
-  }, { anisotropy: 8 });
+  }
 }
 
-/** 坂道の舗装の法線マップ（レンガの目地・面取り・石帯の凹凸） */
+/** 坂道プロムナードのクラレット風敷石（色） */
+export function makePromenadePavingTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture(512, 512, (ctx, w, h) => drawPromenadeMosaic(ctx, w, h, 'color', 6301), { anisotropy: 8 });
+}
+
+/** 坂道プロムナードのクラレット風敷石（法線マップ） */
 export function makePromenadePavingNormal(): THREE.CanvasTexture {
-  return makeNormalMapFromHeight(
-    512,
-    512,
-    (ctx, w, h) => {
-      // 高さマップ: 目地は低く、レンガと石板は高い
-      ctx.fillStyle = '#262626';
-      ctx.fillRect(0, 0, w, h);
-      const rng = createRng(6311);
-      const bandH = 64;
-      const bh = 32;
-      const bw = 64;
-      // 石帯（高さ 0.85）
-      ctx.fillStyle = '#d9d9d9';
-      for (let i = 0; i < 4; i++) {
-        ctx.fillRect(i * (w / 4) + 3, 3, w / 4 - 6, bandH - 7);
-      }
-      ctx.fillStyle = '#7c7c7c';
-      for (let i = 0; i < 4; i++) ctx.fillRect(i * (w / 4) - 1.5, 0, 3, bandH);
-      // レンガ（高さ 0.78〜0.9、目地は 0.15）
-      for (let row = 0; row < 14; row++) {
-        const y = bandH + row * bh;
-        const off = (row % 2) * (bw / 2);
-        for (let col = 0; col < 8; col++) {
-          const px = off + col * bw;
-          const v = Math.round(rng.range(190, 228));
-          ctx.fillStyle = `rgb(${v},${v},${v})`;
-          ctx.fillRect(px + 3, y + 3, bw - 6, bh - 6);
-          ctx.fillRect(px + 3 - w, y + 3, bw - 6, bh - 6);
-          // 表面の微妙な凹凸
-          ctx.fillStyle = rng.chance(0.5) ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)';
-          ctx.fillRect(px + rng.range(8, 40), y + rng.range(8, 18), rng.range(6, 18), rng.range(1, 3));
-        }
-      }
-      // 濡れむらのある部分は少しへこませる
-      for (let i = 0; i < 6; i++) {
-        fillWrappedBlob(ctx, w, h, rng.range(0, w), rng.range(0, h), rng.range(40, 90), rng.range(24, 54), rng.range(0, 3), [
-          [0, 'rgba(0,0,0,0.22)'],
-          [0.6, 'rgba(0,0,0,0.08)'],
-          [1, 'rgba(0,0,0,0)'],
-        ]);
-      }
-    },
-    2.2,
-  );
+  return makeNormalMapFromHeight(512, 512, (ctx, w, h) => drawPromenadeMosaic(ctx, w, h, 'height', 6301), 2.0);
 }
 
-/** 坂道の舗装の粗さマップ（乾いたレンガ〜濡れた水たまりのムラ） */
+/** 坂道プロムナードのクラレット風敷石（粗さマップ） */
 export function makePromenadePavingRoughness(): THREE.CanvasTexture {
-  return makeLinearTexture(512, 512, (ctx, w, h) => {
-    const rng = createRng(6321);
-    ctx.fillStyle = '#c8c8c8';
-    ctx.fillRect(0, 0, w, h);
-    const bandH = 64;
-    const bh = 32;
-    const bw = 64;
-    // 石帯はやや滑らか
-    for (let i = 0; i < 4; i++) {
-      const v = Math.round(rng.range(100, 145));
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(i * (w / 4) + 3, 3, w / 4 - 6, bandH - 7);
-    }
-    // レンガごとの粗さ（乾いた面は 0.55〜0.72 = 140〜184）
-    for (let row = 0; row < 14; row++) {
-      const y = bandH + row * bh;
-      const off = (row % 2) * (bw / 2);
-      for (let col = 0; col < 8; col++) {
-        const px = off + col * bw;
-        const v = Math.round(rng.range(138, 186));
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(px + 3, y + 3, bw - 6, bh - 6);
-        ctx.fillRect(px + 3 - w, y + 3, bw - 6, bh - 6);
-        // 摩耗したツヤのある小面
-        if (rng.chance(0.35)) {
-          ctx.fillStyle = 'rgba(70,70,70,0.35)';
-          ctx.fillRect(px + rng.range(8, 34), y + rng.range(7, 18), rng.range(10, 22), rng.range(2, 5));
-        }
-      }
-    }
-    // 水たまり・濡れ（暗い = 低い粗さ）
-    for (let i = 0; i < 10; i++) {
-      fillWrappedBlob(ctx, w, h, rng.range(0, w), rng.range(0, h), rng.range(36, 110), rng.range(22, 62), rng.range(0, 3), [
-        [0, 'rgba(36,36,36,0.72)'],
-        [0.55, 'rgba(60,60,60,0.36)'],
-        [1, 'rgba(80,80,80,0)'],
-      ]);
-    }
-    // 霜・雪（高粗さ）
-    for (let i = 0; i < 7; i++) {
-      fillWrappedBlob(ctx, w, h, rng.range(0, w), rng.range(0, h), rng.range(18, 46), rng.range(10, 32), rng.range(0, 3), [
-        [0, 'rgba(228,228,228,0.55)'],
-        [1, 'rgba(228,228,228,0)'],
-      ]);
-    }
-    for (let i = 0; i < 700; i++) {
-      const v = Math.round(rng.range(90, 235));
-      ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
-      ctx.fillRect(rng.range(0, w), rng.range(0, h), rng.range(1, 3), rng.range(1, 2));
-    }
-  });
+  return makeLinearTexture(512, 512, (ctx, w, h) => drawPromenadeMosaic(ctx, w, h, 'rough', 6301), { anisotropy: 8 });
 }
 
 /** 石畳（B1 センター広場・坂道の側帯）のカラーテクスチャ */

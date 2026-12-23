@@ -1596,14 +1596,14 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       map: t,
       normalMap: tex.promenadePavingNormal,
       roughnessMap: tex.promenadePavingRoughness,
-      color: '#c9b29c',
+      color: '#cbb4a1',
       roughness: 1.0,
-      metalness: 0.07,
+      metalness: 0.05,
       normalScale: new THREE.Vector2(0.85, 0.85),
       envMap: tex.nightEnv,
       envMapIntensity: 0.45,
-      emissive: '#2b1a11',
-      emissiveIntensity: 0.08,
+      emissive: '#2e1d14',
+      emissiveIntensity: 0.06,
     });
     addRibbon(scene, { material: walkMat, points: SLOPE_POINTS, halfW: WALK_HALF, y: (s, total) => slopeY(s, total), vScale: 4.5, uvAcross: 2.4, name: 'slope-walkway' });
     const sideTex = tex.stonePaving.clone();
@@ -1622,7 +1622,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       map: sideTex,
       normalMap: sideNormal,
       roughnessMap: sideRough,
-      color: '#c8b8a2',
+      color: '#d8bfad',
       roughness: 1.0,
       metalness: 0.06,
       normalScale: new THREE.Vector2(0.75, 0.75),
@@ -1681,9 +1681,9 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.needsUpdate = true;
-    return new THREE.MeshStandardMaterial({ map: t, color: '#bfa886', roughness: 0.86, metalness: 0.03, emissive: '#2a2115', emissiveIntensity: 0.22, side: THREE.DoubleSide });
+    return new THREE.MeshStandardMaterial({ map: t, color: '#c99d8b', roughness: 0.86, metalness: 0.03, emissive: '#3a211b', emissiveIntensity: 0.26, side: THREE.DoubleSide });
   }) as THREE.Material;
-  const slopeCapMat = sharedMat('slopeEdgeCap', () => new THREE.MeshStandardMaterial({ color: '#d2c3a6', roughness: 0.72, metalness: 0.03, emissive: '#463a28', emissiveIntensity: 0.26, side: THREE.DoubleSide })) as THREE.Material;
+  const slopeCapMat = sharedMat('slopeEdgeCap', () => new THREE.MeshStandardMaterial({ color: '#e6d0b9', roughness: 0.72, metalness: 0.03, emissive: '#4c3628', emissiveIntensity: 0.28, side: THREE.DoubleSide })) as THREE.Material;
   {
     for (const side of [1, -1]) {
       const lat = side * EDGE_LAT;
@@ -1718,209 +1718,68 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       collision.addWall(a2.x, a2.z, b2.x, b2.z, 'slope-edge-wall');
     }
   }
-  // 北東側の下り（s=13.5〜slopeLen）は柵の外を植栽帯にして開けた眺めにする（擁壁面は緑のツル植物で覆う）
+  // R8.21: 坂道の両サイドは連続した店先ではなく、ローズ石の低い擁壁・植栽テラス・X柵・植栽枡・樹木の開けた構成にする
   {
-    const greenItems: InstanceItem[] = [];
-    const segN = 18;
-    const gStart = 14.0;
-    const gEnd = slopeLen - 0.5;
-    for (let i = 0; i < segN; i++) {
-      const s = gStart + ((gEnd - gStart) * (i + 0.5)) / segN;
-      const p = slopeXY(s, -(EDGE_LAT - 0.17));
-      const segLen = (gEnd - gStart) / segN;
-      greenItems.push({ x: p.x, y: p.y + 1.15, z: p.z, sx: segLen * 1.04, sy: 2.1, sz: 0.24, rotY: slopeYaw });
-    }
-    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.foliage, greenItems, 'slope-green-wall');
-    const hp: { x: number; z: number }[] = [];
-    for (const s of [13.8, 21.0, 28.2, 35.4, 42.6, slopeLen - 0.4]) {
-      const p = slopeXY(s, -(EDGE_LAT + 0.4));
-      hp.push({ x: p.x, z: p.z });
-    }
-    for (let i = 0; i < hp.length - 1; i++) {
-      props.addHedgeLine(hp[i].x, hp[i].z, hp[i + 1].x, hp[i + 1].z, 0.72, 0.6, G, false, true);
-    }
-  }
-  // 南西側（右）の長い店先ファサード（9 区画）と北東側（左）上端の赤レンガ棟（4 区画）
-  {
-    const facadeStoneMat = sharedMat('promenadeFacadeStone', () => {
-      const t = tex.stoneBlock.clone();
-      t.wrapS = THREE.RepeatWrapping;
-      t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(1.2, 1.9);
-      t.needsUpdate = true;
-      return new THREE.MeshStandardMaterial({ map: t, color: '#d7a892', roughness: 0.8, metalness: 0.03, emissive: '#3d241d', emissiveIntensity: 0.28 });
-    }) as THREE.Material;
-    const facadeBrickMat = sharedMat('promenadeFacadeBrick', () => {
-      const t = tex.brickWall.clone();
-      t.wrapS = THREE.RepeatWrapping;
-      t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(1.8, 3.2);
-      t.needsUpdate = true;
-      return new THREE.MeshStandardMaterial({ map: t, color: '#c98f70', roughness: 0.86, metalness: 0.02, emissive: '#3a1f14', emissiveIntensity: 0.3 });
-    }) as THREE.Material;
-    const roofFlatMat = sharedMat('promenadeRoofFlat', () => new THREE.MeshStandardMaterial({ color: '#333a3b', roughness: 0.72, metalness: 0.12, emissive: '#141a1b', emissiveIntensity: 0.25 })) as THREE.Material;
-    const awningGreenMat = sharedMat('promenadeAwningGreen', () => new THREE.MeshStandardMaterial({ color: '#1f5a4a', roughness: 0.55, metalness: 0.08, emissive: '#0b2a22', emissiveIntensity: 0.4 })) as THREE.Material;
-    const facadeSillMat = sharedMat('promenadeFacadeTrim', () => new THREE.MeshStandardMaterial({ color: '#e6d0b6', roughness: 0.7, metalness: 0.04, emissive: '#4a3626', emissiveIntensity: 0.26 })) as THREE.Material;
-    const snowMat = sharedSnowMat();
-    const windowKeys = ['windowWarm', 'windowWarm2', 'windowCool', 'windowDim'];
-    const addBay = (o: {
-      sCenter: number;
-      bayW: number;
-      side: 1 | -1;
-      baseH: number;
-      depth: number;
-      wallMat: THREE.Material;
-      shopKey: string;
-      winKeys: [string, string];
-      awning: boolean;
-      prefix: string;
-    }): void => {
-      const { sCenter, bayW, side, baseH, depth, wallMat, shopKey, winKeys, awning, prefix } = o;
-      const frontLat = side * FACADE_LAT;
-      const bodyLat = side * (FACADE_LAT + depth / 2);
-      const c = slopeXY(sCenter, bodyLat);
-      const base = slopeY(sCenter, slopeLen) - 0.3;
-      const top = base + baseH;
-      const planeRot = side > 0 ? (3 * Math.PI) / 4 : -Math.PI / 4;
-      // 建物本体・屋根・雪
-      addBox(scene, { material: wallMat, cx: c.x, cz: c.z, sx: bayW - 0.04, sz: depth, y0: base, y1: top, rotY: slopeYaw, name: `${prefix}-facade-body` });
-      addBox(scene, { material: roofFlatMat, cx: c.x, cz: c.z, sx: bayW + 0.06, sz: depth + 0.24, y0: top, y1: top + 0.2, rotY: slopeYaw, name: `${prefix}-facade-roof` });
-      addBox(scene, { material: snowMat, cx: c.x, cz: c.z, sx: bayW - 0.1, sz: depth - 0.2, y0: top + 0.2, y1: top + 0.29, rotY: slopeYaw, name: `${prefix}-facade-roof-snow` });
-      // 店先（1 階）
-      const sp = slopeXY(sCenter, side * (FACADE_LAT - 0.03));
-      const shopW = bayW * 0.8;
-      const shopH = shopW * 0.86;
-      addPlane(scene, mats[`shop_${shopKey}`], shopW, shopH, sp.x, base + 0.35 + shopH / 2, sp.z, planeRot, 0, `${prefix}-shopfront`);
-      // 木の縦枠とまぐさ
-      for (const off of [-(bayW / 2 - 0.12), bayW / 2 - 0.12]) {
-        const fp = slopeXY(sCenter + off, side * (FACADE_LAT - 0.06));
-        addBox(scene, { material: mats.woodDark, cx: fp.x, cz: fp.z, sx: 0.16, sz: 0.14, y0: base + 0.05, y1: base + 3.74, rotY: slopeYaw, name: `${prefix}-shop-post` });
-      }
-      const lp = slopeXY(sCenter, side * (FACADE_LAT - 0.06));
-      addBox(scene, { material: mats.woodDark, cx: lp.x, cz: lp.z, sx: bayW - 0.1, sz: 0.14, y0: base + 3.72, y1: base + 3.9, rotY: slopeYaw, name: `${prefix}-shop-lintel` });
-      // 日除け（暗緑のオーニングと垂れ幕）
-      if (awning) {
-        const ap = slopeXY(sCenter, side * (FACADE_LAT - 0.34));
-        addBox(scene, { material: awningGreenMat, cx: ap.x, cz: ap.z, sx: bayW * 0.82, sz: 0.72, y0: base + 3.98, y1: base + 4.06, rotY: slopeYaw, name: `${prefix}-awning` });
-        const vp = slopeXY(sCenter, side * (FACADE_LAT - 0.68));
-        addBox(scene, { material: awningGreenMat, cx: vp.x, cz: vp.z, sx: bayW * 0.82, sz: 0.06, y0: base + 3.82, y1: base + 4.04, rotY: slopeYaw, name: `${prefix}-awning-valance` });
-      }
-      // 階間のコーニスと最上部のコーニス
-      const cp1 = slopeXY(sCenter, side * (FACADE_LAT - 0.08));
-      addBox(scene, { material: facadeSillMat, cx: cp1.x, cz: cp1.z, sx: bayW, sz: 0.22, y0: base + 4.2, y1: base + 4.38, rotY: slopeYaw, name: `${prefix}-cornice-mid` });
-      const cp2 = slopeXY(sCenter, side * (FACADE_LAT - 0.1));
-      addBox(scene, { material: facadeSillMat, cx: cp2.x, cz: cp2.z, sx: bayW, sz: 0.26, y0: top - 0.38, y1: top - 0.16, rotY: slopeYaw, name: `${prefix}-cornice-top` });
-      // 2 階の縦長窓（2 つ）と窓台・まぐさ
-      const winSeps = [-bayW * 0.22, bayW * 0.22];
-      for (let wi = 0; wi < 2; wi++) {
-        const wp = slopeXY(sCenter + winSeps[wi], side * (FACADE_LAT - 0.04));
-        addPlane(scene, mats[winKeys[wi]], 1.12, 2.25, wp.x, base + 5.6, wp.z, planeRot, 0, `${prefix}-upper-window`);
-        const sillP = slopeXY(sCenter + winSeps[wi], side * (FACADE_LAT - 0.08));
-        addBox(scene, { material: facadeSillMat, cx: sillP.x, cz: sillP.z, sx: 1.34, sz: 0.2, y0: base + 4.38, y1: base + 4.52, rotY: slopeYaw, name: `${prefix}-window-sill` });
-        addBox(scene, { material: mats.woodDark, cx: sillP.x, cz: sillP.z, sx: 1.3, sz: 0.16, y0: base + 6.68, y1: base + 6.82, rotY: slopeYaw, name: `${prefix}-window-lintel` });
-        for (const off of [-0.62, 0.62]) {
-          const fp2 = slopeXY(sCenter + winSeps[wi] + off, side * (FACADE_LAT - 0.07));
-          addBox(scene, { material: mats.woodDark, cx: fp2.x, cz: fp2.z, sx: 0.1, sz: 0.16, y0: base + 4.48, y1: base + 6.74, rotY: slopeYaw, name: `${prefix}-window-frame` });
+    // 柵の下の低いローズ石の立ち上がりと笠（歩道と側帯の境）
+    const stations = 20;
+    const baseH = 0.42;
+    for (const side of [1, -1]) {
+      const faceLat = side * (FENCE_LAT - 0.18);
+      const capLat = side * FENCE_LAT;
+      const pos: number[] = [];
+      const uv: number[] = [];
+      const idx: number[] = [];
+      const capPos: number[] = [];
+      const capUv: number[] = [];
+      const capIdx: number[] = [];
+      for (let i = 0; i <= stations; i++) {
+        const s = (i / stations) * slopeLen;
+        const p = slopeXY(s, faceLat);
+        const top = slopeY(s, slopeLen) + baseH;
+        const bot = slopeY(s, slopeLen) - 0.06;
+        pos.push(p.x, bot, p.z, p.x, top, p.z);
+        uv.push(s / 3, 0, s / 3, (top - bot) / 2.5);
+        if (i < stations) {
+          const a = i * 2;
+          idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+        const c1 = slopeXY(s, capLat - 0.18);
+        const c2 = slopeXY(s, capLat + 0.18);
+        capPos.push(c1.x, top + 0.02, c1.z, c2.x, top + 0.02, c2.z);
+        capUv.push(0, s / 3, 0.24, s / 3);
+        if (i < stations) {
+          const a = i * 2;
+          capIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
         }
       }
-      void frontLat;
-    };
-
-    // 南西側（右）: 9 区画の石の店先ファサード（s=1.0〜42.0m・約 4.56m ピッチ）
-    const swStart = 1.0;
-    const swEnd = 42.0;
-    const swCount = 9;
-    const swBay = (swEnd - swStart) / swCount;
-    const swShops = ['lumi', 'flower', 'record', 'pan', 'mimosa', 'kasa', 'atelier', 'hinata', 'flower2'];
-    const swWins: [string, string][] = [
-      ['windowWarm', 'windowWarm2'],
-      ['windowWarm2', 'windowCool'],
-      ['windowWarm', 'windowWarm2'],
-      ['windowCool', 'windowWarm'],
-      ['windowWarm2', 'windowWarm'],
-      ['windowWarm', 'windowDim'],
-      ['windowCool', 'windowWarm2'],
-      ['windowWarm2', 'windowWarm'],
-      ['windowWarm', 'windowCool'],
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, slopeWallStoneMat);
+      mesh.name = 'slope-fence-base-wall';
+      scene.add(mesh);
+      const cgeo = new THREE.BufferGeometry();
+      cgeo.setAttribute('position', new THREE.Float32BufferAttribute(capPos, 3));
+      cgeo.setAttribute('uv', new THREE.Float32BufferAttribute(capUv, 2));
+      cgeo.setIndex(capIdx);
+      cgeo.computeVertexNormals();
+      const cmesh = new THREE.Mesh(cgeo, slopeCapMat);
+      cmesh.name = 'slope-fence-base-cap';
+      scene.add(cmesh);
+    }
+    // 上部テラス（地上 G）の生け垣とローズ石の植栽枡
+    const upperSpans: [1 | -1, number, number][] = [
+      [1, 0.8, 17.8],
+      [1, 20.2, slopeLen - 0.8],
+      [-1, 0.8, 14.0],
+      [-1, 15.8, slopeLen - 0.8],
     ];
-    for (let i = 0; i < swCount; i++) {
-      addBay({
-        sCenter: swStart + swBay * (i + 0.5),
-        bayW: swBay,
-        side: 1,
-        baseH: 7.4,
-        depth: 3.6,
-        wallMat: facadeStoneMat,
-        shopKey: swShops[i],
-        winKeys: swWins[i],
-        awning: i % 2 === 0,
-        prefix: 'promenade-sw',
-      });
-    }
-    // 南西側の柱（ピラスター）とオレンジ系の創作サイン
-    for (let j = 0; j <= swCount; j++) {
-      const sb = swStart + swBay * j;
-      const pp = slopeXY(sb, FACADE_LAT - 0.1);
-      const base = slopeY(sb, slopeLen) - 0.25;
-      addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.34, sz: 0.24, y0: base, y1: base + 7.2, rotY: slopeYaw, name: 'promenade-sw-pilaster' });
-      addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.48, sz: 0.34, y0: base, y1: base + 0.42, rotY: slopeYaw, name: 'promenade-sw-pilaster-base' });
-      addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.46, sz: 0.32, y0: base + 6.85, y1: base + 7.18, rotY: slopeYaw, name: 'promenade-sw-pilaster-cap' });
-    }
-    {
-      // オレンジ系の創作サイン（南西側の上階・中央付近）
-      const signS = swStart + swBay * 2.5;
-      const signP = slopeXY(signS, FACADE_LAT - 0.1);
-      const signBase = slopeY(signS, slopeLen) - 0.3;
-      const signRot = (3 * Math.PI) / 4;
-      addBox(scene, { material: mats.woodDark, cx: signP.x + swN.x * 0.02, cz: signP.z + swN.z * 0.02, sx: 2.9, sy: 0.78, sz: 0.16, y0: signBase + 4.46, y1: signBase + 5.24, rotY: signRot, name: 'promenade-cafe-sign-frame' });
-      addGardenSign(ctx, 'promenadeCafe', 2.74, 0.66, signP.x - swN.x * 0.08, signBase + 4.85, signP.z - swN.z * 0.08, signRot);
-    }
-    // 北東側（左）: 上端の赤レンガ棟（4 区画・s=0.5〜13.5m）＋緑の日除け
-    const neStart = 0.5;
-    const neEnd = 13.5;
-    const neCount = 4;
-    const neBay = (neEnd - neStart) / neCount;
-    const neShops = ['aoi', 'wineShop', 'toy', 'studio'];
-    const neWins: [string, string][] = [
-      ['windowCool', 'windowWarm2'],
-      ['windowWarm', 'windowCool'],
-      ['windowWarm2', 'windowWarm'],
-      ['windowCool', 'windowWarm2'],
-    ];
-    for (let i = 0; i < neCount; i++) {
-      addBay({
-        sCenter: neStart + neBay * (i + 0.5),
-        bayW: neBay,
-        side: -1,
-        baseH: 6.8,
-        depth: 3.6,
-        wallMat: facadeBrickMat,
-        shopKey: neShops[i],
-        winKeys: neWins[i],
-        awning: true,
-        prefix: 'promenade-ne',
-      });
-    }
-    for (let j = 0; j <= neCount; j++) {
-      const sb = neStart + neBay * j;
-      const pp = slopeXY(sb, -(FACADE_LAT - 0.1));
-      const base = slopeY(Math.min(slopeLen, Math.max(0, sb)), slopeLen) - 0.25;
-      addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.34, sz: 0.24, y0: base, y1: base + 6.6, rotY: slopeYaw, name: 'promenade-ne-pilaster' });
-      addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.48, sz: 0.34, y0: base, y1: base + 0.42, rotY: slopeYaw, name: 'promenade-ne-pilaster-base' });
-      addBox(scene, { material: facadeSillMat, cx: pp.x, cz: pp.z, sx: 0.46, sz: 0.32, y0: base + 6.28, y1: base + 6.6, rotY: slopeYaw, name: 'promenade-ne-pilaster-cap' });
-    }
-    // ファサードの当たり判定（地上側から建物へ入れない・建物の裏へ回り込まない）
-    for (const [side, sA, sB, depth] of [[1, swStart, swEnd, 3.6], [-1, neStart, neEnd, 3.6]] as [number, number, number, number][]) {
-      const backLat = side * (FACADE_LAT + depth + 0.05);
-      const b0 = slopeXY(sA, backLat);
-      const b1 = slopeXY(sB, backLat);
-      collision.addWall(b0.x, b0.z, b1.x, b1.z, 'promenade-facade-back');
-      const e0 = slopeXY(sA, side * EDGE_LAT);
-      const e1 = slopeXY(sA, backLat);
-      collision.addWall(e0.x, e0.z, e1.x, e1.z, 'promenade-facade-end');
-      const f0 = slopeXY(sB, side * EDGE_LAT);
-      const f1 = slopeXY(sB, backLat);
-      collision.addWall(f0.x, f0.z, f1.x, f1.z, 'promenade-facade-end');
+    for (const [side, sa, sb] of upperSpans) {
+      const a = slopeXY(sa, side * (EDGE_LAT + 1.35));
+      const b = slopeXY(sb, side * (EDGE_LAT + 1.35));
+      props.addHedgeLine(a.x, a.z, b.x, b.z, 0.95, 0.7, G, false, true);
     }
   }
   // 暗緑の金属柵（X パネル＋縦桟・柱）を左右の縁 ±6.10m に連続させる
@@ -1937,6 +1796,7 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       }),
     ) as THREE.Material;
     const fenceH = 1.08;
+    const fenceBase = 0.42; // R8.21: 柵下の低いローズ石壁の上に載せる
     const s0 = 0.62;
     const s1 = slopeLen - 0.15;
     const panels = 15;
@@ -1946,19 +1806,19 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       for (let i = 0; i <= panels; i++) postS.push(s0 + ((s1 - s0) * i) / panels);
       for (const s of postS) {
         const p = slopeXY(s, lat);
-        addBox(scene, { material: fenceMat, cx: p.x, cz: p.z, sx: 0.085, sy: 1, sz: 0.085, y0: p.y, y1: p.y + fenceH + 0.12, rotY: slopeYaw, name: 'promenade-fence-post' });
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), mats.metalBrass);
-        cap.position.set(p.x, p.y + fenceH + 0.16, p.z);
+        addBox(scene, { material: fenceMat, cx: p.x, cz: p.z, sx: 0.085, sy: 1, sz: 0.085, y0: p.y + fenceBase, y1: p.y + fenceBase + fenceH + 0.12, rotY: slopeYaw, name: 'promenade-fence-post' });
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), fenceMat);
+        cap.position.set(p.x, p.y + fenceBase + fenceH + 0.16, p.z);
         cap.name = 'promenade-fence-cap';
         scene.add(cap);
       }
       for (let i = 0; i < panels; i++) {
         const a = slopeXY(postS[i], lat);
         const b = slopeXY(postS[i + 1], lat);
-        const topA = a.y + fenceH - 0.05;
-        const topB = b.y + fenceH - 0.05;
-        const botA = a.y + 0.16;
-        const botB = b.y + 0.16;
+        const topA = a.y + fenceBase + fenceH - 0.05;
+        const topB = b.y + fenceBase + fenceH - 0.05;
+        const botA = a.y + fenceBase + 0.12;
+        const botB = b.y + fenceBase + 0.12;
         addChordBox(scene, { x: a.x, y: topA, z: a.z }, { x: b.x, y: topB, z: b.z }, 0.05, 0.07, fenceMat, 'promenade-fence-rail');
         addChordBox(scene, { x: a.x, y: botA, z: a.z }, { x: b.x, y: botB, z: b.z }, 0.05, 0.06, fenceMat, 'promenade-fence-rail');
         addChordBox(scene, { x: a.x, y: botA + 0.06, z: a.z }, { x: b.x, y: topB - 0.02, z: b.z }, 0.03, 0.045, fenceMat, 'promenade-fence-x');
@@ -1966,8 +1826,8 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
         for (const frac of [0.33, 0.67]) {
           const mx = a.x + (b.x - a.x) * frac;
           const mz = a.z + (b.z - a.z) * frac;
-          const my0 = a.y + (b.y - a.y) * frac + 0.18;
-          const my1 = my0 + fenceH - 0.26;
+          const my0 = a.y + (b.y - a.y) * frac + fenceBase + 0.16;
+          const my1 = my0 + fenceH - 0.24;
           addChordBox(scene, { x: mx, y: my0, z: mz }, { x: mx, y: my1, z: mz }, 0.028, 0.035, fenceMat, 'promenade-fence-bar');
         }
       }

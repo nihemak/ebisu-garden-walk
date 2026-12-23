@@ -794,3 +794,17 @@ Batch 6（P2: #10・#11・低画質での省略・LOD）を実装した。第45�
 7. **低画質での省略・LOD（`materials.ts`・`garden_finale.ts`・`garden_common.ts`）**: `street-snow-caps` と `bgMatC` を `lowHide` にする。低重要度の小看板 `sign_b1Directory`・`sign_casePlaque`・`sign_plazaMap`・`sign_treeGreeting` を `lowHide` にする（主要看板は維持）。未使用の `makeClassicalBackdropTexture` を削除する
 8. **変更していないもの**: 建物の外形・当たり判定、順路81点、ヒーロービュー11視点のカメラ、点光源22、屋根の範囲・形状、既存の看板の創作名
 9. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **546コール／955,233三角形**、低 **265コール／448,605三角形**（最悪 north_gate）、テクスチャ概算 **99.73MB**、dist **3.71MB**（11ファイル）で上限内。ヒーロービュー1 mean=57.12・3 mean=112.70・7 mean=60.08・8 mean=112.81・10 mean=95.27・11 mean=96.44。比較画像は `artifacts/shots/r820-*.png`（参考画像は不使用）
+
+---
+
+## 47. R8.21 坂道プロムナード両サイドと敷石の再構成（2026-12-23）
+
+Street View・航空写真・OSM の再確認（[`docs/STREETVIEW_REFERENCE.md`](./docs/STREETVIEW_REFERENCE.md)）で判明した坂道両サイドの差分への対応。第46章までの契約（順路・ウェイポイント81点・ヒーロービューのカメラ・ゾーン A〜G・看板の創作名・完全オフライン・予算上限・屋根の範囲と形状）は維持する（詳細は [`docs/R8_21_REFERENCE.md`](./docs/R8_21_REFERENCE.md)・`docs/FINAL_REPORT.md` 第37節）。
+
+1. **坂道の敷石（`textures.ts`）**: `makePromenadePavingTexture`／`Normal`／`Roughness` を共通の石割り関数 `drawPromenadeMosaic`（512×512、9×9 ジッター格子・26% を対角線で分割）へ置換。目地 `#6b6053`、ローズ・クリーム・グレー系12色の石（`#a98f7f`〜`#d6c0ac`）、面取りの明暗・色むら・霜を描くクラレット風モザイクにした
+2. **連続ファサードの撤去（`garden_approach.ts`）**: 坂道両側の `promenade-sw`（石の店先9区画・窓・日除け・ピラスター・`PROMENADE CAFE` 看板）と `promenade-ne`（赤レンガ店先4区画・緑の日除け・ピラスター）を構成するコードと、その背面・端の当たり判定（`promenade-facade-back`・`promenade-facade-end`）を削除した。北東側の緑のツル壁 `slope-green-wall` と柵外の生け垣列も削除した
+3. **柵下の低いローズ石壁**: 柵（`FENCE_LAT=6.1m`）の下にスロープに沿う高さ0.42mの `slope-fence-base-wall` と幅0.36mの笠 `slope-fence-base-cap` を追加。柵の支柱・X パネル・縦桟・手摺・球飾りを 0.42m 持ち上げ、球飾りの材質を真鍮から柵と同じ暗緑に変更した。柵の当たり判定 `slope-fence` は従来の位置のまま
+4. **上部テラスの生け垣**: 地上高 `G` の上部テラスにローズ石の植栽枡＋生け垣を両側に追加（南西側 `s=0.8〜17.8m`・`20.2〜slopeLen-0.8m`、北東側 `s=0.8〜14.0m`・`15.8〜slopeLen-0.8m`、中心線から `EDGE_LAT+1.35m`、当たり判定なし）
+5. **色の調整**: 外周擁壁 `slopeEdgeWallStone` を `#bfa886`→`#c99d8b`（emissive `#3a211b`・0.26）、笠 `slopeEdgeCap` を `#d2c3a6`→`#e6d0b9`、歩道 `slope-walkway` を `#cbb4a1`（emissive `#2e1d14`・0.06）、側帯 `slope-side-strip` を `#d8bfad` に変更した
+6. **維持したもの**: 並木（左右6本ずつ）、柵内の植栽枡（3か所×両側）、丸鉢（5か所×両側）、ベンチ（2か所×両側）、街灯4本、赤絨毯＋真鍮の縁取り、マンホール2枚・排水グレーチング12、`PROMENADE` サイン、点光源3本、外周擁壁と柵の当たり判定、順路
+7. **検証**: `vitest` 30/30、`smoke` **79/79**、`smoke:mobile` 33/33、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **526コール／948,257三角形**、低 **255コール／445,337三角形**（最悪 north_gate）、テクスチャ概算 **99.73MB**、dist **3.70MB**（11ファイル）。ヒーロービュー2 mean=115.15・4 mean=144.63・8 mean=112.88。比較画像は `artifacts/shots/r821-*.png`（参考画像は不使用）

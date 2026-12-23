@@ -1758,3 +1758,50 @@ M4 の簡略モデルに対してユーザーから「マップが実際と違�
 - 看板の雪はテクスチャ内の演出で、立体の雪の塊は追加していない。街灯は既存の GLB モデルと点光源22を維持し、雪の載り方は屋根・看板・植栽・ベンチが中心。
 - 新テクスチャは追加していない（`towerFacade` を 512×1024 へ高解像度化、他は既存サイズのまま）。テクスチャ概算は 97.73MB → 99.73MB で上限128MB内。
 - 屋根の範囲・形状の再設計は引き続き別途検討。タワー1階ロビー（Zone G）の再建は R9 に保留したまま。Batch 1〜6 の外観改修は一区切り。
+
+---
+
+## 37. R8.21 坂道プロムナード両サイドと敷石の再構成（2026-12-23）— 実施結果
+
+### 37.1 概要
+
+- Street View の再確認で判明した坂道両サイドの差分に対応し、連続店先ファサードを撤去して、ローズ石の低い擁壁・暗緑のX柵・植栽枡・樹木・花の開けた植栽テラスへ変更した。南西の奥に旧ビヤステーション／BLUE NOTE PLACE、北東の奥にセンタープラザがセットバックして見える構成にした。
+- 敷石を縞状レンガから不規則な石のクラレット風モザイクへ置き換え、柵下に低いローズ石壁、上部テラスに生け垣を追加した。既存の並木・植栽枡・丸鉢・ベンチ・街灯・赤絨毯・`PROMENADE` サイン・当たり判定・順路・カメラ・点光源22は維持した。
+
+### 37.2 主な変更
+
+| 対象 | 内容 |
+|---|---|
+| 坂道の敷石（`src/world/textures.ts`） | `makePromenadePavingTexture`／`Normal`／`Roughness` を共通の石割り関数 `drawPromenadeMosaic`（512×512、9×9ジッター格子・26%を対角線で分割、目地 `#6b6053`、ローズ・クリーム・グレー系12色、面取り・色むら・霜）へ置換 |
+| 連続ファサードの撤去（`src/world/garden_approach.ts`） | `promenade-sw`（石の店先9区画・窓・日除け・ピラスター・`PROMENADE CAFE` 看板）と `promenade-ne`（赤レンガ店先4区画・緑の日除け・ピラスター）、背面・端の当たり判定（`promenade-facade-back`・`promenade-facade-end`）、北東側の緑のツル壁 `slope-green-wall` と柵外の生け垣列を削除 |
+| 柵下の低いローズ石壁 | 柵（`FENCE_LAT=6.1m`）の下に高さ0.42mの `slope-fence-base-wall` と幅0.36mの笠 `slope-fence-base-cap` を追加。柵の支柱・X パネル・縦桟・手摺・球飾りを0.42m持ち上げ、球飾りを柵と同じ暗緑に変更。柵の当たり判定 `slope-fence` は従来の位置のまま |
+| 上部テラスの生け垣 | 地上高 `G` の上部テラスにローズ石の植栽枡＋生け垣を両側に追加（南西 `s=0.8〜17.8m`・`20.2〜slopeLen-0.8m`、北東 `s=0.8〜14.0m`・`15.8〜slopeLen-0.8m`、`EDGE_LAT+1.35m`、当たり判定なし） |
+| 色の調整 | 外周擁壁を `#c99d8b`（emissive `#3a211b`・0.26）、笠を `#e6d0b9`、歩道を `#cbb4a1`（emissive `#2e1d14`・0.06）、側帯を `#d8bfad` に変更 |
+| 維持したもの | 並木（左右6本ずつ）、柵内の植栽枡（3か所×両側）、丸鉢（5か所×両側）、ベンチ（2か所×両側）、街灯4本、赤絨毯＋真鍮の縁取り、マンホール2枚・排水グレーチング12、`PROMENADE` サイン、点光源3本、外周擁壁と柵の当たり判定、順路81点、ヒーロービュー11視点のカメラ、点光源22 |
+| テスト・ドキュメント | 追加した当たり判定はなし。`docs/R8_21_REFERENCE.md` を新規作成し、`SPEC.md` 第47章・`README.md`・`docs/EXTERIOR_GAP_ANALYSIS.md` 第16節・`docs/RESEARCH.md` 第36章・`docs/PROGRESS.md`・`docs/FINAL_REPORT.md` 第37節・`CREDITS.md` を更新した |
+
+### 37.3 最終検証（R8.21・`npm run verify` 成功・exit 0）
+
+| 項目 | 結果 |
+|---|---|
+| `typecheck` | 成功（`tsc --noEmit`） |
+| `test`（vitest） | **30 / 30 成功** |
+| `build` | 成功。dist **3.70MB**（11ファイル、≤100MB） |
+| `smoke`（デスクトップ） | **79 / 79 成功**（ヒーロービュー2 mean=115.15・4 mean=144.63・8 mean=112.88、全11視点の輝度基準、予算チェック、エラー0） |
+| `smoke:mobile` | **33 / 33 成功** |
+| `traverse`（実入力踏破） | **8 / 8 成功**。**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0 |
+| `budget` 高画質 | 最大 **526コール／948,257三角形**（最悪 north_gate） |
+| `budget` 中画質 | 最大 **526コール／948,257三角形**（最悪 north_gate） |
+| `budget` 低画質 | 最大 **255コール／445,337三角形**（最悪 north_gate） |
+| テクスチャ | 概算 **99.73MB**（高65／中100／低86枚、≤128MB） |
+| 点光源・光の粒 | 点光源 **22**、金色ポイント **39,258**、きらめき **6,845**、赤307 |
+| コンソール/ページエラー・失敗・HTTP 4xx/5xx・外部リクエスト | 0 |
+
+- 証跡: `artifacts/verify-r8_21.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`、`artifacts/shots/r821-*.png`
+- 比較画像（`artifacts/shots/`）: `r821-hero04.png`、`r821-hero02.png`、`r821-slope-top-down.png`、`r821-slope-mid-down.png`、`r821-slope-top-southwest.png`、`r821-slope-top-northeast.png`、`r821-slope-mid-northeast.png`、`r821-slope-mid-southwest.png`、`r821-slope-bottom-up.png`
+
+### 37.4 既知の限界・次の候補
+
+- 並木・植栽枡・丸鉢・ベンチ・街灯・赤絨毯の配置は R7/R8 のものを維持しており、Street View の細かな植栽位置・石の縁取りとは完全一致ではない。
+- センタープラザの高さ・上階ボリューム（OSM height 53.0m）と屋根・側面アーケードとの関係は次の屋根ラウンドで扱う。
+- タワー1階ロビー／タワー基壇の外観と、屋根・側面アーケード・両端の納まりの再構成が次の候補。
