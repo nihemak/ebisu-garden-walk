@@ -21,6 +21,7 @@
 
 | 版 | 内容 | 詳細 |
 |---|---|---|
+| **R8.28（Street View差分監査）** | 全ゾーンA〜Gに外周・境界・高所・隙間・背景（カテゴリX）を加えてStreet View・公開資料・OSMと再照合。109地点・168視点（新規127視点）から差分60件（P1 11／P2 36／P3 13）を洗い出し、優先順位・クイックウィン・大規模候補を整理（コード変更なし） | [`docs/STREETVIEW_GAP_AUDIT.md`](./docs/STREETVIEW_GAP_AUDIT.md) |
 | **R8.27（センタープラザ上階のセットバックと屋上）** | センタープラザ上階を `G+12.6〜18.2m`（2フロア）と `G+18.2〜21.0m` のセットバックしたペントハウスに2段化。露出した屋上テラスにパラペット・笠・暖色電飾・プランター3基、ペントハウス屋上に既存 `lobbySkylight` のスカイライト・空調室外機2台・ベント2本を追加。ドーム位置・建物外形・当たり判定・点光源22・テクスチャは維持 | [`docs/R8_27_REFERENCE.md`](./docs/R8_27_REFERENCE.md) |
 | **R8.26（タワー基壇・ロビー外観の追い込み）** | タワー基壇の南西・南東・南側ファサードにピンク花崗岩の屋外コロネード（柱10本・当たり判定付き）・モザイク舗装・3段の水平帯・縦ピラスターを追加。南西側にガラスキューポラと既存 `lobbySkylight` 再利用の白い格子スカイライトキャノピーを追加し、屋外からもアトリウムが見えるようにした。点光源22・テクスチャ・ロビー内装・順路は維持 | [`docs/R8_26_REFERENCE.md`](./docs/R8_26_REFERENCE.md) |
 | **R8.25（B1南東端・中庭の仕上げ）** | センター広場 B1 の中庭に常緑の大木プランター3基とベンチ、南東端に3段のピンク石テラス・白い格子スカイライトのキャノピー・白い球状街灯、スロープ開口にローズ花崗岩のポータルと球状街灯の柱を追加。既存のシャンデリア・金色の樹木・順路・点光源22・テクスチャは維持 | [`docs/R8_25_REFERENCE.md`](./docs/R8_25_REFERENCE.md) |
@@ -195,6 +196,7 @@ npm run verify    # 型チェック・単体テスト・ビルド・スモーク
 
 - [`docs/RESEARCH.md`](./docs/RESEARCH.md) — 参考資料・出典・推定・創作の区別
 - [`docs/PROGRESS.md`](./docs/PROGRESS.md) — 進捗・判断・検証記録
+- [`docs/STREETVIEW_GAP_AUDIT.md`](./docs/STREETVIEW_GAP_AUDIT.md) — 全エリア（A〜G＋外周・高所・隙間・背景）のStreet View差分監査（R8.28・2026-12-24）
 - [`docs/RUBRIC.md`](./docs/RUBRIC.md) — 評価基準と自己採点
 - [`docs/VIDEO_DIFF_R1.md`](./docs/VIDEO_DIFF_R1.md) — R2 参考動画との差分台帳（駅・スカイウォークは R3 で休止）
 - [`docs/R4_REFERENCE.md`](./docs/R4_REFERENCE.md)〜[`docs/R8_REFERENCE.md`](./docs/R8_REFERENCE.md) — 各ラウンドの参考観察・実施結果（R5 は [`docs/R5_GAP_ANALYSIS.md`](./docs/R5_GAP_ANALYSIS.md)）
