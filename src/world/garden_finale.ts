@@ -394,6 +394,263 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
   }
 
   // ============================================================
+  // R8.34 (F-04): ウェスティン／テラス壱／テラス弐の段状バルコニー・ルーバー・クラウン
+  // 見える面に、石の縦柱・各階のバルコニー床・水平帯・ルーバー・段状のクラウンフィンを追加する。
+  // すべて既存の建物外形の外側に重ねる装飾で、当たり判定は変更しない。
+  // ============================================================
+  {
+    const westinTrim = sharedMat('towerWestinTrim', () =>
+      new THREE.MeshStandardMaterial({ color: '#c9ad96', roughness: 0.62, metalness: 0.08, emissive: '#47382b', emissiveIntensity: 0.34 }),
+    ) as THREE.Material;
+    const silverTrim = sharedMat('towerSilverTrim', () =>
+      new THREE.MeshStandardMaterial({
+        color: '#cfd4d9',
+        roughness: 0.5,
+        metalness: 0.34,
+        emissive: '#454d57',
+        emissiveIntensity: 0.36,
+        envMap: tex.nightEnv,
+        envMapIntensity: 0.35,
+      }),
+    ) as THREE.Material;
+    const westinItems: InstanceItem[] = [];
+    const silverItems: InstanceItem[] = [];
+    const louverItems: InstanceItem[] = [];
+    type HFace = { len: number; tx: number; tz: number; nx: number; nz: number; rot: number; P: (t: number, out: number) => { x: number; z: number } };
+    const mkFace = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number): HFace => {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len = Math.hypot(dx, dz) || 1e-6;
+      const tx = dx / len;
+      const tz = dz / len;
+      let nx = -tz;
+      let nz = tx;
+      const mx = (ax + bx) / 2;
+      const mz = (az + bz) / 2;
+      if (nx * (mx - cx) + nz * (mz - cz) < 0) {
+        nx = -nx;
+        nz = -nz;
+      }
+      return {
+        len,
+        tx,
+        tz,
+        nx,
+        nz,
+        rot: -Math.atan2(tz, tx),
+        P: (t: number, out: number): { x: number; z: number } => ({ x: ax + dx * t + nx * out, z: az + dz * t + nz * out }),
+      };
+    };
+    const boxAtFace = (arr: InstanceItem[], f: HFace, t: number, out: number, y0: number, y1: number, sx: number, sz: number): void => {
+      const p = f.P(t, out);
+      arr.push({ x: p.x, y: (y0 + y1) / 2, z: p.z, sx, sy: y1 - y0, sz, rotY: f.rot });
+    };
+
+    // ---- ウェスティン（beige の縦柱＋各階のバルコニー床＋低層ルーバー＋段状クラウン） ----
+    {
+      const wcx = 563.7;
+      const wcz = 607.4;
+      const floorH = 82 / 27.6; // テクスチャの階数（24行×1.15）に合わせる
+      const westinFaces: HFace[] = [
+        mkFace(524.0, 651.4, 524.2, 624.6, wcx, wcz),
+        mkFace(547.5, 606.9, 547.6, 596.8, wcx, wcz),
+        mkFace(563.8, 592.1, 563.9, 581.9, wcx, wcz),
+        mkFace(526.6, 664.4, 524.0, 651.4, wcx, wcz),
+        mkFace(527.0, 624.4, 527.0, 613.2, wcx, wcz),
+        mkFace(534.9, 606.8, 547.5, 606.9, wcx, wcz),
+        mkFace(552.6, 592.0, 563.8, 592.1, wcx, wcz),
+        mkFace(595.2, 576.3, 603.8, 576.3, wcx, wcz),
+      ];
+      for (const f of westinFaces) {
+        const bays = Math.max(1, Math.round(f.len / 4.8));
+        const pierW = 0.95;
+        const ts: number[] = [];
+        for (let i = 0; i <= bays; i++) {
+          const t = 0.035 + (i / bays) * 0.93;
+          ts.push(t);
+          // 縦の石の柱（わずかに壁面から迫り出す）
+          boxAtFace(westinItems, f, t, 0.3, G + 5.2, G + 83.4, pierW, 0.6);
+        }
+        // ベイごとに各階のバルコニー床を重ねる
+        for (let b = 0; b < bays; b++) {
+          const tc = (ts[b] + ts[b + 1]) / 2;
+          const bayW = (ts[b + 1] - ts[b]) * f.len - pierW - 0.25;
+          for (let k = 3; k <= 26; k++) {
+            const y = G + k * floorH;
+            boxAtFace(westinItems, f, tc, 0.42, y - 0.13, y + 0.13, bayW, 0.84);
+          }
+        }
+        // 頂部の段状フィン（屋根の上へ伸びる）
+        boxAtFace(westinItems, f, 0.035, 0.38, G + 78.5, G + 92.6, 1.7, 0.9);
+        boxAtFace(westinItems, f, 0.965, 0.38, G + 78.5, G + 92.6, 1.7, 0.9);
+        if (f.len > 14) boxAtFace(westinItems, f, 0.5, 0.38, G + 80.5, G + 90.6, 1.3, 0.8);
+        // 低層の水平ルーバー（暗色の細い帯）
+        if (f.len > 11) {
+          for (let k = 0; k < 7; k++) {
+            const y = G + 9.1 + k * 0.38;
+            boxAtFace(louverItems, f, 0.5, 0.2, y, y + 0.13, f.len * 0.78, 0.34);
+          }
+        }
+      }
+      // セットバックした上層棟（36×28・rotY 0.32）の水平帯と四隅・中央のフィン
+      const wRot = 0.32;
+      const wbx = 560;
+      const wbz = 606;
+      const wLocal = (lx: number, lz: number): { x: number; z: number } => ({
+        x: wbx + lx * Math.cos(wRot) + lz * Math.sin(wRot),
+        z: wbz - lx * Math.sin(wRot) + lz * Math.cos(wRot),
+      });
+      for (const yy of [G + 85.0, G + 88.0]) {
+        for (const [lx, lz, sx, sz] of [[0, -14.25, 36.6, 0.5], [0, 14.25, 36.6, 0.5], [-18.25, 0, 0.5, 28.5], [18.25, 0, 0.5, 28.5]] as [number, number, number, number][]) {
+          const p = wLocal(lx, lz);
+          westinItems.push({ x: p.x, y: yy, z: p.z, sx, sy: 0.42, sz, rotY: wRot });
+        }
+      }
+      for (const [lx, lz] of [[-17.4, -13.4], [17.4, -13.4], [17.4, 13.4], [-17.4, 13.4]] as [number, number][]) {
+        const p = wLocal(lx, lz);
+        westinItems.push({ x: p.x, y: (G + 82.0 + G + 96.8) / 2, z: p.z, sx: 3.0, sy: 14.8, sz: 3.0, rotY: wRot });
+      }
+      for (const [lx, lz] of [[0, -14.3], [0, 14.3], [-18.3, 0], [18.3, 0]] as [number, number][]) {
+        const p = wLocal(lx, lz);
+        westinItems.push({ x: p.x, y: (G + 82.0 + G + 95.4) / 2, z: p.z, sx: 1.6, sy: 13.4, sz: 1.6, rotY: wRot });
+      }
+      // 既存の段状クラウン（30×22・22×16）を縁取るベージュの笠帯
+      for (const [halfW, halfD, yy] of [[15.4, 11.4, G + 90.2], [11.4, 8.4, G + 92.45]] as [number, number, number][]) {
+        for (const [lx, lz, sx, sz] of [[0, -halfD, halfW * 2 + 0.6, 0.5], [0, halfD, halfW * 2 + 0.6, 0.5], [-halfW, 0, 0.5, halfD * 2 + 0.6], [halfW, 0, 0.5, halfD * 2 + 0.6]] as [number, number, number, number][]) {
+          const p = wLocal(lx, lz);
+          westinItems.push({ x: p.x, y: yy, z: p.z, sx, sy: 0.45, sz, rotY: wRot });
+        }
+      }
+    }
+
+    // ---- テラス壱番館（シルバーの水平帯＋縦柱＋段状バルコニー＋段状クラウン） ----
+    {
+      const tcx = 502.1;
+      const tcz = 686.3;
+      const floorH = 101 / 37.5; // テクスチャの階数（30行×1.25）に合わせる
+      const t1Faces: { f: HFace; balconyCols?: number[] }[] = [
+        { f: mkFace(475.8, 709.1, 475.5, 676.8, tcx, tcz), balconyCols: [0.22, 0.78] },
+        { f: mkFace(488.1, 676.7, 487.9, 646.9, tcx, tcz), balconyCols: [0.38] },
+        { f: mkFace(500.8, 665.3, 500.9, 676.4, tcx, tcz) },
+        { f: mkFace(500.1, 634.9, 511.5, 634.8, tcx, tcz) },
+        { f: mkFace(511.7, 665.2, 500.8, 665.3, tcx, tcz) },
+        { f: mkFace(500.9, 676.4, 520.2, 676.3, tcx, tcz) },
+        { f: mkFace(475.5, 676.8, 488.1, 676.7, tcx, tcz) },
+      ];
+      for (const { f, balconyCols } of t1Faces) {
+        // 各階のシルバーの水平帯
+        const first = Math.ceil(13.0 / floorH);
+        const last = Math.floor(97.5 / floorH);
+        for (let k = first; k <= last; k++) {
+          const y = G + k * floorH;
+          boxAtFace(silverItems, f, 0.5, 0.18, y - 0.14, y + 0.14, f.len * 0.97, 0.36);
+        }
+        // 縦柱（屋根の上へ少し伸ばす）
+        const bays = Math.max(1, Math.round(f.len / 5.5));
+        for (let i = 0; i <= bays; i++) {
+          const t = 0.02 + (i / bays) * 0.96;
+          boxAtFace(silverItems, f, t, 0.28, G + 4.2, G + 101.4, 0.72, 0.56);
+        }
+        // 上部の機械階ルーバー
+        if (f.len > 10) {
+          for (let k = 0; k < 4; k++) {
+            const y = G + 97.8 + k * 0.44;
+            boxAtFace(louverItems, f, 0.5, 0.2, y, y + 0.15, f.len * 0.82, 0.36);
+          }
+        }
+        // 段状バルコニー（床＋手すり）
+        for (const t of balconyCols ?? []) {
+          const bw = Math.min(3.0, f.len * 0.16);
+          for (let k = 6; k <= 35; k++) {
+            const y = G + k * floorH;
+            boxAtFace(silverItems, f, t, 0.52, y - 0.13, y + 0.13, bw, 1.04);
+            boxAtFace(silverItems, f, t, 0.98, y + 0.13, y + 0.8, bw, 0.09);
+          }
+        }
+      }
+      // クラウンの段状フィンと水平帯（既存の 32×30 と 24×20 の上層に重ねる）
+      const cRot = 0.1;
+      const cxb = 500;
+      const czb = 681;
+      const cLocal = (lx: number, lz: number): { x: number; z: number } => ({
+        x: cxb + lx * Math.cos(cRot) + lz * Math.sin(cRot),
+        z: czb - lx * Math.sin(cRot) + lz * Math.cos(cRot),
+      });
+      for (const [lx, lz] of [[-16.4, -15.4], [16.4, -15.4], [16.4, 15.4], [-16.4, 15.4]] as [number, number][]) {
+        const p = cLocal(lx, lz);
+        silverItems.push({ x: p.x, y: (G + 100.0 + G + 113.8) / 2, z: p.z, sx: 1.9, sy: 13.8, sz: 1.9, rotY: cRot });
+      }
+      for (const [lx, lz] of [[-12.5, -10.5], [12.5, -10.5], [12.5, 10.5], [-12.5, 10.5]] as [number, number][]) {
+        const p = cLocal(lx, lz);
+        silverItems.push({ x: p.x, y: (G + 105.0 + G + 112.4) / 2, z: p.z, sx: 1.1, sy: 7.4, sz: 1.1, rotY: cRot });
+      }
+      for (const [halfW, halfD, yy, th] of [[16.2, 15.2, G + 100.9, 0.55], [12.3, 10.3, G + 108.0, 0.45], [8.8, 7.2, G + 110.5, 0.4]] as [number, number, number, number][]) {
+        for (const [lx, lz, sx, sz] of [[0, -halfD, halfW * 2 + 0.6, 0.45], [0, halfD, halfW * 2 + 0.6, 0.45], [-halfW, 0, 0.45, halfD * 2 + 0.6], [halfW, 0, 0.45, halfD * 2 + 0.6]] as [number, number, number, number][]) {
+          const p = cLocal(lx, lz);
+          silverItems.push({ x: p.x, y: yy, z: p.z, sx, sy: th, sz, rotY: cRot });
+        }
+      }
+    }
+
+    // ---- テラス弐番館（水平帯＋縦柱＋段状バルコニー＋スレート屋上の段状クラウン） ----
+    {
+      const tcx = 489.4;
+      const tcz = 537.5;
+      const floorH = 44.5 / 10.35; // テクスチャの階数（9行×1.15）に合わせる
+      const t2Faces: { f: HFace; balconyCols?: number[] }[] = [
+        { f: mkFace(505.3, 568.8, 479.4, 568.8, tcx, tcz), balconyCols: [0.24, 0.74] },
+        { f: mkFace(516.9, 532.0, 516.9, 563.7, tcx, tcz), balconyCols: [0.26] },
+        { f: mkFace(464.0, 509.6, 495.5, 509.6, tcx, tcz) },
+        { f: mkFace(460.5, 547.1, 460.5, 512.8, tcx, tcz), balconyCols: [0.3] },
+      ];
+      for (const { f, balconyCols } of t2Faces) {
+        for (let k = 2; k <= 10; k++) {
+          const y = G + k * floorH;
+          boxAtFace(silverItems, f, 0.5, 0.18, y - 0.14, y + 0.14, f.len * 0.96, 0.36);
+        }
+        const bays = Math.max(1, Math.round(f.len / 6.2));
+        for (let i = 0; i <= bays; i++) {
+          const t = 0.025 + (i / bays) * 0.95;
+          boxAtFace(silverItems, f, t, 0.27, G + 4.5, G + 45.1, 0.75, 0.54);
+        }
+        for (const t of balconyCols ?? []) {
+          const bw = Math.min(3.0, f.len * 0.16);
+          for (let k = 2; k <= 10; k++) {
+            const y = G + k * floorH;
+            boxAtFace(silverItems, f, t, 0.48, y - 0.13, y + 0.13, bw, 0.96);
+            boxAtFace(silverItems, f, t, 0.91, y + 0.13, y + 0.74, bw, 0.09);
+          }
+        }
+        if (f.len > 15) {
+          for (let k = 0; k < 4; k++) {
+            const y = G + 39.8 + k * 0.42;
+            boxAtFace(louverItems, f, 0.5, 0.2, y, y + 0.14, f.len * 0.78, 0.34);
+          }
+        }
+      }
+      // 屋上の塔屋（14×9・rotY -π/4）の上に段状クラウンと四隅のフィン
+      const rRot = -Math.PI / 4;
+      const rCx = 490;
+      const rCz = 538;
+      const rLocal = (lx: number, lz: number): { x: number; z: number } => ({
+        x: rCx + lx * Math.cos(rRot) + lz * Math.sin(rRot),
+        z: rCz - lx * Math.sin(rRot) + lz * Math.cos(rRot),
+      });
+      for (const [sx, sz, y0, y1] of [[11.5, 7.4, G + 47.5, G + 49.4], [8.6, 5.4, G + 49.4, G + 50.9], [5.6, 3.4, G + 50.9, G + 52.0]] as [number, number, number, number][]) {
+        silverItems.push({ x: rCx, y: (y0 + y1) / 2, z: rCz, sx, sy: y1 - y0, sz, rotY: rRot });
+      }
+      for (const [lx, lz] of [[-6.7, -4.2], [6.7, -4.2], [6.7, 4.2], [-6.7, 4.2]] as [number, number][]) {
+        const p = rLocal(lx, lz);
+        silverItems.push({ x: p.x, y: (G + 44.6 + G + 51.2) / 2, z: p.z, sx: 0.85, sy: 6.6, sz: 0.85, rotY: rRot });
+      }
+    }
+
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), westinTrim, westinItems, 'highrise-westin-trim');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), silverTrim, silverItems, 'highrise-silver-trim');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, louverItems, 'highrise-dark-louvers');
+  }
+
+  // ============================================================
   // 背景の街並み（敷地の外側の高層ビル群。夜の窓明かりで奥行きを出す）
   // ============================================================
   {
