@@ -926,14 +926,14 @@ async function main() {
         const loadCol1 = p(...sep(50.5 - 2.9, 2.05));
         const loadCol2 = p(...sep(50.5 + 2.9, 2.05));
         const loadShutter = p(...sep(50.5, 0.1));
-        // G-02 円形植栽枡とベンチ（植栽枡は円周の壁なので縁で判定）
+        // G-02 円形植栽枡とベンチ（植栽枡は円周の壁なので縁で判定。南側はR8.42で(396.0,672.0)へ移設）
         const planterA = p(324.6 + 2.1, 590.6);
-        const planterB = p(390.0 + 1.75, 656.5);
+        const planterB = p(396.0 + 1.75, 672.0);
         const planterBench = p(329.2, 592.4);
         const routePts = [
           [352, 526], [362, 535], [356, 514], [333, 596], [342, 594], [350, 594.5],
           [398, 658], [420, 641], [420, 650], [392, 663], [421.4, 544.4], [435.7, 558.7], [450, 573], [462, 575],
-          [330, 588], [393, 656],
+          [330, 588], [390, 664],
         ];
         const blockedRoute = routePts.filter(([x, z]) => p(x, z).res.hit);
         return {
@@ -1098,6 +1098,60 @@ async function main() {
         'R8.40: ガーデンホールの駐車・搬入アンダークロフトに角柱・壁・バン・コーンの当たり判定があり、中の空きと既存順路を塞いでいない',
         r840.colF && r840.colB && r840.van && r840.cone && r840.wall && r840.bayInsideFree && r840.routeClear,
         `colF=${r840.colF} colB=${r840.colB} van=${r840.van} cone=${r840.cone} wall=${r840.wall} insideFree=${r840.bayInsideFree} routeClear=${r840.routeClear} blocked=${JSON.stringify(r840.blockedRoute)}`,
+      );
+    }
+
+    // R8.42: BRICK END 南西の赤レンガのアーチ門・路地・段状植栽台・屋外階段（F-10）と写真美術館の控えめな入口・前庭（F-09）
+    {
+      const r842 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const has = (r, tag) => r.res.hit && r.near.some((n) => n.includes(tag));
+        // BRICK END 南西面 (335.0,607.0)→(349.5,619.0)
+        const fa = { x: 335.0, z: 607.0 };
+        const fb = { x: 349.5, z: 619.0 };
+        const l = Math.hypot(fb.x - fa.x, fb.z - fa.z);
+        const tx = (fb.x - fa.x) / l;
+        const tz = (fb.z - fa.z) / l;
+        const nx = -tz;
+        const nz = tx;
+        const ba = (d, out) => p(fa.x + tx * d + nx * out, fa.z + tz * d + nz * out);
+        const pierL = ba(7.55, 0.36);
+        const pierR = ba(11.25, 0.36);
+        const planterWall = ba(3.86, 2.36);
+        const stairsWall = ba(14.75, 2.36);
+        const gate = ba(9.4, 1.0);
+        const brickRoute = [[333, 596], [342, 590], [332, 582], [332, 612], [343, 630]];
+        const brickBlocked = brickRoute.filter(([x, z]) => p(x, z).res.hit);
+        // 写真美術館のヴェスティビュール前（(386,656)・法線(0.91,-0.41)）と前庭・順路
+        const vest = p(387.7, 655.2);
+        const approach = p(390.0, 654.2);
+        const oldPlanterSpot = p(390.0, 656.5);
+        const forecourt = p(389.5, 656.5);
+        const museumRoute = [[398, 658], [392, 663], [382, 676], [420, 650]];
+        const museumBlocked = museumRoute.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          pierL: has(pierL, 'brick-end-alley-pier'),
+          pierR: has(pierR, 'brick-end-alley-pier'),
+          planterWall: has(planterWall, 'brick-end-stepped-planter'),
+          stairsWall: has(stairsWall, 'brick-end-outside-steps'),
+          gateClear: !gate.res.hit,
+          brickRouteClear: brickBlocked.length === 0,
+          brickBlocked,
+          vest: has(vest, 'museum-vestibule'),
+          approachClear: !approach.res.hit && !oldPlanterSpot.res.hit && !forecourt.res.hit,
+          museumRouteClear: museumBlocked.length === 0,
+          museumBlocked,
+        };
+      });
+      check(
+        'R8.42: BRICK END 南西のアーチ門の柱・段状植栽台・屋外階段に当たり判定があり、路地入口と既存順路を塞いでいない',
+        r842.pierL && r842.pierR && r842.planterWall && r842.stairsWall && r842.gateClear && r842.brickRouteClear,
+        `piers=${r842.pierL}/${r842.pierR} planter=${r842.planterWall} stairs=${r842.stairsWall} gateClear=${r842.gateClear} routeClear=${r842.brickRouteClear} blocked=${JSON.stringify(r842.brickBlocked)}`,
+      );
+      check(
+        'R8.42: 写真美術館の入口前庭とアプローチが空き、ヴェスティビュールの当たり判定と既存順路が維持されている',
+        r842.vest && r842.approachClear && r842.museumRouteClear,
+        `vest=${r842.vest} approachClear=${r842.approachClear} routeClear=${r842.museumRouteClear} blocked=${JSON.stringify(r842.museumBlocked)}`,
       );
     }
 

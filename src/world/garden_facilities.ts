@@ -3803,7 +3803,8 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       {
         const planters = [
           { x: 324.6, z: 590.6, r: 2.1, treeH: 5.4, seed: 83801, bench: { x: 329.2, z: 592.4, rot: Math.PI * 0.72 } },
-          { x: 390.0, z: 656.5, r: 1.75, treeH: 4.6, seed: 83802, bench: { x: 393.6, z: 654.2, rot: Math.PI * 0.2 } },
+          // R8.42: 写真美術館の入口前庭と重なっていたため、南側の広場（(396.0,672.0)）へ移設
+          { x: 396.0, z: 672.0, r: 1.75, treeH: 4.6, seed: 83802, bench: { x: 399.2, z: 669.8, rot: Math.PI * 0.2 } },
         ];
         for (const pl of planters) {
           // 2 段のレンガ台座と円形のレンガ植栽枡

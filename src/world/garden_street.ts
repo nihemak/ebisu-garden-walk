@@ -1811,52 +1811,70 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     addPlane(scene, mats.museumLobby, 2.6, 3.2, frontC.x + fwd.x * 0.06 + tvec.x * 2.1, G + 2.0, frontC.z + fwd.z * 0.06 + tvec.z * 2.1, Math.atan2(fwd.x, fwd.z), 0, 'museum-entrance-glass-side');
     addBox(scene, { material: mats.metalDark, cx: frontC.x + fwd.x * 0.42, cz: frontC.z + fwd.z * 0.42, sx: 10.6, sy: 0.22, sz: 2.0, y0: G + 4.7, y1: G + 4.92, rotY: vestRot, name: 'museum-entrance-canopy' });
     addBox(scene, { material: mats.glowWarm, cx: frontC.x + fwd.x * 0.4, cz: frontC.z + fwd.z * 0.4, sx: 9.6, sy: 0.06, sz: 0.16, y0: G + 4.63, y1: G + 4.69, rotY: vestRot, name: 'museum-canopy-light' });
-    for (let i = 0; i <= 14; i++) {
-      const t = (i / 14 - 0.5) * 9.2;
+    for (let i = 0; i <= 11; i++) {
+      const t = (i / 11 - 0.5) * 8.4;
       ctx.addGold(frontC.x + fwd.x * 1.0 + tvec.x * t, G + 4.6, frontC.z + fwd.z * 1.0 + tvec.z * t);
     }
-    addGardenSign(ctx, 'photoGallery', 5.6, 1.4, frontC.x + fwd.x * 0.09, G + 6.25, frontC.z + fwd.z * 0.09, Math.atan2(fwd.x, fwd.z));
-    // R8.19: 青緑の鉄骨トラス・縦長サイン・市松の床（当たり判定なし）
+    // R8.42 (F-09): 正面サインを控えめな大きさにし、入口まわりを静かな案内板と石の前庭に整える
+    addGardenSign(ctx, 'photoGallery', 4.3, 1.08, frontC.x + fwd.x * 0.09, G + 6.15, frontC.z + fwd.z * 0.09, Math.atan2(fwd.x, fwd.z));
+    // 入口まわり（控えめな壁面案内板・小さな縦長サイン・石の前庭。当たり判定なし）
     {
-      const teal = mats.b5TealSteel;
-      const trussAt = (t: number, y: number, out = 0.22): { x: number; y: number; z: number } => ({
+      const wallAt = (t: number, y: number, out = 0.1): { x: number; y: number; z: number } => ({
         x: frontC.x + fwd.x * out + tvec.x * t,
         y,
         z: frontC.z + fwd.z * out + tvec.z * t,
       });
-      const half = 5.1;
-      for (const y of [G + 7.65, G + 11.55]) {
-        addChordBox(scene, trussAt(-half, y), trussAt(half, y), 0.16, 0.18, teal, 'museum-truss-chord');
+      const faceRot = Math.atan2(fwd.x, fwd.z);
+      const inlayItems: InstanceItem[] = [];
+      const boardFrames: InstanceItem[] = [];
+      const boardPapers: InstanceItem[] = [];
+      const pushWall = (arr: InstanceItem[], t: number, y: number, out: number, sx: number, sy: number, sz: number): void => {
+        const q = wallAt(t, y, out);
+        arr.push({ x: q.x, y, z: q.z, sx, sy, sz, rotY: faceRot });
+      };
+      // 小さな縦長サイン（旧: 1.15×4.6m の吊り下げ → 0.6×2.5m を入口右脇の壁面へ）
+      const vp = wallAt(3.85, G + 3.35, 0.14);
+      addPlane(scene, mats.sign_photoGalleryVertical, 0.6, 2.5, vp.x, vp.y, vp.z, faceRot, 0, 'sign-photoGalleryVertical');
+      pushWall(boardFrames, 3.85, G + 3.35, 0.1, 0.72, 2.64, 0.06);
+      // 壁面の案内板 2 面（左側）と小さな壁灯
+      for (const tb of [-3.75, -2.6]) {
+        pushWall(boardFrames, tb, G + 2.05, 0.16, 0.92, 1.18, 0.07);
+        pushWall(boardPapers, tb, G + 2.05, 0.2, 0.74, 1.0, 0.02);
+        ctx.addSparkle(wallAt(tb, G + 2.68, 0.22).x, G + 2.68, wallAt(tb, G + 2.68, 0.22).z);
       }
-      const ts = [-half, -half / 3, half / 3, half];
-      for (const t of ts) {
-        addChordBox(scene, trussAt(t, G + 7.65), trussAt(t, G + 11.55), 0.14, 0.16, teal, 'museum-truss-vertical');
-      }
-      for (let i = 0; i < ts.length - 1; i++) {
-        addChordBox(scene, trussAt(ts[i], G + 7.65), trussAt(ts[i + 1], G + 11.55), 0.1, 0.12, teal, 'museum-truss-diagonal');
-        addChordBox(scene, trussAt(ts[i], G + 11.55), trussAt(ts[i + 1], G + 7.65), 0.1, 0.12, teal, 'museum-truss-diagonal');
-      }
-      // 縦長の創作サイン（右側に吊る）
-      const vSignT = 3.75;
-      const vp = trussAt(vSignT, G + 9.95, 0.34);
-      addPlane(scene, mats.sign_photoGalleryVertical, 1.15, 4.6, vp.x, vp.y, vp.z, Math.atan2(fwd.x, fwd.z), 0, 'sign-photoGalleryVertical');
-      const frameBack = trussAt(vSignT, G + 9.95, 0.29);
-      addBox(scene, { material: mats.metalDark, cx: frameBack.x, cz: frameBack.z, sx: 1.3, sz: 0.08, y0: G + 7.56, y1: G + 12.34, rotY: vestRot, name: 'museum-vertical-sign-frame' });
-      // 入口前の市松の床（R8.18 の checkerTile を再利用）
-      const checkerMat = sharedMat('courtCheckerFloor', () =>
-        new THREE.MeshStandardMaterial({ map: tex.checkerTile, color: '#f4f1ea', roughness: 0.46, metalness: 0.1, emissive: '#2e2a24', emissiveIntensity: 0.26, envMap: tex.nightEnv, envMapIntensity: 0.25 }),
+      pushWall(boardFrames, -3.2, G + 3.15, 0.14, 1.4, 0.12, 0.16);
+      pushWall(inlayItems, -3.2, G + 3.04, 0.2, 1.1, 0.06, 0.08);
+      // 前庭: 市松に代えて落ち着いた石の舗装と真鍮の象嵌
+      const forecourtMat = sharedMat('museumForecourtStone', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#b9b3a7', roughness: 0.72, metalness: 0.05, emissive: '#322f28', emissiveIntensity: 0.24,
+          envMap: tex.nightEnv, envMapIntensity: 0.2,
+        }),
       ) as THREE.Material;
       const fp = { x: frontC.x + fwd.x * 1.9, z: frontC.z + fwd.z * 1.9 };
-      addBox(scene, { material: checkerMat, cx: fp.x, cz: fp.z, sx: 5.8, sz: 4.2, y0: G + 0.022, y1: G + 0.048, rotY: vestRot, name: 'museum-checker-floor' });
-      // 真鍮の縁取り（前後・左右の細い枠）
+      addBox(scene, { material: forecourtMat, cx: fp.x, cz: fp.z, sx: 5.8, sz: 4.2, y0: G + 0.022, y1: G + 0.048, rotY: vestRot, name: 'museum-forecourt-stone' });
+      // 真鍮の縁取りと控えめな目地の象嵌
       for (const lat of [-2.96, 2.96]) {
         const e = { x: fp.x + tvec.x * lat, z: fp.z + tvec.z * lat };
-        addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 0.06, sz: 4.34, y0: G + 0.046, y1: G + 0.06, rotY: vestRot, name: 'museum-checker-trim' });
+        addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 0.06, sz: 4.34, y0: G + 0.046, y1: G + 0.06, rotY: vestRot, name: 'museum-forecourt-trim' });
       }
       for (const dep of [-2.16, 2.16]) {
         const e = { x: fp.x + fwd.x * dep, z: fp.z + fwd.z * dep };
-        addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 5.92, sz: 0.06, y0: G + 0.046, y1: G + 0.06, rotY: vestRot, name: 'museum-checker-trim' });
+        addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 5.92, sz: 0.06, y0: G + 0.046, y1: G + 0.06, rotY: vestRot, name: 'museum-forecourt-trim' });
       }
+      for (const dep of [-0.75, 0.75]) {
+        const e = { x: fp.x + fwd.x * dep, z: fp.z + fwd.z * dep };
+        addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 0.04, sz: 4.02, y0: G + 0.049, y1: G + 0.058, rotY: vestRot, name: 'museum-forecourt-inlay' });
+      }
+      for (const lat of [-1.9, 1.9]) {
+        const e = { x: fp.x + tvec.x * lat, z: fp.z + tvec.z * lat };
+        addBox(scene, { material: mats.metalBrass, cx: e.x, cz: e.z, sx: 0.04, sz: 5.64, y0: G + 0.049, y1: G + 0.058, rotY: vestRot, name: 'museum-forecourt-inlay' });
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, boardFrames, 'museum-notice-frames');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, boardPapers, 'museum-notice-papers');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWarm, inlayItems, 'museum-wall-light');
+      void boardFrames;
+      void boardPapers;
     }
     const ml = new THREE.PointLight('#e9f2ff', 420, 34, 1.45);
     ml.position.set(frontC.x + fwd.x * 2.4, G + 4.4, frontC.z + fwd.z * 2.4);
@@ -1996,6 +2014,140 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
           scene.add(snow);
         }
       }
+    }
+    // ---- R8.42 (F-10): 南西側の赤レンガのアーチ門・路地・段状植栽台・屋外階段 ----
+    {
+      const fa = BRICK_END_POLY[3];
+      const fb = BRICK_END_POLY[2];
+      const fdx = fb.x - fa.x;
+      const fdz = fb.z - fa.z;
+      const flen = Math.hypot(fdx, fdz);
+      const ftx = fdx / flen;
+      const ftz = fdz / flen;
+      const fnx = -ftz;
+      const fnz = ftx; // 南西（外向き）
+      const fRot = -Math.atan2(ftz, ftx);
+      const fSignRot = Math.atan2(fnx, fnz);
+      const fAt = (d: number, out: number, y: number): { x: number; y: number; z: number } => ({ x: fa.x + ftx * d + fnx * out, y, z: fa.z + ftz * d + fnz * out });
+      const brickItems: InstanceItem[] = [];
+      const creamItems: InstanceItem[] = [];
+      const roseItems: InstanceItem[] = [];
+      const hedgeItems: InstanceItem[] = [];
+      const darkItems: InstanceItem[] = [];
+      const glowItems: InstanceItem[] = [];
+      const snowItems: InstanceItem[] = [];
+      const alleyItems: InstanceItem[] = [];
+      const addItem = (arr: InstanceItem[], d: number, out: number, y: number, sx: number, sy: number, sz: number, rotY = fRot): void => {
+        const q = fAt(d, out, y);
+        arr.push({ x: q.x, y, z: q.z, sx, sy, sz, rotY });
+      };
+      const alleyDark = sharedMat('brickAlleyDark', () =>
+        new THREE.MeshStandardMaterial({ color: '#14100c', roughness: 0.92, metalness: 0.02, emissive: '#1c120a', emissiveIntensity: 0.28 }),
+      ) as THREE.Material;
+
+      // 1. 赤レンガのアーチ門と暗い路地の入口（中心 d=9.4m・開口幅2.8m・スプリング G+2.9m）
+      const dC = 9.4;
+      for (const sgn of [-1, 1]) {
+        const pier = fAt(dC + sgn * 1.85, 0.36, 0);
+        addItem(brickItems, dC + sgn * 1.85, 0.36, G + 1.45, 0.9, 2.9, 0.7);
+        addItem(creamItems, dC + sgn * 1.85, 0.38, G + 2.94, 1.02, 0.16, 0.8);
+        addItem(creamItems, dC + sgn * 1.85, 0.4, G + 0.13, 1.04, 0.26, 0.82);
+        collision.addBoxCenter(pier.x, pier.z, 1.0, 1.0, 'brick-end-alley-pier');
+        // 外側の控え柱
+        const butt = fAt(dC + sgn * 2.78, 0.22, 0);
+        addItem(brickItems, dC + sgn * 2.78, 0.22, G + 2.25, 0.46, 4.5, 0.34);
+        addItem(creamItems, dC + sgn * 2.78, 0.24, G + 4.52, 0.56, 0.14, 0.42);
+        collision.addBoxCenter(butt.x, butt.z, 0.55, 0.55, 'brick-end-alley-pier');
+      }
+      {
+        const ac = fAt(dC, 0.38, G + 2.9);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.23, 8, 24, Math.PI), mats.brickDark);
+        arch.position.set(ac.x, G + 2.9, ac.z);
+        arch.rotation.y = fRot;
+        arch.name = 'brick-end-alley-arch';
+        scene.add(arch);
+      }
+      addItem(creamItems, dC, 0.44, G + 4.35, 0.36, 0.42, 0.4);
+      // 暗い路地の奥と床・灯り・吊り看板
+      addItem(alleyItems, dC, 0.06, G + 1.55, 2.76, 3.1, 0.08);
+      addItem(brickItems, dC, 1.0, G + 0.02, 2.76, 0.04, 1.9);
+      for (const sgn of [-1, 1]) {
+        addItem(glowItems, dC + sgn * 0.72, 0.5, G + 2.35, 0.14, 0.22, 0.14);
+        addItem(darkItems, dC + sgn * 0.86, 0.74, G + 4.02, 0.05, 0.46, 0.05);
+        ctx.addGold(fAt(dC + sgn * 0.45, 0.36, G + 1.25).x, G + 1.25, fAt(dC + sgn * 0.45, 0.36, G + 1.25).z);
+      }
+      addGardenSign(ctx, 'brickAlley', 2.3, 0.58, fAt(dC, 0.72, G + 3.62).x, G + 3.62, fAt(dC, 0.72, G + 3.62).z, fSignRot);
+      addItem(darkItems, dC, 0.72, G + 3.62, 2.46, 0.72, 0.06);
+      addItem(glowItems, dC, 0.68, G + 3.24, 1.8, 0.05, 0.05);
+      ctx.addSparkle(fAt(dC, 0.74, G + 3.62).x, G + 3.96, fAt(dC, 0.74, G + 3.62).z);
+
+      // 2. 西側の段状レンガ植栽台（d=1.2〜6.5m）
+      {
+        const tiers: [number, number, number][] = [[0.55, 0.86, 0.66], [1.32, 0.72, 0.44], [1.97, 0.64, 0.22]];
+        const dPlanter = 3.86;
+        const wPlanter = 5.3;
+        for (const [out, dep, h] of tiers) {
+          addItem(brickItems, dPlanter, out, G + h / 2, wPlanter, h, dep);
+          addItem(creamItems, dPlanter, out + dep / 2 + 0.025, G + h + 0.01, wPlanter + 0.06, 0.06, 0.1);
+        }
+        for (let k = 0; k < 6; k++) {
+          const hd = 1.5 + (k * (wPlanter - 0.6)) / 5;
+          addItem(roseItems, hd, 0.55, G + 0.7, 0.66, 0.08, 0.7);
+          hedgeItems.push({ ...fAt(hd, 0.55, G + 1.0), sx: 0.62, sy: 0.52, sz: 0.66, rotY: k * 0.9 });
+          if (k % 2 === 0) ctx.addSparkle(fAt(hd, 0.6, G + 1.3).x, G + 1.3, fAt(hd, 0.6, G + 1.3).z);
+        }
+        for (let k = 0; k < 4; k++) {
+          const hd = 2.0 + (k * (wPlanter - 1.4)) / 3;
+          hedgeItems.push({ ...fAt(hd, 1.32, G + 0.69), sx: 0.58, sy: 0.44, sz: 0.56, rotY: 1.4 + k * 0.7 });
+        }
+        for (const [sd, so] of [[2.2, 0.55], [3.9, 0.55], [5.4, 0.55], [3.0, 1.32], [4.8, 1.32]] as [number, number][]) {
+          snowItems.push({ ...fAt(sd, so, G + 1.3), sx: 0.56, sy: 0.1, sz: 0.58 });
+        }
+        collision.addPolygon(
+          [fAt(1.1, 0.2, 0), fAt(6.6, 0.2, 0), fAt(6.6, 2.36, 0), fAt(1.1, 2.36, 0)],
+          'brick-end-stepped-planter',
+          true,
+        );
+      }
+
+      // 3. 東側の屋外レンガ階段と低い玄関（d=12.7〜16.8m）
+      {
+        const dStair = 14.75;
+        const wStair = 4.0;
+        const steps: [number, number, number][] = [[2.05, 0.46, 0.16], [1.6, 0.46, 0.32], [1.15, 0.46, 0.48], [0.7, 0.46, 0.64]];
+        for (const [out, dep, h] of steps) {
+          addItem(brickItems, dStair, out, G + h / 2, wStair, h, dep);
+          addItem(creamItems, dStair, out + dep / 2 + 0.025, G + h - 0.02, wStair + 0.06, 0.05, 0.1);
+        }
+        addItem(brickItems, dStair, 0.27, G + 0.4, wStair, 0.8, 0.5);
+        addItem(creamItems, dStair, 0.02, G + 0.8, wStair + 0.08, 0.08, 0.14);
+        for (const sgn of [-1, 1]) {
+          addItem(brickItems, dStair + sgn * (wStair / 2 + 0.2), 1.25, G + 0.52, 0.4, 1.04, 2.3);
+          addItem(creamItems, dStair + sgn * (wStair / 2 + 0.2), 1.25, G + 1.07, 0.48, 0.08, 2.36);
+          addItem(darkItems, dStair + sgn * (wStair / 2 - 0.06), 1.55, G + 1.2, 0.05, 0.9, 0.05);
+        }
+        addItem(darkItems, dStair, 1.55, G + 1.64, wStair - 0.1, 0.06, 0.06);
+        // 低い玄関の暗い開口とブラケット灯
+        addItem(alleyItems, dStair, 0.06, G + 1.95, 1.3, 2.3, 0.08);
+        addItem(brickItems, dStair, 0.14, G + 3.12, 1.7, 0.2, 0.3);
+        addItem(creamItems, dStair, 0.18, G + 3.26, 1.86, 0.1, 0.36);
+        addItem(glowItems, dStair, 0.22, G + 2.5, 0.26, 0.3, 0.26);
+        ctx.addSparkle(fAt(dStair, 0.24, G + 2.5).x, G + 2.5, fAt(dStair, 0.24, G + 2.5).z);
+        collision.addPolygon(
+          [fAt(12.65, 0.16, 0), fAt(16.85, 0.16, 0), fAt(16.85, 2.36, 0), fAt(12.65, 2.36, 0)],
+          'brick-end-outside-steps',
+          true,
+        );
+      }
+      const box = new THREE.BoxGeometry(1, 1, 1);
+      addInstances(scene, box, mats.brick, brickItems, 'brick-end-alley-brick');
+      addInstances(scene, box, mats.b5CreamTrim, creamItems, 'brick-end-alley-cream');
+      addInstances(scene, box, mats.b5RoseStone, roseItems, 'brick-end-alley-soil');
+      addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, hedgeItems, 'brick-end-alley-hedge');
+      addInstances(scene, box, mats.metalDark, darkItems, 'brick-end-alley-dark');
+      addInstances(scene, box, mats.glowWarm, glowItems, 'brick-end-alley-glow');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'brick-end-alley-snow');
+      addInstances(scene, box, alleyDark, alleyItems, 'brick-end-alley-recess');
     }
     const bl = new THREE.PointLight('#ffcb96', 420, 32, 1.45);
     bl.position.set(348.5 + 0.49 * 2.6, G + 4.4, 603.0 - 0.872 * 2.6);

@@ -540,6 +540,8 @@ export function createWorldTextures(): WorldTextures {
     // R8.40: テラス弐番館 北側エントランスとガーデンホール駐車・搬入口の創作サイン
     terrace2Entrance: { text: 'TERRACE 2', sub: 'テラス弐番館 北側エントランス', bg: '#2a2420', fg: '#f5ecd9', accent: '#d6b273' },
     gardenHallParking: { text: 'GARDEN HALL PARKING', sub: '搬入・駐車場', bg: '#1f2124', fg: '#f2eee3', accent: '#d9b168' },
+    // R8.42: BRICK END 南西側の赤レンガのアーチ門と路地の創作サイン
+    brickAlley: { text: 'BRICK END ALLEY', sub: '路地裏の入口', bg: '#3a1712', fg: '#ffe7c2', accent: '#e0a45c' },
     platanus: { text: 'PLATANUS STREET', sub: 'プラタナス通り', bg: '#1b1410', fg: '#ffe8c2', accent: '#e0b572' },
     chateauPlaza: { text: 'CHATEAU PLAZA', sub: 'シャトー広場', bg: '#2a2118', fg: '#fff1d6', accent: '#e6c58d' },
     chateau: { text: 'LE CHATEAU', sub: 'フランス風レストラン', bg: '#1d1410', fg: '#fff2dc', accent: '#e8c491' },
