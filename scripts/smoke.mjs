@@ -1244,6 +1244,60 @@ async function main() {
       );
     }
 
+    // R8.45: 時計広場の西〜南縁の低い花壇壁・生け垣・案内柱・ベンチ（B-03）、坂道の敷石の大きな幾何学模様（D-01）、
+    // 坂道両サイドの大径植栽枡・草花・常緑樹・カフェテラス・ベンチ追加（D-02）
+    {
+      const r845 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const has = (r, tag) => r.res.hit && r.near.some((n) => n.includes(tag));
+        // B-03: ブルーノート西面の花壇壁・南縁の花壇壁・案内柱・ベンチ2台
+        const wallBn = has(p(309.54, 517.77), 'clock-edge-planter');
+        const wallSouth = has(p(318.8, 555.25), 'clock-edge-planter');
+        const pillar = has(p(315.35, 551.35), 'clock-edge-guide-pillar');
+        const benchSouth = has(p(318.75, 552.35), 'clock-edge-bench');
+        const benchWest = has(p(308.8, 516.0), 'clock-edge-bench');
+        const clockRoute = [[298, 500.5], [303, 512], [301, 522], [305, 535], [308, 542], [310, 548], [312, 555], [322, 568], [326, 548], [338, 540], [351.5, 487.8]];
+        const clockBlocked = clockRoute.filter(([x, z]) => p(x, z).res.hit);
+        // D-02: 入口付近の丸型大径植栽枡2基、既存の並木の大径六角形植栽枡（中心と縁）、
+        // カフェテラス4組、下り口付近の追加ベンチ2台
+        const roundA = has(p(356.95, 487.01), 'slope-tree');
+        const roundB = has(p(363.71, 480.25), 'slope-tree');
+        const hexCenter = has(p(359.48, 489.85), 'slope-tree');
+        const hexEdge = has(p(358.45, 489.85), 'slope-tree');
+        const cafe = [[363.12, 492.43], [369.13, 486.42], [371.26, 500.57], [377.27, 494.56]].every(([x, z]) => has(p(x, z), 'slope-cafe-set'));
+        const lowerBenches = has(p(385.54, 516.69), 'slope-bench') && has(p(393.39, 508.84), 'slope-bench');
+        const slopeRoute = [[359.2, 482.5], [361.6, 484.9], [365.5, 488.8], [372.0, 495.3], [377.0, 500.3], [382.0, 505.3], [386.5, 509.8], [390.5, 513.8]];
+        const slopeBlocked = slopeRoute.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          wallBn,
+          wallSouth,
+          pillar,
+          benchSouth,
+          benchWest,
+          clockClear: clockBlocked.length === 0,
+          clockBlocked,
+          roundA,
+          roundB,
+          hexCenter,
+          hexEdge,
+          cafe,
+          lowerBenches,
+          slopeClear: slopeBlocked.length === 0,
+          slopeBlocked,
+        };
+      });
+      check(
+        'R8.45: 時計広場の西〜南縁の低い花壇壁・案内柱・ベンチに当たり判定があり、プロムナードと既存順路を塞いでいない',
+        r845.wallBn && r845.wallSouth && r845.pillar && r845.benchSouth && r845.benchWest && r845.clockClear,
+        `walls=${r845.wallBn}/${r845.wallSouth} pillar=${r845.pillar} benches=${r845.benchSouth}/${r845.benchWest} routeClear=${r845.clockClear} blocked=${JSON.stringify(r845.clockBlocked)}`,
+      );
+      check(
+        'R8.45: 坂道の大径六角形・円形植栽枡、カフェテラス、追加ベンチに当たり判定があり、中央の歩行動線を塞いでいない',
+        r845.roundA && r845.roundB && r845.hexCenter && r845.hexEdge && r845.cafe && r845.lowerBenches && r845.slopeClear,
+        `round=${r845.roundA}/${r845.roundB} hex=${r845.hexCenter}/${r845.hexEdge} cafe=${r845.cafe} benches=${r845.lowerBenches} routeClear=${r845.slopeClear} blocked=${JSON.stringify(r845.slopeBlocked)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

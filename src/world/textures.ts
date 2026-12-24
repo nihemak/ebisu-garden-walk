@@ -1878,6 +1878,175 @@ function drawPromenadeMosaic(
       }
     }
   }
+
+  // R8.45 (D-01): 四角い石帯・ダイヤモンド型インセット・明暗の大きな幾何学模様。
+  // 色・高さ・粗さの3マップで同じ幾何学模様を描き、タイル境界でも帯が途切れないよう
+  // 端の帯は半帯ずつ（左右・上下）に分けて描く。
+  const fillRectMode = (x: number, y: number, rw: number, rh: number, color: string, height: number, rough: number): void => {
+    ctx.fillStyle = mode === 'color' ? color : mode === 'height' ? `rgb(${height},${height},${height})` : `rgb(${rough},${rough},${rough})`;
+    ctx.fillRect(x, y, rw, rh);
+  };
+  const fillPolyMode = (poly: { x: number; y: number }[], color: string, height: number, rough: number): void => {
+    ctx.beginPath();
+    ctx.moveTo(poly[0].x, poly[0].y);
+    for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+    ctx.closePath();
+    ctx.fillStyle = mode === 'color' ? color : mode === 'height' ? `rgb(${height},${height},${height})` : `rgb(${rough},${rough},${rough})`;
+    ctx.fill();
+  };
+  const strokeLineMode = (x1: number, y1: number, x2: number, y2: number, color: string, height: number, rough: number, lineWidth = 2): void => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = mode === 'color' ? color : mode === 'height' ? `rgb(${height},${height},${height})` : `rgb(${rough},${rough},${rough})`;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  };
+  const strokeRectMode = (x: number, y: number, rw: number, rh: number, color: string, height: number, rough: number, lineWidth = 2): void => {
+    strokeLineMode(x, y, x + rw, y, color, height, rough, lineWidth);
+    strokeLineMode(x + rw, y, x + rw, y + rh, color, height, rough, lineWidth);
+    strokeLineMode(x + rw, y + rh, x, y + rh, color, height, rough, lineWidth);
+    strokeLineMode(x, y + rh, x, y, color, height, rough, lineWidth);
+  };
+  const diamond = (cx: number, cy: number, r: number): { x: number; y: number }[] => [
+    { x: cx, y: cy - r },
+    { x: cx + r, y: cy },
+    { x: cx, y: cy + r },
+    { x: cx - r, y: cy },
+  ];
+  const strokePolyMode = (poly: { x: number; y: number }[], color: string, height: number, rough: number, lineWidth = 2): void => {
+    ctx.beginPath();
+    ctx.moveTo(poly[0].x, poly[0].y);
+    for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+    ctx.closePath();
+    ctx.strokeStyle = mode === 'color' ? color : mode === 'height' ? `rgb(${height},${height},${height})` : `rgb(${rough},${rough},${rough})`;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  };
+
+  const bandW = Math.round(w * 0.066); // 512px で約34px（舗装で約0.4mの石帯）
+  const bandColor = '#baad99';
+  const bandJointColor = 'rgba(67,54,41,0.42)';
+  const bandEdgeColor = 'rgba(58,46,35,0.58)';
+  const lightStone = '#c6b8a4';
+  const creamStone = '#bcae99';
+  const charcoal = '#57514c';
+  const rose = '#9f5b48';
+  const darkLine = 'rgba(42,34,26,0.62)';
+
+  // 縦・横の石帯（端は半帯ずつ）
+  const vBands: [number, number][] = [
+    [-bandW / 2, bandW],
+    [w / 2 - bandW / 2, bandW],
+    [w - bandW / 2, bandW],
+  ];
+  const hBands: [number, number][] = [
+    [-bandW / 2, bandW],
+    [h / 2 - bandW / 2, bandW],
+    [h - bandW / 2, bandW],
+  ];
+  for (const [x, bw] of vBands) fillRectMode(x, 0, bw, h, bandColor, 206, 132);
+  for (const [y, bh] of hBands) fillRectMode(0, y, w, bh, bandColor, 208, 130);
+
+  // 石帯の目地（縦帯には横目地、横帯には縦目地）
+  for (const [x, bw] of vBands) {
+    for (let y = 0; y < h; y += 64) {
+      strokeLineMode(x, y, x + bw, y, bandJointColor, 116, 188, 2);
+    }
+  }
+  for (const [y, bh] of hBands) {
+    for (let x = 0; x < w; x += 64) {
+      strokeLineMode(x, y, x, y + bh, bandJointColor, 116, 188, 2);
+    }
+  }
+  // 石帯の縁取り
+  for (const x of [bandW / 2, w / 2 - bandW / 2, w / 2 + bandW / 2, w - bandW / 2]) {
+    strokeLineMode(x, 0, x, h, bandEdgeColor, 100, 176, 2.2);
+  }
+  for (const y of [bandW / 2, h / 2 - bandW / 2, h / 2 + bandW / 2, h - bandW / 2]) {
+    strokeLineMode(0, y, w, y, bandEdgeColor, 100, 176, 2.2);
+  }
+
+  // 4つの大きなパネル（左上: 濃いダイヤ、右上: 明るいフレーム、左下: 市松、右下: ローズのダイヤ）
+  const panelHalf = w / 4 - bandW / 2 - 8;
+  const panels = [
+    { cx: w / 4, cy: h / 4, kind: 'diamondDark' as const },
+    { cx: (3 * w) / 4, cy: h / 4, kind: 'frame' as const },
+    { cx: w / 4, cy: (3 * h) / 4, kind: 'checker' as const },
+    { cx: (3 * w) / 4, cy: (3 * h) / 4, kind: 'diamondRose' as const },
+  ];
+  for (const panel of panels) {
+    const { cx, cy, kind } = panel;
+    if (kind === 'diamondDark') {
+      const d = panelHalf * 0.86;
+      fillPolyMode(diamond(cx, cy, d + 9), lightStone, 214, 122);
+      strokePolyMode(diamond(cx, cy, d + 9), darkLine, 94, 176, 2.4);
+      fillPolyMode(diamond(cx, cy, d), charcoal, 170, 154);
+      strokePolyMode(diamond(cx, cy, d), darkLine, 112, 168, 1.8);
+      fillPolyMode(diamond(cx, cy, d * 0.56), creamStone, 198, 134);
+      strokePolyMode(diamond(cx, cy, d * 0.56), darkLine, 110, 166, 1.5);
+      fillPolyMode(diamond(cx, cy, d * 0.28), rose, 184, 142);
+      strokePolyMode(diamond(cx, cy, d * 0.28), darkLine, 112, 168, 1.5);
+    } else if (kind === 'frame') {
+      const outer = panelHalf * 0.9;
+      const thickness = panelHalf * 0.24;
+      const inner = outer - thickness;
+      fillRectMode(cx - outer, cy - outer, outer * 2, thickness, lightStone, 210, 126);
+      fillRectMode(cx - outer, cy + inner, outer * 2, thickness, lightStone, 210, 126);
+      fillRectMode(cx - outer, cy - inner, thickness, inner * 2, lightStone, 210, 126);
+      fillRectMode(cx + inner, cy - inner, thickness, inner * 2, lightStone, 210, 126);
+      // フレームの目地
+      for (let k = -outer + 64; k < outer; k += 64) {
+        strokeLineMode(cx + k, cy - outer, cx + k, cy - outer + thickness, bandJointColor, 114, 186, 1.6);
+        strokeLineMode(cx + k, cy + inner, cx + k, cy + outer, bandJointColor, 114, 186, 1.6);
+        strokeLineMode(cx - outer, cy + k, cx - outer + thickness, cy + k, bandJointColor, 114, 186, 1.6);
+        strokeLineMode(cx + inner, cy + k, cx + outer, cy + k, bandJointColor, 114, 186, 1.6);
+      }
+      strokeRectMode(cx - outer, cy - outer, outer * 2, outer * 2, darkLine, 96, 176, 2.2);
+      strokeRectMode(cx - inner, cy - inner, inner * 2, inner * 2, darkLine, 100, 174, 2);
+      // 中央の小さなローズ石のインセット
+      const d = panelHalf * 0.24;
+      fillPolyMode(diamond(cx, cy, d + 6), lightStone, 210, 128);
+      strokePolyMode(diamond(cx, cy, d + 6), darkLine, 102, 172, 1.8);
+      fillPolyMode(diamond(cx, cy, d), rose, 188, 138);
+      strokePolyMode(diamond(cx, cy, d), darkLine, 112, 168, 1.5);
+    } else if (kind === 'checker') {
+      const half = panelHalf * 0.88;
+      const cells = 4;
+      const size = (half * 2) / cells;
+      for (let i = 0; i < cells; i++) {
+        for (let j = 0; j < cells; j++) {
+          const dark = (i + j) % 2 === 0;
+          fillRectMode(
+            cx - half + i * size,
+            cy - half + j * size,
+            size,
+            size,
+            dark ? charcoal : lightStone,
+            dark ? 172 : 208,
+            dark ? 148 : 124,
+          );
+        }
+      }
+      for (let i = 0; i <= cells; i++) {
+        const p = -half + i * size;
+        strokeLineMode(cx + p, cy - half, cx + p, cy + half, darkLine, 104, 176, 2);
+        strokeLineMode(cx - half, cy + p, cx + half, cy + p, darkLine, 104, 176, 2);
+      }
+      strokeRectMode(cx - half, cy - half, half * 2, half * 2, darkLine, 94, 178, 2.4);
+    } else {
+      const d = panelHalf * 0.86;
+      fillPolyMode(diamond(cx, cy, d + 9), lightStone, 214, 122);
+      strokePolyMode(diamond(cx, cy, d + 9), darkLine, 94, 176, 2.4);
+      fillPolyMode(diamond(cx, cy, d), rose, 186, 142);
+      strokePolyMode(diamond(cx, cy, d), darkLine, 112, 168, 1.8);
+      fillPolyMode(diamond(cx, cy, d * 0.54), creamStone, 202, 130);
+      strokePolyMode(diamond(cx, cy, d * 0.54), darkLine, 108, 166, 1.6);
+      fillPolyMode(diamond(cx, cy, d * 0.25), charcoal, 170, 152);
+      strokePolyMode(diamond(cx, cy, d * 0.25), darkLine, 110, 168, 1.5);
+    }
+  }
+
   if (mode === 'color' || mode === 'rough') {
     // 冬の薄い霜・汚れ
     const rng2 = createRng(seed + 7);
