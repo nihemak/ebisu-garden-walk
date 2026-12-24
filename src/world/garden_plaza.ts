@@ -707,7 +707,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   // ============================================================
   // ガラスの大屋根（半楕円のバレルヴォールト）と鉄骨のリブ
   // ============================================================
-  const archSegs = 22;
+  const archSegs = 24;
   const lenSegs = 14;
   {
     // ガラス面
@@ -738,7 +738,8 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const glassMat = createVaultGlassMaterial(tex.vaultSky, tex.vaultGlass, '#2f707f', 0.42, 0.46);
+    // R8.41 (E-02): 青緑の色味と映り込みをわずかに明るく（夜空の暗さとのバランスは維持）
+    const glassMat = createVaultGlassMaterial(tex.vaultSky, tex.vaultGlass, '#3a8794', 0.52, 0.46);
     const vault = new THREE.Mesh(geo, glassMat);
     vault.name = 'center-plaza-vault-glass';
     scene.add(vault);
@@ -780,8 +781,8 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       scene.add(skyLining);
     }
   }
-  // 鉄骨のリブ（アーチ）とパーテン（縦のつなぎ材）
-  const ribMat = new THREE.MeshStandardMaterial({ color: '#1f4a3e', roughness: 0.42, metalness: 0.55, emissive: '#12352c', emissiveIntensity: 0.5 });
+  // 鉄骨のリブ（アーチ）とパーリン（縦のつなぎ材）。R8.41 (E-02) で深緑を濃く、本数と断面を増やした
+  const ribMat = new THREE.MeshStandardMaterial({ color: '#173f35', roughness: 0.38, metalness: 0.62, emissive: '#0c2b24', emissiveIntensity: 0.6 });
   {
     // 2 点間を結ぶ角材（ローカル X 軸を線分方向へクォータニオンで合わせる）。リブとパーテンで共用
     const fromX = new THREE.Vector3(1, 0, 0);
@@ -798,63 +799,63 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       mesh.name = name;
       scene.add(mesh);
     };
-    const ribCount = 12;
+    const ribCount = 16;
     for (let i = 0; i < ribCount; i++) {
       const s = (i / (ribCount - 1)) * vaultLen;
       for (let j = 0; j < archSegs; j++) {
         const t0 = -HALF_W + (j / archSegs) * HALF_W * 2;
         const t1 = -HALF_W + ((j + 1) / archSegs) * HALF_W * 2;
-        const y0 = archY(t0) + 0.16;
-        const y1 = archY(t1) + 0.16;
+        const y0 = archY(t0) + 0.18;
+        const y1 = archY(t1) + 0.18;
         addChord(
           M_NW.x + axis.x * s + qn.x * t0, y0, M_NW.z + axis.z * s + qn.z * t0,
           M_NW.x + axis.x * s + qn.x * t1, y1, M_NW.z + axis.z * s + qn.z * t1,
-          0.26, 0.32, 'center-vault-rib',
+          0.32, 0.42, 'center-vault-rib',
         );
       }
     }
-    // R5: 主リブの間に細い中間リブ（ガラス屋根の桟を細かくしてスケール感を出す）
+    // 主リブの間に細い中間リブ（R8.41 で本数・断面を増やし、細かいガラス格子に寄せる）
     for (let i = 0; i < ribCount - 1; i++) {
       const s = ((i + 0.5) / (ribCount - 1)) * vaultLen;
       for (let j = 0; j < archSegs; j++) {
         const t0 = -HALF_W + (j / archSegs) * HALF_W * 2;
         const t1 = -HALF_W + ((j + 1) / archSegs) * HALF_W * 2;
-        const y0 = archY(t0) + 0.14;
-        const y1 = archY(t1) + 0.14;
+        const y0 = archY(t0) + 0.15;
+        const y1 = archY(t1) + 0.15;
         addChord(
           M_NW.x + axis.x * s + qn.x * t0, y0, M_NW.z + axis.z * s + qn.z * t0,
           M_NW.x + axis.x * s + qn.x * t1, y1, M_NW.z + axis.z * s + qn.z * t1,
-          0.085, 0.11, 'center-vault-subrib',
+          0.1, 0.14, 'center-vault-subrib',
         );
       }
     }
-    // 縦のつなぎ材（パーリン）。R8.17 で本数を増やし、参考写真の細かいガラス格子に寄せる
-    const mainPurlinFracs = [-0.88, -0.72, -0.54, -0.36, -0.18, 0, 0.18, 0.36, 0.54, 0.72, 0.88];
-    const thinPurlinFracs = [-0.81, -0.63, -0.45, -0.27, -0.09, 0.09, 0.27, 0.45, 0.63, 0.81];
+    // 縦のつなぎ材（パーリン）。R8.41 で主17本＋中間16本（約0.93m間隔）へ高密度化
+    const mainPurlinFracs = Array.from({ length: 17 }, (_, i) => -0.92 + (1.84 * i) / 16);
+    const thinPurlinFracs = Array.from({ length: 16 }, (_, i) => -0.92 + 0.0575 + (1.84 * i) / 15);
     for (const frac of mainPurlinFracs) {
       const t = frac * HALF_W;
-      const y = archY(t) + 0.17;
+      const y = archY(t) + 0.19;
       for (let i = 0; i < ribCount - 1; i++) {
         const s0 = (i / (ribCount - 1)) * vaultLen;
         const s1 = ((i + 1) / (ribCount - 1)) * vaultLen;
         addChord(
           M_NW.x + axis.x * s0 + qn.x * t, y, M_NW.z + axis.z * s0 + qn.z * t,
           M_NW.x + axis.x * s1 + qn.x * t, y, M_NW.z + axis.z * s1 + qn.z * t,
-          0.2, 0.24, 'center-vault-purlin',
+          0.24, 0.3, 'center-vault-purlin',
         );
       }
     }
     // 中間の細いパーリン（ガラス面の格子をさらに細かく）
     for (const frac of thinPurlinFracs) {
       const t = frac * HALF_W;
-      const y = archY(t) + 0.12;
+      const y = archY(t) + 0.13;
       for (let i = 0; i < ribCount - 1; i++) {
         const s0 = (i / (ribCount - 1)) * vaultLen;
         const s1 = ((i + 1) / (ribCount - 1)) * vaultLen;
         addChord(
           M_NW.x + axis.x * s0 + qn.x * t, y, M_NW.z + axis.z * s0 + qn.z * t,
           M_NW.x + axis.x * s1 + qn.x * t, y, M_NW.z + axis.z * s1 + qn.z * t,
-          0.08, 0.1, 'center-vault-purlin-thin',
+          0.09, 0.12, 'center-vault-purlin-thin',
         );
       }
     }
@@ -917,7 +918,7 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
   }
 
   // ガラスの妻壁（北西端と南東端）: 中央に坂道 / スロープの入口開口を空けたアーチ壁
-  const glassEndMat = createVaultGlassMaterial(tex.vaultSky, tex.vaultGlass, '#2f707f', 0.4, 0.44);
+  const glassEndMat = createVaultGlassMaterial(tex.vaultSky, tex.vaultGlass, '#357f8c', 0.47, 0.43);
   const addEndRib = (center: Vec2): void => {
     const wdir = { x: qn.x, z: qn.z };
     const segGeo = new THREE.BoxGeometry(1, 0.34, 0.5);
@@ -1010,6 +1011,79 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     const leftNW = { x: M_NW.x - qn.x * openHalfNW, z: M_NW.z - qn.z * openHalfNW };
     const rightNW = { x: M_NW.x + qn.x * openHalfNW, z: M_NW.z + qn.z * openHalfNW };
     addEndRib(M_NW);
+    // R8.41 (E-01): 北西端のルネット（スプリングライン〜アーチ頂部）に扇形のガラス面と細かい格子を追加。
+    // 下の坂道開口（±8.95m）はそのまま空けて、歩行動線を維持する。
+    {
+      const steps = archSegs;
+      const fPos: number[] = [];
+      const fUv: number[] = [];
+      const fIdx: number[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = -HALF_W + (i / steps) * HALF_W * 2;
+        const x = M_NW.x + qn.x * t;
+        const z = M_NW.z + qn.z * t;
+        const yt = archY(t) - 0.02;
+        const u = ((t + HALF_W) / (2 * HALF_W)) * 3;
+        fPos.push(x, SPRING, z, x, yt, z);
+        fUv.push(u, 0, u, 1);
+      }
+      for (let i = 0; i < steps; i++) {
+        const a = i * 2;
+        fIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+      const fGeo = new THREE.BufferGeometry();
+      fGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
+      fGeo.setAttribute('uv', new THREE.Float32BufferAttribute(fUv, 2));
+      fGeo.setIndex(fIdx);
+      fGeo.computeVertexNormals();
+      const fan = new THREE.Mesh(fGeo, glassEndMat);
+      fan.name = 'center-vault-nw-fan-glass';
+      scene.add(fan);
+      // 縦のマリオン（直線）とアーチに沿う曲がりパーリン（扇形の格子）
+      const mullionItems: InstanceItem[] = [];
+      const mullionN = 21;
+      for (let i = 0; i <= mullionN; i++) {
+        const t = -HALF_W + 0.65 + ((2 * HALF_W - 1.3) * i) / mullionN;
+        const h = archY(t) - SPRING - 0.12;
+        if (h < 0.35) continue;
+        mullionItems.push({ x: M_NW.x + qn.x * t, y: SPRING + h / 2, z: M_NW.z + qn.z * t, sx: 0.11, sy: h, sz: 0.12 });
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), ribMat, mullionItems, 'center-vault-nw-fan-mullions');
+      for (const f of [0.16, 0.34, 0.52, 0.7, 0.86]) {
+        const y = SPRING + f * VAULT_RISE;
+        const tMax = HALF_W * Math.sqrt(Math.max(0, 1 - f * f));
+        const segN = 14;
+        for (let k = 0; k < segN; k++) {
+          const t0 = -tMax + (2 * tMax * k) / segN;
+          const t1 = -tMax + (2 * tMax * (k + 1)) / segN;
+          addChordBox(
+            scene,
+            { x: M_NW.x + qn.x * t0, y, z: M_NW.z + qn.z * t0 },
+            { x: M_NW.x + qn.x * t1, y, z: M_NW.z + qn.z * t1 },
+            0.08,
+            0.11,
+            ribMat,
+            'center-vault-nw-fan-purlin',
+          );
+        }
+      }
+      // スプリングラインの水平梁
+      addChordBox(
+        scene,
+        { x: M_NW.x - qn.x * HALF_W, y: SPRING + 0.06, z: M_NW.z - qn.z * HALF_W },
+        { x: M_NW.x + qn.x * HALF_W, y: SPRING + 0.06, z: M_NW.z + qn.z * HALF_W },
+        0.2,
+        0.28,
+        ribMat,
+        'center-vault-nw-fan-spring-beam',
+      );
+      // 扇形の縁に沿う控えめな電飾
+      for (let i = 0; i <= 12; i++) {
+        const t = -HALF_W + (i / 12) * HALF_W * 2;
+        ctx.addGold(M_NW.x + qn.x * t, archY(t) - 0.15, M_NW.z + qn.z * t);
+        if (i % 4 === 0) ctx.addSparkle(M_NW.x + qn.x * t, archY(t) - 0.1, M_NW.z + qn.z * t);
+      }
+    }
     // 左右の壁（B1 床から支持点 SPRING まで）。石積み＋店先 1 軒ずつ＋上階窓
     const nwSpans: [Vec2, Vec2, string, string][] = [
       [COURT_W, leftNW, 'a', 'wineShop'],
