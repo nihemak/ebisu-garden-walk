@@ -827,6 +827,28 @@ async function main() {
       );
     }
 
+    // R8.37: シャトー広場のカフェテラス（机・植栽枡の当たり判定）と既存の順路
+    {
+      const r837 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const table = p(507.7, 566.0);
+        const planter = p(518.05, 570.2);
+        const routePts = [[523, 556], [516, 567], [506, 576], [482, 584], [495, 598], [486, 612], [455, 635], [450, 573], [462, 575], [529, 470], [531, 432], [530, 448], [421.4, 544.4], [435.7, 558.7]];
+        const blockedRoute = routePts.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          table: table.res.hit && table.near.some((n) => n.includes('cafe-terrace-table')),
+          planter: planter.res.hit && planter.near.some((n) => n.includes('cafe-terrace-planter')),
+          routeClear: blockedRoute.length === 0,
+          blockedRoute,
+        };
+      });
+      check(
+        'R8.37: カフェテラスの机と植栽枡に当たり判定があり、シャトー広場の既存の順路を塞いでいない',
+        r837.table && r837.planter && r837.routeClear,
+        `table=${r837.table} planter=${r837.planter} routeClear=${r837.routeClear} blocked=${JSON.stringify(r837.blockedRoute)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

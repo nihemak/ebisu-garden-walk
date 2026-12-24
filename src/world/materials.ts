@@ -536,6 +536,8 @@ export function createWorldTextures(): WorldTextures {
     platanus: { text: 'PLATANUS STREET', sub: 'プラタナス通り', bg: '#1b1410', fg: '#ffe8c2', accent: '#e0b572' },
     chateauPlaza: { text: 'CHATEAU PLAZA', sub: 'シャトー広場', bg: '#2a2118', fg: '#fff1d6', accent: '#e6c58d' },
     chateau: { text: 'LE CHATEAU', sub: 'フランス風レストラン', bg: '#1d1410', fg: '#fff2dc', accent: '#e8c491' },
+    // R8.37: シャトー広場のカフェテラスに載せる創作サイン（実在の店名は使わない）
+    cafeTerrace: { text: 'CAFE LUMIERE', sub: 'テラスカフェ', bg: '#4a1814', fg: '#fff3dc', accent: '#e8b06b' },
     slope: { text: 'PROMENADE', sub: '坂道のプロムナード', bg: '#281c15', fg: '#ffe9c2', accent: '#e6bd7c' },
     market: { text: 'MARCHÉ', sub: 'クリスマスマルシェ', bg: '#2d1f16', fg: '#ffe8c4', accent: '#e5bc82' },
     plazaMap: { text: 'GARDEN MAP', sub: '時計広場 案内', bg: '#1e1b19', fg: '#f7ecd8', accent: '#d8b476' },

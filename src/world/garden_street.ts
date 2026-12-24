@@ -207,6 +207,207 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
   }
 
   // ============================================================
+  // R8.37 (F-03): シャトー東〜北東隣の赤い日除けカフェテラスとピンク石の商業棟ファサード
+  // テラス弐番館の南東コーナー切欠き壁（z=563.7・x=505.3）に店先と赤い日除けを付け、
+  // その前のシャトー広場に屋外テーブル・椅子・傘・木の植栽枡を置く（既存の順路は避ける）。
+  // ============================================================
+  {
+    const cafeRed = sharedMat('cafeTerraceRed', () =>
+      new THREE.MeshStandardMaterial({ color: '#b3222c', roughness: 0.62, metalness: 0.02, emissive: '#4d0d12', emissiveIntensity: 0.38, side: THREE.DoubleSide }),
+    ) as THREE.MeshStandardMaterial;
+    const cafeUmbrella = sharedMat('cafeTerraceUmbrella', () =>
+      new THREE.MeshStandardMaterial({ color: '#efe3cc', roughness: 0.82, metalness: 0.02, emissive: '#5a4c37', emissiveIntensity: 0.3, side: THREE.DoubleSide }),
+    ) as THREE.MeshStandardMaterial;
+    const cafeStone = mats.b22PinkGranite;
+    const cafeWood = mats.wood;
+
+    // ---- 1. テラスデッキ（ローズ舗装の張り出し。既存の石畳の上に 1.4cm 重ねる） ----
+    addPavingPlane(scene, mats.b5RosePaving, 13.2, 9.4, 511.8, G + 0.044, 568.9, 13.2 / 2.4, 9.4 / 2.4, 'cafe-terrace-deck');
+
+    // ---- 2. ピンク石の商業棟ファサード（切欠き壁 z=563.7・x=505.3） ----
+    {
+      const stoneItems: InstanceItem[] = [];
+      // 腰壁（南向きの切欠き壁 z=563.7）
+      stoneItems.push({ x: 511.05, y: G + 0.27, z: 563.86, sx: 11.5, sy: 0.54, sz: 0.24 });
+      // 腰壁（東向きの切欠き側壁 x=505.3）
+      stoneItems.push({ x: 505.44, y: G + 0.27, z: 566.25, sx: 0.26, sy: 0.54, sz: 5.1 });
+      // 両端のピンク石の付柱
+      stoneItems.push({ x: 505.55, y: G + 3.72, z: 563.96, sx: 0.56, sy: 7.44, sz: 0.5 });
+      stoneItems.push({ x: 516.55, y: G + 3.72, z: 563.96, sx: 0.56, sy: 7.44, sz: 0.5 });
+      // 看板を載せるピンク石の帯
+      stoneItems.push({ x: 511.05, y: G + 5.1, z: 563.92, sx: 10.6, sy: 1.12, sz: 0.3 });
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), cafeStone, stoneItems, 'cafe-facade-stone');
+
+      // 暗色の水平ルーバー（店先の上）
+      const louverItems: InstanceItem[] = [];
+      for (let i = 0; i < 8; i++) {
+        louverItems.push({ x: 511.05, y: G + 5.9 + i * 0.15, z: 563.88, sx: 10.5, sy: 0.13, sz: 0.18 });
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, louverItems, 'cafe-facade-louvers');
+
+      // 店先の暖色の窓・扉（既存の創作店先テクスチャを再利用）
+      addLitWindows(scene, {
+        a: { x: 506.3, z: 563.74 },
+        b: { x: 516.0, z: 563.74 },
+        nx: 0,
+        nz: 1,
+        y: G + 2.15,
+        height: 2.85,
+        count: 3,
+        material: mats.shop_lumi,
+        materials: [mats.shop_lumi, mats.shop_record, mats.shop_pan],
+        margin: 0.55,
+        offset: 0.03,
+        aspect: 1.12,
+        name: 'cafe-storefront-window',
+      });
+
+      // 赤い丸屋根の日除け（切欠き壁から外へ 1.2m、高さ G+3.35〜4.55m）
+      {
+        const segA = 10;
+        const x0 = 509.8;
+        const x1 = 514.6;
+        const yc = G + 3.35;
+        const zWall = 563.78;
+        const R = 1.2;
+        const pos: number[] = [];
+        const uv: number[] = [];
+        const idx: number[] = [];
+        for (let ix = 0; ix <= 1; ix++) {
+          const x = ix === 0 ? x0 : x1;
+          for (let ia = 0; ia <= segA; ia++) {
+            const th = (ia / segA) * (Math.PI / 2);
+            pos.push(x, yc + R * Math.cos(th), zWall + R * Math.sin(th));
+            uv.push(ix, ia / segA);
+          }
+        }
+        for (let ia = 0; ia < segA; ia++) {
+          const a = ia;
+          const b = ia + 1;
+          const c = segA + 1 + ia;
+          const d = c + 1;
+          idx.push(a, b, c, b, d, c);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        const awning = new THREE.Mesh(geo, cafeRed);
+        awning.name = 'cafe-red-awning';
+        scene.add(awning);
+        addBox(scene, { material: mats.b5CreamTrim, cx: (x0 + x1) / 2, cz: zWall + R, sx: x1 - x0 + 0.1, sy: 0.14, sz: 0.1, y0: yc - 0.07, y1: yc + 0.07, name: 'cafe-awning-valance' });
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10;
+          ctx.addGold(x0 + (x1 - x0) * t, yc - 0.12, zWall + R + 0.06);
+          if (i % 5 === 0) ctx.addSparkle(x0 + (x1 - x0) * t, yc - 0.08, zWall + R + 0.06);
+        }
+      }
+      // 屋外の創作看板（既存の常緑樹に隠れないよう左寄りに載せる）
+      addGardenSign(ctx, 'cafeTerrace', 4.0, 1.0, 509.4, G + 5.1, 564.08, 0);
+    }
+
+    // ---- 3. カフェテラスの机・椅子・傘・木の植栽枡 ----
+    const tables: [number, number][] = [
+      [507.7, 566.0],
+      [510.6, 566.2],
+      [513.4, 565.5],
+      [506.8, 569.8],
+      [509.2, 569.3],
+      [516.4, 572.8],
+    ];
+    const umbrellaTables: [number, number][] = [
+      [507.7, 566.0],
+      [506.8, 569.8],
+      [516.4, 572.8],
+    ];
+    // 各テーブルに対する椅子の位置と、机から遠ざかる向き（背もたれの向き）
+    const chairDefs: { x: number; z: number; ox: number; oz: number; alongX: boolean }[] = [
+      { x: 506.75, z: 566.0, ox: -1, oz: 0, alongX: true },
+      { x: 508.65, z: 566.0, ox: 1, oz: 0, alongX: true },
+      { x: 509.65, z: 566.2, ox: -1, oz: 0, alongX: true },
+      { x: 511.55, z: 566.2, ox: 1, oz: 0, alongX: true },
+      { x: 512.45, z: 565.5, ox: -1, oz: 0, alongX: true },
+      { x: 514.35, z: 565.5, ox: 1, oz: 0, alongX: true },
+      { x: 505.95, z: 569.8, ox: -1, oz: 0, alongX: true },
+      { x: 507.65, z: 569.8, ox: 1, oz: 0, alongX: true },
+      { x: 509.2, z: 568.4, ox: 0, oz: -1, alongX: false },
+      { x: 509.2, z: 570.2, ox: 0, oz: 1, alongX: false },
+      { x: 515.65, z: 572.8, ox: -1, oz: 0, alongX: true },
+      { x: 517.15, z: 572.8, ox: 1, oz: 0, alongX: true },
+    ];
+    const planters: { x: number; z: number; len: number }[] = [
+      { x: 518.05, z: 570.2, len: 2.0 },
+      { x: 518.05, z: 572.8, len: 1.8 },
+      { x: 517.9, z: 567.3, len: 1.6 },
+      { x: 505.55, z: 571.6, len: 1.8 },
+    ];
+
+    {
+      const unitBox = new THREE.BoxGeometry(1, 1, 1);
+      const redItems: InstanceItem[] = [];
+      const metalItems: InstanceItem[] = [];
+      const woodItems: InstanceItem[] = [];
+      const umbrellaItems: InstanceItem[] = [];
+      const greenItems: InstanceItem[] = [];
+      const cafeSnowItems: InstanceItem[] = [];
+
+      for (const [tx, tz] of tables) {
+        // テーブルの脚（金属の円柱）と台座、赤いテーブルクロス
+        metalItems.push({ x: tx, y: G + 0.415, z: tz, sx: 0.08, sy: 0.73, sz: 0.08 });
+        metalItems.push({ x: tx, y: G + 0.07, z: tz, sx: 0.3, sy: 0.05, sz: 0.3 });
+        redItems.push({ x: tx, y: G + 0.82, z: tz, sx: 0.96, sy: 0.08, sz: 0.96 });
+        // 机の周りの椅子（座面＋背もたれ）
+        for (const c of chairDefs) {
+          if (Math.abs(c.x - tx) <= 0.95 && Math.abs(c.z - tz) <= 0.95) {
+            woodItems.push({ x: c.x, y: G + 0.465, z: c.z, sx: 0.42, sy: 0.07, sz: 0.42 });
+            if (c.alongX) {
+              woodItems.push({ x: c.x + c.ox * 0.2, y: G + 0.74, z: c.z, sx: 0.06, sy: 0.48, sz: 0.42 });
+            } else {
+              woodItems.push({ x: c.x, y: G + 0.74, z: c.z + c.oz * 0.2, sx: 0.42, sy: 0.48, sz: 0.06 });
+            }
+          }
+        }
+      }
+      // 左いちばんの窓の上に小さな赤い斜め日除け
+      redItems.push({ x: 507.7, y: G + 3.63, z: 564.23, sx: 2.7, sy: 0.08, sz: 1.15, rx: 0.55 });
+
+      for (const [tx, tz] of umbrellaTables) {
+        metalItems.push({ x: tx, y: G + 2.275, z: tz, sx: 0.055, sy: 2.75, sz: 0.055 });
+        umbrellaItems.push({ x: tx, y: G + 3.375, z: tz });
+        cafeSnowItems.push({ x: tx, y: G + 3.66, z: tz, sx: 0.42, sy: 0.13, sz: 0.42 });
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2 + 0.3;
+          ctx.addGold(tx + Math.cos(a) * 1.72, G + 3.08, tz + Math.sin(a) * 1.72);
+        }
+        ctx.addSparkle(tx, G + 3.2, tz);
+      }
+
+      for (const p of planters) {
+        // 木の植栽枡と中低木、雪
+        woodItems.push({ x: p.x, y: G + 0.36, z: p.z, sx: 0.62, sy: 0.62, sz: p.len });
+        const half = p.len * 0.25;
+        for (const zz of [-half, half]) {
+          greenItems.push({ x: p.x, y: G + 0.92, z: p.z + zz, sx: 0.42, sy: 0.4, sz: 0.52 });
+        }
+        cafeSnowItems.push({ x: p.x, y: G + 1.14, z: p.z, sx: 0.34, sy: 0.09, sz: p.len * 0.36 });
+        ctx.addSparkle(p.x, G + 1.25, p.z);
+      }
+
+      addInstances(scene, unitBox, cafeRed, redItems, 'cafe-terrace-red');
+      addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 10), mats.metalDark, metalItems, 'cafe-terrace-metal');
+      addInstances(scene, unitBox, cafeWood, woodItems, 'cafe-terrace-wood');
+      addInstances(scene, new THREE.ConeGeometry(1.75, 0.65, 8, 1, true), cafeUmbrella, umbrellaItems, 'cafe-umbrella-canopy');
+      addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, greenItems, 'cafe-terrace-greenery');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), cafeSnowItems, 'cafe-terrace-snow');
+    }
+
+    // ---- 4. 当たり判定（机・椅子のまとまりと植栽枡。既存の順路は塞がない） ----
+    for (const [tx, tz] of tables) collision.addBoxCenter(tx, tz, 1.7, 1.7, 'cafe-terrace-table');
+    for (const p of planters) collision.addBoxCenter(p.x, p.z, 0.78, p.len, 'cafe-terrace-planter');
+  }
+
+  // ============================================================
   // シャトーレストラン（OSM way 343173484 を踏襲したフランス風シャトー）
   // R8.16: 参考写真（クリーム石＋タンの壁、急なマンサード屋根の角パヴィリオン2棟、
   // 中央の三角ペディメント、ドーマー、煙突、石の欄干テラス）へ寄せて作り直した。
