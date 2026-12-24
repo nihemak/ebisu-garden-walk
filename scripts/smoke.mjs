@@ -1038,6 +1038,69 @@ async function main() {
       );
     }
 
+    // R8.40: テラス弐番館の北側エントランス（F-12）とガーデンホールの駐車・搬入アンダークロフト（F-07）
+    {
+      const r840 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const has = (r, tag) => r.res.hit && r.near.some((n) => n.includes(tag));
+        // F-12（テラス弐番館 北面 z=509.6・x 468.8〜490.2）
+        const colL = p(474.7, 508.98);
+        const colR = p(484.3, 508.98);
+        const planterL = p(473.0, 506.95);
+        const planterR = p(485.1, 507.05);
+        const lamp = p(468.3, 505.4);
+        const corridor = p(478, 504);
+        const door = p(479.5, 508.9);
+        // F-07（ガーデンホール正面の東端 d=0.9〜12.9・深さ5.3m）
+        const pa = { x: 437.0, z: 615.5 };
+        const pb = { x: 403.0, z: 648.0 };
+        const l = Math.hypot(pb.x - pa.x, pb.z - pa.z);
+        const tx = (pb.x - pa.x) / l;
+        const tz = (pb.z - pa.z) / l;
+        const nl = Math.hypot(0.72, 0.69);
+        const nx = 0.72 / nl;
+        const nz = 0.69 / nl;
+        const at = (d, out) => p(pa.x + tx * d + nx * out, pa.z + tz * d + nz * out);
+        const colF1 = at(1.9, 4.8);
+        const colF2 = at(6.9, 4.8);
+        const colF3 = at(11.9, 4.8);
+        const colB = at(10.0, 0.98);
+        const van = at(8.7, 2.8);
+        const cone = at(2.5, 4.2);
+        const wall = at(6.9, 0.5);
+        const bayInside = at(4.6, 3.6);
+        const routePts = [[432, 638], [420, 641], [420, 650], [398, 658], [455, 635], [450, 573], [462, 575]];
+        const blockedRoute = routePts.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          colL: has(colL, 'terrace2-north-column'),
+          colR: has(colR, 'terrace2-north-column'),
+          planterL: has(planterL, 'terrace2-north-planter'),
+          planterR: has(planterR, 'terrace2-north-planter'),
+          lamp: has(lamp, 'terrace2-north-lamp'),
+          corridorFree: !corridor.res.hit,
+          doorClear: !door.res.hit,
+          colF: has(colF1, 'garden-hall-parking-column') && has(colF2, 'garden-hall-parking-column') && has(colF3, 'garden-hall-parking-column'),
+          colB: has(colB, 'garden-hall-parking-column'),
+          van: has(van, 'garden-hall-van'),
+          cone: has(cone, 'garden-hall-cone'),
+          wall: has(wall, 'garden-hall-parking-wall'),
+          bayInsideFree: !bayInside.res.hit,
+          routeClear: blockedRoute.length === 0,
+          blockedRoute,
+        };
+      });
+      check(
+        'R8.40: テラス弐番館の北側エントランスに角柱・レンガ花壇・球灯の当たり判定があり、前の通路と扉前を塞いでいない',
+        r840.colL && r840.colR && r840.planterL && r840.planterR && r840.lamp && r840.corridorFree && r840.doorClear,
+        `cols=${r840.colL}/${r840.colR} planters=${r840.planterL}/${r840.planterR} lamp=${r840.lamp} corridorFree=${r840.corridorFree} doorClear=${r840.doorClear}`,
+      );
+      check(
+        'R8.40: ガーデンホールの駐車・搬入アンダークロフトに角柱・壁・バン・コーンの当たり判定があり、中の空きと既存順路を塞いでいない',
+        r840.colF && r840.colB && r840.van && r840.cone && r840.wall && r840.bayInsideFree && r840.routeClear,
+        `colF=${r840.colF} colB=${r840.colB} van=${r840.van} cone=${r840.cone} wall=${r840.wall} insideFree=${r840.bayInsideFree} routeClear=${r840.routeClear} blocked=${JSON.stringify(r840.blockedRoute)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

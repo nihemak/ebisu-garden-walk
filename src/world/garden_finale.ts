@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldContext } from './context';
-import { addBox, addInstances, addPlane, addRibbon, type InstanceItem } from './helpers';
+import { addBox, addInstances, addPlane, addRibbon, QuadBatch, type InstanceItem } from './helpers';
 import {
   GARDEN_PRECINCT,
   GARDEN_Y,
@@ -309,6 +309,164 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       ctx.addSparkle(cx, springY + R - 0.08, cz);
       // 地下入口の当たり判定（既存の順路・プラタナス通りから離れている）
       collision.addBoxCenter(cx, cz, widthX + 0.55, lengthZ + 0.7, 'terrace2-underground-stair');
+    }
+    // ---- R8.40 (F-12): テラス弐番館の北側エントランス（ピンク石の角柱・折り畳み金属キャノピー・グリッド天井・レンガ花壇） ----
+    {
+      const zFace = 509.6;
+      const bayX0 = 468.8;
+      const bayX1 = 490.2;
+      const bayCx = (bayX0 + bayX1) / 2;
+      const bayW = bayX1 - bayX0;
+      const granite = mats.b22PinkGranite;
+      const cream = mats.b5CreamTrim;
+      const dark = mats.metalDark;
+      const t2Granite: InstanceItem[] = [];
+      const t2Brick: InstanceItem[] = [];
+      const t2Cream: InstanceItem[] = [];
+      const t2Dark: InstanceItem[] = [];
+      const t2Doors: InstanceItem[] = [];
+      const t2Glow: InstanceItem[] = [];
+      const t2Lamps: InstanceItem[] = [];
+      const t2Hedge: InstanceItem[] = [];
+      const t2Snow: InstanceItem[] = [];
+      const metalDoor = sharedMat('terrace2NorthDoorMetal', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#8d9295', roughness: 0.46, metalness: 0.5, emissive: '#2a2d2f', emissiveIntensity: 0.34, envMap: tex.nightEnv, envMapIntensity: 0.45,
+        }),
+      ) as THREE.Material;
+      const canopyMat = sharedMat('terrace2NorthCanopy', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#46474a', roughness: 0.42, metalness: 0.58, emissive: '#1f2022', emissiveIntensity: 0.36,
+          side: THREE.DoubleSide, envMap: tex.nightEnv, envMapIntensity: 0.5,
+        }),
+      ) as THREE.Material;
+      // 1. 花崗岩・レンガの壁と角柱
+      t2Granite.push({ x: bayCx, y: G + 2.2, z: zFace - 0.14, sx: bayW, sy: 4.4, sz: 0.16 });
+      for (const yy of [G + 1.45, G + 2.85]) t2Cream.push({ x: bayCx, y: yy, z: zFace - 0.16, sx: bayW, sy: 0.055, sz: 0.18 });
+      for (const xJ of [474.0, 485.0]) t2Cream.push({ x: xJ, y: G + 2.2, z: zFace - 0.16, sx: 0.055, sy: 4.3, sz: 0.18 });
+      // 両端のタン／レンガ調の付柱
+      for (const xP of [bayX0 + 0.55, bayX1 - 0.55]) {
+        t2Brick.push({ x: xP, y: G + 2.35, z: zFace - 0.36, sx: 0.86, sy: 4.7, sz: 0.5 });
+        t2Cream.push({ x: xP, y: G + 0.15, z: zFace - 0.38, sx: 1.04, sy: 0.3, sz: 0.64 });
+        t2Cream.push({ x: xP, y: G + 4.58, z: zFace - 0.38, sx: 1.04, sy: 0.24, sz: 0.64 });
+      }
+      // 入口を挟むピンク石の角柱 2 本（台座・柱頭付き・当たり判定付き）
+      for (const xC of [474.7, 484.3]) {
+        const zC = zFace - 0.62;
+        t2Granite.push({ x: xC, y: G + 2.05, z: zC, sx: 0.78, sy: 4.1, sz: 0.78 });
+        t2Cream.push({ x: xC, y: G + 0.17, z: zC, sx: 0.98, sy: 0.34, sz: 0.98 });
+        t2Cream.push({ x: xC, y: G + 4.06, z: zC, sx: 0.96, sy: 0.24, sz: 0.96 });
+        collision.addBoxCenter(xC, zC, 0.88, 0.88, 'terrace2-north-column');
+      }
+      // 2. 金属の両開き扉と枠・取っ手
+      for (const sgn of [-1, 1]) {
+        const dx = 479.5 + sgn * 0.72;
+        t2Doors.push({ x: dx, y: G + 1.43, z: zFace - 0.24, sx: 1.42, sy: 2.7, sz: 0.08 });
+        t2Dark.push({ x: dx + sgn * 0.44, y: G + 1.55, z: zFace - 0.19, sx: 0.06, sy: 1.05, sz: 0.1 });
+        t2Dark.push({ x: dx, y: G + 0.28, z: zFace - 0.2, sx: 1.42, sy: 0.28, sz: 0.07 });
+        t2Dark.push({ x: dx, y: G + 2.78, z: zFace - 0.2, sx: 1.44, sy: 0.1, sz: 0.13 });
+      }
+      t2Dark.push({ x: 479.5, y: G + 1.48, z: zFace - 0.2, sx: 0.07, sy: 2.86, sz: 0.13 });
+      for (const xJ of [478.02, 480.98]) t2Dark.push({ x: xJ, y: G + 1.48, z: zFace - 0.2, sx: 0.09, sy: 2.9, sz: 0.14 });
+      t2Dark.push({ x: 479.5, y: G + 2.98, z: zFace - 0.2, sx: 3.1, sy: 0.14, sz: 0.15 });
+      t2Cream.push({ x: 479.5, y: G + 0.045, z: zFace - 0.3, sx: 3.1, sy: 0.09, sz: 1.1 });
+      addGardenSign(ctx, 'terrace2Entrance', 3.4, 0.62, 479.5, G + 3.36, zFace - 0.28, Math.PI);
+      // 3. 折り畳み金属キャノピー（壁面から北へ約3m 張り出すプリーツ状の屋根）
+      {
+        const xSt = [467.8, 471.5, 475.0, 478.1, 479.5, 480.9, 484.0, 487.5, 491.2];
+        const outSt = [2.5, 3.25, 2.55, 3.5, 3.85, 3.5, 2.55, 3.25, 2.5];
+        const ySt = [G + 4.16, G + 3.98, G + 4.2, G + 3.98, G + 3.92, G + 3.98, G + 4.2, G + 3.98, G + 4.16];
+        const attachY = G + 4.38;
+        const attachZ = zFace - 0.3;
+        const qb = new QuadBatch();
+        const topPt = (i: number): [number, number, number] => [xSt[i], ySt[i], zFace - outSt[i]];
+        const botPt = (i: number): [number, number, number] => [xSt[i], ySt[i] - 0.16, zFace - outSt[i]];
+        const attTop = (i: number): [number, number, number] => [xSt[i], attachY, attachZ];
+        const attBot = (i: number): [number, number, number] => [xSt[i], attachY - 0.16, attachZ];
+        for (let i = 0; i < xSt.length - 1; i++) {
+          qb.quad(attTop(i), attTop(i + 1), topPt(i + 1), topPt(i));
+          qb.quad(attBot(i), botPt(i), botPt(i + 1), attBot(i + 1));
+          qb.quad(topPt(i), topPt(i + 1), botPt(i + 1), botPt(i));
+          if (i === 0) qb.quad(attTop(0), topPt(0), botPt(0), attBot(0));
+          if (i === xSt.length - 2) qb.quad(attTop(i + 1), attBot(i + 1), botPt(i + 1), topPt(i + 1));
+        }
+        qb.build(scene, canopyMat, 'terrace2-north-folded-canopy');
+        // キャノピーの壁側の取付梁（暗色のフレーム）
+        t2Dark.push({ x: bayCx, y: attachY - 0.05, z: attachZ, sx: bayW + 3.8, sy: 0.16, sz: 0.14 });
+      }
+      // 4. グリッド天井（薄暗い格子の梁と発光ライン・ダウンライト）
+      {
+        const gridY = G + 3.58;
+        for (const out of [0.55, 1.15, 1.75, 2.35, 2.95]) {
+          t2Dark.push({ x: bayCx, y: gridY + 0.05, z: zFace - out, sx: 15.6, sy: 0.08, sz: 0.06 });
+        }
+        for (let k = 0; k <= 11; k++) {
+          const gx = 471.9 + k * 1.45;
+          t2Dark.push({ x: gx, y: gridY + 0.05, z: zFace - 1.75, sx: 0.06, sy: 0.08, sz: 2.5 });
+        }
+        for (const out of [0.85, 2.05, 3.15]) {
+          t2Glow.push({ x: bayCx, y: gridY - 0.02, z: zFace - out, sx: 8.6, sy: 0.045, sz: 0.1 });
+        }
+        for (let k = 0; k < 5; k++) {
+          const lx = 473.2 + k * 3.1;
+          ctx.addSparkle(lx, gridY - 0.05, zFace - 1.5);
+          ctx.addSparkle(lx + 1.5, gridY - 0.05, zFace - 2.6);
+        }
+      }
+      // 5. 壁面のブラケットランプと掲示板・案内板
+      for (const lx of [472.6, 486.4]) {
+        t2Dark.push({ x: lx, y: G + 3.02, z: zFace - 0.34, sx: 0.2, sy: 0.12, sz: 0.42 });
+        t2Lamps.push({ x: lx, y: G + 2.94, z: zFace - 0.52, sx: 0.34, sy: 0.34, sz: 0.34 });
+        ctx.addSparkle(lx, G + 2.94, zFace - 0.52);
+      }
+      for (const nx0 of [471.55, 487.45]) {
+        t2Dark.push({ x: nx0, y: G + 1.9, z: zFace - 0.24, sx: 0.98, sy: 1.28, sz: 0.07 });
+        t2Cream.push({ x: nx0, y: G + 1.9, z: zFace - 0.28, sx: 0.8, sy: 1.08, sz: 0.02 });
+      }
+      // 6. レンガ花壇（左右）＋低木・雪、西側のレンガ柱の球灯
+      const planters = [
+        { x0: 469.7, x1: 476.3, z: 506.95, depth: 1.05 },
+        { x0: 482.7, x1: 487.5, z: 507.05, depth: 0.95 },
+      ];
+      for (const pl of planters) {
+        const w = pl.x1 - pl.x0;
+        const cx = (pl.x0 + pl.x1) / 2;
+        t2Brick.push({ x: cx, y: G + 0.36, z: pl.z, sx: w, sy: 0.72, sz: pl.depth });
+        t2Cream.push({ x: cx, y: G + 0.75, z: pl.z, sx: w + 0.1, sy: 0.08, sz: pl.depth + 0.1 });
+        const n = Math.max(2, Math.round(w / 1.1));
+        for (let k = 0; k < n; k++) {
+          const hx = pl.x0 + (w * (k + 0.5)) / n;
+          t2Hedge.push({ x: hx, y: G + 1.02, z: pl.z + ((k % 2) * 2 - 1) * 0.04, sx: 0.58, sy: 0.56, sz: 0.74, rotY: k * 0.7 });
+          if (k % 2 === 0) ctx.addSparkle(hx, G + 1.34, pl.z);
+        }
+        const m = Math.max(2, Math.round(w / 1.5));
+        for (let k = 0; k < m; k++) {
+          const sx = pl.x0 + (w * (k + 0.5)) / m;
+          t2Snow.push({ x: sx, y: G + 1.33, z: pl.z, sx: 0.62, sy: 0.09, sz: 0.7 });
+        }
+        collision.addBoxCenter(cx, pl.z, w + 0.1, pl.depth + 0.16, 'terrace2-north-planter');
+      }
+      // 西側のレンガ柱と球灯（写真のアプローチのアクセント）
+      {
+        const lx = 468.3;
+        const lz = 505.4;
+        t2Brick.push({ x: lx, y: G + 0.95, z: lz, sx: 0.66, sy: 1.9, sz: 0.66 });
+        t2Cream.push({ x: lx, y: G + 1.93, z: lz, sx: 0.8, sy: 0.16, sz: 0.8 });
+        t2Granite.push({ x: lx, y: G + 2.12, z: lz, sx: 0.28, sy: 0.24, sz: 0.28 });
+        t2Lamps.push({ x: lx, y: G + 2.42, z: lz, sx: 0.46, sy: 0.46, sz: 0.46 });
+        ctx.addSparkle(lx, G + 2.44, lz);
+        collision.addBoxCenter(lx, lz, 0.78, 0.78, 'terrace2-north-lamp');
+      }
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      addInstances(scene, boxGeo, granite, t2Granite, 'terrace2-north-granite');
+      addInstances(scene, boxGeo, mats.brick, t2Brick, 'terrace2-north-brick');
+      addInstances(scene, boxGeo, cream, t2Cream, 'terrace2-north-cream');
+      addInstances(scene, boxGeo, dark, t2Dark, 'terrace2-north-dark');
+      addInstances(scene, boxGeo, metalDoor, t2Doors, 'terrace2-north-doors');
+      addInstances(scene, boxGeo, mats.glowWarm, t2Glow, 'terrace2-north-glow');
+      addInstances(scene, new THREE.SphereGeometry(0.5, 12, 10), mats.glowSoft, t2Lamps, 'terrace2-north-lamps');
+      addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, t2Hedge, 'terrace2-north-hedge');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), t2Snow, 'terrace2-north-snow');
     }
     const tl = new THREE.PointLight('#ffe0b6', 480, 36, 1.42);
     tl.position.set(493.0, G + 4.9, 573.0);

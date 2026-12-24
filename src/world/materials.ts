@@ -537,6 +537,9 @@ export function createWorldTextures(): WorldTextures {
     towerEntrance: { text: 'GARDEN TOWER', sub: 'タワー オフィス入口', bg: '#181b1f', fg: '#f6efe0', accent: '#d3b47c' },
     towerDirectory: { text: 'TOWER DIRECTORY', sub: 'タワー1階 案内板', bg: '#13211f', fg: '#eaf6f2', accent: '#8fd2c2' },
     towerService: { text: 'SERVICE & LOADING', sub: '搬入・駐車場 入口', bg: '#262522', fg: '#f2efe4', accent: '#d8b06a' },
+    // R8.40: テラス弐番館 北側エントランスとガーデンホール駐車・搬入口の創作サイン
+    terrace2Entrance: { text: 'TERRACE 2', sub: 'テラス弐番館 北側エントランス', bg: '#2a2420', fg: '#f5ecd9', accent: '#d6b273' },
+    gardenHallParking: { text: 'GARDEN HALL PARKING', sub: '搬入・駐車場', bg: '#1f2124', fg: '#f2eee3', accent: '#d9b168' },
     platanus: { text: 'PLATANUS STREET', sub: 'プラタナス通り', bg: '#1b1410', fg: '#ffe8c2', accent: '#e0b572' },
     chateauPlaza: { text: 'CHATEAU PLAZA', sub: 'シャトー広場', bg: '#2a2118', fg: '#fff1d6', accent: '#e6c58d' },
     chateau: { text: 'LE CHATEAU', sub: 'フランス風レストラン', bg: '#1d1410', fg: '#fff2dc', accent: '#e8c491' },

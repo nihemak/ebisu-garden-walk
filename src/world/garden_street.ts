@@ -1191,8 +1191,8 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
         ctx.addSparkle(tp.x, G + th + 0.1, tp.z);
         collision.addBoxCenter(tp.x, tp.z, 0.86, 0.86, 'garden-hall-tree');
       }
-      // ファサード前の植栽台（石のプランターと低い常緑）を左右に 3 台ずつ
-      for (const d of [5.2, 12.2, 36.0, 43.2]) {
+      // ファサード前の植栽台（石のプランターと低い常緑）。R8.40 で東端の駐車・搬入アンダークロフトを設けたため西側2台のみ
+      for (const d of [36.0, 43.2]) {
         const pp = hAt(d, 2.4, G);
         addBox(scene, { material: mats.stoneDark, cx: pp.x, cz: pp.z, sx: 1.9, sz: 1.9, y0: G, y1: G + 0.7, rotY: faceRot, name: 'garden-hall-planter' });
         addBox(scene, { material: mats.foliageLit, cx: pp.x, cz: pp.z, sx: 1.6, sz: 1.6, y0: G + 0.7, y1: G + 1.35, rotY: faceRot, name: 'garden-hall-planter-hedge' });
@@ -1422,6 +1422,163 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, graniteItems, 'garden-hall-granite');
       addInstances(scene, new THREE.BoxGeometry(1, 1, 1), tealFrame, lobbyFrameItems, 'garden-hall-lobby-frame');
       addInstances(scene, new THREE.BoxGeometry(1, 1, 1), tealFrame, canopyFrameItems, 'garden-hall-canopy-frame');
+    }
+    // ---- R8.40 (F-07): ガーデンホール東〜北側の駐車・搬入アンダークロフト（低い格子天井・角柱・サービス扉・バン） ----
+    {
+      const pa = { x: 437.0, z: 615.5 };
+      const pb = { x: 403.0, z: 648.0 };
+      const pdx = pb.x - pa.x;
+      const pdz = pb.z - pa.z;
+      const plen = Math.hypot(pdx, pdz);
+      const ptx = pdx / plen;
+      const ptz = pdz / plen;
+      const pnl = Math.hypot(0.72, 0.69);
+      const pnx = 0.72 / pnl;
+      const pnz = 0.69 / pnl;
+      const pRot = -Math.atan2(ptz, ptx);
+      const pSignRot = Math.atan2(pnx, pnz);
+      const pAt = (d: number, out: number, y: number): { x: number; y: number; z: number } => ({ x: pa.x + ptx * d + pnx * out, y, z: pa.z + ptz * d + pnz * out });
+      const d0 = 0.9;
+      const d1 = 12.9;
+      const dC = (d0 + d1) / 2;
+      const bayW = d1 - d0;
+      const depth = 5.3;
+      const granite = mats.b22PinkGranite;
+      const cream = mats.b5CreamTrim;
+      const dark = mats.metalDark;
+      const pkGranite: InstanceItem[] = [];
+      const pkCream: InstanceItem[] = [];
+      const pkDark: InstanceItem[] = [];
+      const pkDoors: InstanceItem[] = [];
+      const pkGlow: InstanceItem[] = [];
+      const pkWindows: InstanceItem[] = [];
+      const pkCones: InstanceItem[] = [];
+      const terrazzoMat = sharedMat('gardenHallParkingTerrazzo', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#9a978f', roughness: 0.52, metalness: 0.08, emissive: '#2c2a26', emissiveIntensity: 0.28, envMap: tex.nightEnv, envMapIntensity: 0.35,
+        }),
+      ) as THREE.Material;
+      const ceilingMat = sharedMat('gardenHallParkingCeiling', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#d6d2c5', roughness: 0.78, metalness: 0.04, emissive: '#3a3830', emissiveIntensity: 0.34,
+        }),
+      ) as THREE.Material;
+      const doorMat = sharedMat('gardenHallParkingDoor', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#7d8285', roughness: 0.52, metalness: 0.42, emissive: '#25282a', emissiveIntensity: 0.34, envMap: tex.nightEnv, envMapIntensity: 0.4,
+        }),
+      ) as THREE.Material;
+      const coneMat = sharedMat('gardenHallParkingCone', () =>
+        new THREE.MeshStandardMaterial({ color: '#d9662b', roughness: 0.7, metalness: 0.03, emissive: '#52220c', emissiveIntensity: 0.4 }),
+      ) as THREE.Material;
+      const vanMat = sharedMat('gardenHallParkingVan', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#e2e1d9', roughness: 0.5, metalness: 0.22, emissive: '#3a3934', emissiveIntensity: 0.3, envMap: tex.nightEnv, envMapIntensity: 0.4,
+        }),
+      ) as THREE.Material;
+      const itemAt = (arr: InstanceItem[], d: number, out: number, y: number, sx: number, sy: number, sz: number, rotY = pRot): void => {
+        const q = pAt(d, out, y);
+        arr.push({ x: q.x, y, z: q.z, sx, sy, sz, rotY });
+      };
+      // 1. テラゾー床と低い格子天井のスラブ
+      const fl = pAt(dC, depth / 2, G + 0.036);
+      addPlane(scene, terrazzoMat, bayW + 0.4, depth + 0.2, fl.x, G + 0.036, fl.z, pRot, -Math.PI / 2, 'garden-hall-parking-floor');
+      const ce = pAt(dC, depth / 2, 0);
+      addBox(scene, { material: ceilingMat, cx: ce.x, cz: ce.z, sx: bayW + 0.5, sz: depth + 0.5, y0: G + 3.42, y1: G + 3.66, rotY: pRot, name: 'garden-hall-parking-ceiling' });
+      // 2. ピンク花崗岩の壁・大きな角柱（手前3本・奥2本）・クリーム石の目地
+      itemAt(pkGranite, dC, 0.62, G + 1.72, bayW, 3.44, 0.18);
+      itemAt(pkDark, dC, 0.72, G + 0.11, bayW, 0.22, 0.05);
+      for (const yy of [G + 1.55, G + 2.85]) itemAt(pkCream, dC, 0.72, yy, bayW, 0.05, 0.05);
+      for (const dJ of [2.4, 4.9, 7.4, 9.9, 12.4]) itemAt(pkCream, dJ, 0.715, G + 1.72, 0.05, 3.3, 0.05);
+      for (const dCol of [1.9, 6.9, 11.9]) {
+        const q = pAt(dCol, 4.8, 0);
+        itemAt(pkGranite, dCol, 4.8, G + 1.69, 0.95, 3.38, 0.95);
+        itemAt(pkDark, dCol, 4.8, G + 0.17, 1.25, 0.34, 1.25);
+        collision.addBoxCenter(q.x, q.z, 1.06, 1.06, 'garden-hall-parking-column');
+      }
+      for (const dCol of [3.9, 10.0]) {
+        const q = pAt(dCol, 0.98, 0);
+        itemAt(pkGranite, dCol, 0.98, G + 1.65, 0.68, 3.3, 0.68);
+        itemAt(pkDark, dCol, 0.98, G + 0.14, 0.9, 0.28, 0.9);
+        collision.addBoxCenter(q.x, q.z, 0.8, 0.8, 'garden-hall-parking-column');
+      }
+      // 背面の壁の当たり判定（プレイヤーが壁にめり込まないように）
+      {
+        const w0 = pAt(d0, 0.5, 0);
+        const w1 = pAt(d1, 0.5, 0);
+        collision.addWall(w0.x, w0.z, w1.x, w1.z, 'garden-hall-parking-wall');
+      }
+      // 3. 金属のサービス扉 2 か所と暖色の小窓、創作サイン
+      for (const dDoor of [3.3, 10.4]) {
+        for (const sgn of [-1, 1]) {
+          itemAt(pkDoors, dDoor + sgn * 0.43, 0.73, G + 1.16, 0.82, 2.22, 0.07);
+          itemAt(pkDark, dDoor + sgn * 0.9, 0.74, G + 1.2, 0.08, 2.35, 0.1);
+        }
+        itemAt(pkDark, dDoor, 0.74, G + 2.36, 1.9, 0.1, 0.12);
+        itemAt(pkDark, dDoor, 0.76, G + 0.3, 1.7, 0.22, 0.05);
+        itemAt(pkDark, dDoor, 0.76, G + 1.3, 0.06, 0.95, 0.06);
+      }
+      for (const dW of [5.9, 7.6]) {
+        const q = pAt(dW, 0.74, G + 2.12);
+        pkWindows.push({ x: q.x, y: G + 2.12, z: q.z, sx: 1.25, sy: 1.05, sz: 1, rotY: pSignRot });
+        itemAt(pkDark, dW, 0.73, G + 2.12, 1.4, 1.2, 0.06);
+      }
+      const sg = pAt(7.0, 0.74, G + 3.04);
+      addGardenSign(ctx, 'gardenHallParking', 3.0, 0.54, sg.x, G + 3.04, sg.z, pSignRot);
+      // 4. 天井の格子梁・外縁の梁・発光ライン・ダウンライト
+      for (const out of [0.35, 1.05, 1.75, 2.45, 3.15, 3.85, 4.55, 5.15]) {
+        itemAt(pkDark, dC, out, G + 3.36, bayW, 0.085, 0.09);
+      }
+      for (let k = 0; k <= 10; k++) {
+        const dRib = d0 + 0.35 + k * ((bayW - 0.7) / 10);
+        itemAt(pkDark, dRib, depth / 2, G + 3.36, 0.09, 0.085, depth - 0.2);
+      }
+      itemAt(pkDark, dC, depth - 0.1, G + 3.51, bayW + 0.2, 0.26, 0.14);
+      for (const dEdge of [d0 + 0.04, d1 - 0.04]) itemAt(pkDark, dEdge, depth / 2, G + 3.48, 0.14, 0.24, depth);
+      for (const out of [1.4, 2.75, 4.1]) {
+        itemAt(pkGlow, dC, out, G + 3.38, bayW - 1.2, 0.055, 0.14);
+      }
+      for (let k = 0; k < 6; k++) {
+        const q = pAt(d0 + 1.2 + k * 2.0, k % 2 === 0 ? 1.6 : 3.4, G + 3.32);
+        ctx.addSparkle(q.x, G + 3.32, q.z);
+      }
+      // 5. 駐車中の白いバン（創作の簡略モデル）とカラーコーン
+      {
+        const vd = 8.7;
+        const vout = 2.8;
+        const vc = pAt(vd, vout, 0);
+        addBox(scene, { material: vanMat, cx: vc.x, cz: vc.z, sx: 4.2, sz: 1.85, y0: G + 0.45, y1: G + 2.2, rotY: pRot, name: 'garden-hall-parking-van' });
+        itemAt(pkDark, vd, vout, G + 0.33, 4.0, 0.26, 1.7);
+        itemAt(pkDark, vd - 2.12, vout, G + 1.7, 0.07, 0.62, 1.58);
+        for (const sgn of [-1, 1]) {
+          itemAt(pkDark, vd + sgn * 1.1, vout + 0.93, G + 1.72, 1.5, 0.56, 0.05);
+          itemAt(pkDark, vd + sgn * 1.1, vout - 0.93, G + 1.72, 1.5, 0.56, 0.05);
+          for (const dd of [-1.35, 1.35]) itemAt(pkDark, vd + dd, vout + sgn * 0.82, G + 0.34, 0.68, 0.68, 0.2);
+        }
+        itemAt(pkDark, vd + 2.12, vout, G + 0.62, 0.07, 0.22, 1.7);
+        for (const sgn of [-1, 1]) {
+          const tl = pAt(vd + 2.14, vout + sgn * 0.7, G + 1.15);
+          pkGlow.push({ x: tl.x, y: G + 1.15, z: tl.z, sx: 0.06, sy: 0.18, sz: 0.3, rotY: pRot });
+        }
+        collision.addBoxCenter(vc.x, vc.z, 3.4, 3.4, 'garden-hall-van');
+        // カラーコーン
+        const coneSpots: [number, number][] = [[2.5, 4.2], [5.5, 4.0], [7.9, 4.35], [10.6, 4.1]];
+        for (const [cd, co] of coneSpots) {
+          const q = pAt(cd, co, G);
+          pkCones.push({ x: q.x, y: G + 0.25, z: q.z, sx: 1, sy: 1, sz: 1 });
+          itemAt(pkDark, cd, co, G + 0.03, 0.34, 0.06, 0.34);
+          collision.addBoxCenter(q.x, q.z, 0.32, 0.32, 'garden-hall-cone');
+        }
+      }
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      addInstances(scene, boxGeo, granite, pkGranite, 'garden-hall-parking-granite');
+      addInstances(scene, boxGeo, cream, pkCream, 'garden-hall-parking-cream');
+      addInstances(scene, boxGeo, dark, pkDark, 'garden-hall-parking-dark');
+      addInstances(scene, boxGeo, doorMat, pkDoors, 'garden-hall-parking-doors');
+      addInstances(scene, boxGeo, mats.glowWarm, pkGlow, 'garden-hall-parking-glow');
+      addInstances(scene, new THREE.PlaneGeometry(1, 1), mats.windowWarm, pkWindows, 'garden-hall-parking-windows');
+      addInstances(scene, new THREE.ConeGeometry(0.19, 0.5, 10), coneMat, pkCones, 'garden-hall-parking-cones');
+      void plen;
     }
     const hl = new THREE.PointLight('#ffd7ae', 360, 34, 1.4);
     hl.position.set(422.0 + n.x * 2.4, G + 4.8, 630.0 + n.z * 2.4);
