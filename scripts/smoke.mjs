@@ -1170,6 +1170,80 @@ async function main() {
       );
     }
 
+    // R8.44: サッポロ広場の曲線帯・低い花壇・ベンチ（C-03）、本社北西入口の半円キャノピー・ガラス開口・植栽帯・車止め（C-04）、B1中庭の大木プランター・ベンチ追加（E-04）、タワー高層部のディテール（G-06）
+    {
+      const r844 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const has = (r, tag) => r.res.hit && r.near.some((n) => n.includes(tag));
+        // C-03
+        const bed1 = p(478.0, 402.5);
+        const bed2 = p(504.5, 401.3);
+        const bed3 = p(535.0, 459.0);
+        const bench1 = p(487.0, 421.5);
+        const bench2 = p(520.8, 431.0);
+        const c03Route = [[430, 420], [465, 414], [499, 411], [524, 416], [531, 432], [530, 448], [529, 470], [529, 495], [533, 405], [541, 455]];
+        const c03Blocked = c03Route.filter(([x, z]) => p(x, z).res.hit);
+        // C-04（本社北西面 p0→p1）
+        const hp0 = { x: 442.2, z: 442.3 };
+        const hp1 = { x: 458.6, z: 426.3 };
+        const hl = Math.hypot(hp1.x - hp0.x, hp1.z - hp0.z);
+        const htx = (hp1.x - hp0.x) / hl;
+        const htz = (hp1.z - hp0.z) / hl;
+        const hnx = htz;
+        const hnz = -htx;
+        const hqAt = (d, out) => p(hp0.x + htx * d + hnx * out, hp0.z + htz * d + hnz * out);
+        const pierL = hqAt(7.15, 0.45);
+        const pierR = hqAt(14.85, 0.45);
+        const planterEdge = hqAt(5.9, 1.45);
+        const bC = { x: hp0.x + htx * 11 + hnx * 0.05, z: hp0.z + htz * 11 + hnz * 0.05 };
+        const bollardProbes = [-48, -16, 16, 48].map((deg) => {
+          const ph = (deg * Math.PI) / 180;
+          return p(bC.x + hnx * 5.1 * Math.cos(ph) + htx * 5.1 * Math.sin(ph), bC.z + hnz * 5.1 * Math.cos(ph) + htz * 5.1 * Math.sin(ph));
+        });
+        const doorApproach = hqAt(11.0, 2.0);
+        const c04Route = [[430, 420], [465, 414], [499, 411]];
+        const c04Blocked = c04Route.filter(([x, z]) => p(x, z).res.hit);
+        // E-04（B1 中庭の追加プランターとベンチ）
+        const plNe = p(410.87, 519.46);
+        const plSw = p(394.47, 530.22);
+        const bnNe = p(409.31, 517.34);
+        const bnSw = p(397.0, 530.8);
+        const e04Route = [[392, 515.3], [396, 521], [399, 529], [401, 538], [409, 548], [421.4, 544.4]];
+        const e04Blocked = e04Route.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          beds: [bed1, bed2, bed3].every((r) => has(r, 'sapporo-garden-bed')),
+          benches: has(bench1, 'sapporo-plaza-bench') && has(bench2, 'sapporo-plaza-bench'),
+          c03Clear: c03Blocked.length === 0,
+          c03Blocked,
+          piers: has(pierL, 'sapporo-hq-entrance-pier') && has(pierR, 'sapporo-hq-entrance-pier'),
+          planter: has(planterEdge, 'sapporo-hq-planter'),
+          bollards: bollardProbes.every((r) => has(r, 'sapporo-hq-bollard')),
+          doorClear: !doorApproach.res.hit,
+          c04Clear: c04Blocked.length === 0,
+          c04Blocked,
+          planters: has(plNe, 'court-courtyard-planter') && has(plSw, 'court-courtyard-planter'),
+          benchesE04: has(bnNe, 'court-courtyard-bench') && has(bnSw, 'court-courtyard-bench'),
+          e04Clear: e04Blocked.length === 0,
+          e04Blocked,
+        };
+      });
+      check(
+        'R8.44: サッポロ広場の曲線帯に沿う低い花壇3基とベンチ2台に当たり判定があり、既存の広場動線を塞いでいない',
+        r844.beds && r844.benches && r844.c03Clear,
+        `beds=${r844.beds} benches=${r844.benches} routeClear=${r844.c03Clear} blocked=${JSON.stringify(r844.c03Blocked)}`,
+      );
+      check(
+        'R8.44: 本社北西入口の柱・植栽帯・車止めに当たり判定があり、入口前と既存順路を塞いでいない',
+        r844.piers && r844.planter && r844.bollards && r844.doorClear && r844.c04Clear,
+        `piers=${r844.piers} planter=${r844.planter} bollards=${r844.bollards} doorClear=${r844.doorClear} routeClear=${r844.c04Clear} blocked=${JSON.stringify(r844.c04Blocked)}`,
+      );
+      check(
+        'R8.44: B1中庭の追加した大木プランター2基とベンチに当たり判定があり、既存の順路を塞いでいない',
+        r844.planters && r844.benchesE04 && r844.e04Clear,
+        `planters=${r844.planters} benches=${r844.benchesE04} routeClear=${r844.e04Clear} blocked=${JSON.stringify(r844.e04Blocked)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

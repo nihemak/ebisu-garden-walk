@@ -1468,6 +1468,9 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         { sAx: -12.5, lat: -8.2, height: 5.6, seed: 8301, bench: { sAx: -9.6, lat: -8.3 } },
         { sAx: 8.8, lat: -10.1, height: 5.5, seed: 8317, bench: { sAx: 11.2, lat: -8.3 } },
         { sAx: -14.4, lat: 9.4, height: 5.2, seed: 8331, bench: { sAx: -15.7, lat: 7.4 } },
+        // R8.44 (E-04): 中庭の大木プランターとベンチを2基追加（既存順路・金色の樹木・両サイド階段を避ける）
+        { sAx: -2.8, lat: -10.4, height: 5.4, seed: 8341, bench: { sAx: -5.4, lat: -10.8 } },
+        { sAx: -6.8, lat: 8.8, height: 5.2, seed: 8342, bench: { sAx: -4.6, lat: 7.4 } },
       ];
       for (const d of treeDefs) {
         const w = at(d.sAx, d.lat);

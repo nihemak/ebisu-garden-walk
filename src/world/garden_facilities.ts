@@ -2386,6 +2386,190 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       collision.addBoxCenter(wx, wz, 4.6, 3.4, 'sapporo-wagon');
     }
 
+    // ---- R8.44 (C-03): サッポロ広場の赤レンガ／青灰レンガの曲線帯、低い花壇、樹木、ベンチ ----
+    {
+      const blueTex = tex.brickPaving.clone();
+      blueTex.wrapS = THREE.RepeatWrapping;
+      blueTex.wrapT = THREE.RepeatWrapping;
+      blueTex.needsUpdate = true;
+      const blueBandMat = sharedMat('sapporoBlueBrickBand', () =>
+        new THREE.MeshStandardMaterial({
+          map: blueTex, color: '#8fa0aa', roughness: 0.82, metalness: 0.05, emissive: '#2b353c', emissiveIntensity: 0.26,
+        }),
+      ) as THREE.Material;
+      const arcPts = (cx: number, cz: number, r: number, a0: number, a1: number, n: number): Vec2[] =>
+        Array.from({ length: n + 1 }, (_, i) => {
+          const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
+          return { x: cx + r * Math.cos(a), z: cz - r * Math.sin(a) };
+        });
+      const arcCx = 481.0;
+      const arcCz = 458.0;
+      addRibbon(scene, { material: blueBandMat, points: arcPts(arcCx, arcCz, 55.0, 150, 30, 36), halfW: 1.15, y: () => G + 0.045, vScale: 2.4, uvAcross: 1.2, name: 'sapporo-plaza-curve-band-blue-outer' });
+      addRibbon(scene, { material: inlayMat, points: arcPts(arcCx, arcCz, 50.2, 147, 33, 34), halfW: 0.5, y: () => G + 0.043, vScale: 2.4, uvAcross: 1.0, name: 'sapporo-plaza-curve-band-stone-mid' });
+      addRibbon(scene, { material: blueBandMat, points: arcPts(arcCx, arcCz, 45.6, 146, 34, 32), halfW: 0.95, y: () => G + 0.041, vScale: 2.4, uvAcross: 1.2, name: 'sapporo-plaza-curve-band-blue-inner' });
+      addRibbon(scene, { material: inlayMat, points: arcPts(arcCx, arcCz, 41.0, 128, 56, 26), halfW: 0.45, y: () => G + 0.043, vScale: 2.4, uvAcross: 1.0, name: 'sapporo-plaza-curve-band-stone-inner' });
+      // 曲線帯に沿う控えめな金色の灯り
+      for (let i = 0; i <= 16; i++) {
+        const a = ((150 - (120 * i) / 16) * Math.PI) / 180;
+        const bx = arcCx + 55.0 * Math.cos(a);
+        const bz = arcCz - 55.0 * Math.sin(a);
+        ctx.addGold(bx, G + 0.18, bz);
+        if (i % 4 === 0) ctx.addSparkle(bx, G + 0.22, bz);
+      }
+      // 低いレンガ花壇（既存の addBed を再利用。当たり判定は sapporo-garden-bed）
+      addBed(478.0, 402.5, 3.4, 1.15, 0.06, 8161, { flowerCount: 10 });
+      addBed(504.5, 401.3, 3.0, 1.1, -0.04, 8162, { flowerCount: 9 });
+      addBed(535.0, 459.0, 4.0, 1.5, Math.PI / 2, 8163, { treeHeight: 5.6, treeLights: 64, leafScale: 0.66, flowerCount: 8 });
+      // ベンチ 2 台（広場の北〜東寄り。既存順路から離す）
+      props.addBench(487.0, 421.5, 0.15, G);
+      collision.addBoxCenter(487.0, 421.5, 1.5, 1.5, 'sapporo-plaza-bench');
+      props.addBench(520.8, 431.0, -0.25, G);
+      collision.addBoxCenter(520.8, 431.0, 1.5, 1.5, 'sapporo-plaza-bench');
+    }
+
+    // ---- R8.44 (C-04): 本社北西正面のエントランス（白い半円キャノピー・ガラス開口・植栽帯・車止め） ----
+    {
+      const hp0 = SAPPORO_HQ_POLY[0];
+      const hp1 = SAPPORO_HQ_POLY[1];
+      const hdx = hp1.x - hp0.x;
+      const hdz = hp1.z - hp0.z;
+      const hlen = Math.hypot(hdx, hdz);
+      const htx = hdx / hlen;
+      const htz = hdz / hlen;
+      const hnx = htz; // 北西（外向き）
+      const hnz = -htx;
+      const hFaceRot = -Math.atan2(htz, htx);
+      const hSignRot = Math.atan2(hnx, hnz);
+      const hqAt = (d: number, out: number, y: number): { x: number; y: number; z: number } => ({
+        x: hp0.x + htx * d + hnx * out,
+        y,
+        z: hp0.z + htz * d + hnz * out,
+      });
+      const hqGlassMat = sharedMat('sapporoHqEntranceGlass', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#82aabf', roughness: 0.08, metalness: 0.34, transparent: true, opacity: 0.36, depthWrite: false,
+          side: THREE.DoubleSide, emissive: '#2c4a58', emissiveIntensity: 0.55, envMap: tex.nightEnv, envMapIntensity: 1.1,
+        }),
+      ) as THREE.Material;
+      const hqCanopyMat = sharedMat('sapporoHqCanopyWhite', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#e9e5da', roughness: 0.44, metalness: 0.14, emissive: '#5c574a', emissiveIntensity: 0.4, envMap: tex.nightEnv, envMapIntensity: 0.35,
+        }),
+      ) as THREE.Material;
+      const dC = 11.0;
+      // 1. ガラス張りの開口（暖色のロビー背景＋青灰のガラス面）と暗色の枠・真鍮の取っ手
+      {
+        const lb = hqAt(dC, 0.05, G + 2.52);
+        addPlane(scene, mats.shop_lumi, 6.1, 4.35, lb.x, G + 2.52, lb.z, hSignRot, 0, 'sapporo-hq-entrance-lobby');
+        const gl = hqAt(dC, 0.14, G + 2.52);
+        addPlane(scene, hqGlassMat, 6.2, 4.4, gl.x, G + 2.52, gl.z, hSignRot, 0, 'sapporo-hq-entrance-glass');
+      }
+      const darkItems: InstanceItem[] = [];
+      const brassItems: InstanceItem[] = [];
+      const brickItems: InstanceItem[] = [];
+      const creamItems: InstanceItem[] = [];
+      const hedgeItems: InstanceItem[] = [];
+      const snowItems: InstanceItem[] = [];
+      const glowItems: InstanceItem[] = [];
+      const hqPush = (arr: InstanceItem[], d: number, out: number, y: number, sx: number, sy: number, sz: number, rotY = hFaceRot): void => {
+        const q = hqAt(d, out, y);
+        arr.push({ x: q.x, y, z: q.z, sx, sy, sz, rotY });
+      };
+      for (const d of [7.85, 9.0, 10.1, 11.0, 11.9, 13.0, 14.15]) {
+        hqPush(darkItems, d, 0.16, G + 2.55, 0.14, 4.6, 0.16);
+      }
+      for (const yy of [G + 0.24, G + 3.35, G + 4.78]) hqPush(darkItems, dC, 0.16, yy, 6.5, 0.13, 0.17);
+      for (const d of [10.1, 11.0, 11.9]) {
+        hqPush(darkItems, d, 0.19, G + 0.42, 0.86, 0.28, 0.08);
+        hqPush(darkItems, d, 0.19, G + 4.1, 0.86, 0.12, 0.08);
+      }
+      for (const d of [10.55, 11.45]) hqPush(brassItems, d, 0.22, G + 1.6, 0.055, 1.05, 0.08);
+      // 入口の低い石の踏み台
+      hqPush(creamItems, dC, 1.05, G + 0.07, 6.9, 0.14, 1.1);
+      hqPush(creamItems, dC, 1.95, G + 0.035, 7.5, 0.07, 0.8);
+      // 2. 大きな赤レンガの入口柱 2 本（台座・クリーム石の笠・当たり判定）
+      for (const d of [7.15, 14.85]) {
+        const q = hqAt(d, 0.45, 0);
+        hqPush(brickItems, d, 0.45, G + 2.95, 0.98, 5.9, 0.88);
+        hqPush(creamItems, d, 0.47, G + 0.22, 1.14, 0.44, 1.04);
+        hqPush(creamItems, d, 0.47, G + 5.96, 1.16, 0.26, 1.06);
+        collision.addBoxCenter(q.x, q.z, 1.12, 1.12, 'sapporo-hq-entrance-pier');
+      }
+      // 3. 白い半円キャノピー（壁面に沿う半円盤・半径4.25m・厚さ0.28m）
+      {
+        const cp = hqAt(dC, 0.06, G + 5.2);
+        const canopy = new THREE.Mesh(new THREE.CylinderGeometry(4.25, 4.25, 0.28, 28, 1, false, 0, Math.PI), hqCanopyMat);
+        canopy.position.set(cp.x, G + 5.2, cp.z);
+        canopy.rotation.y = Math.atan2(-hnz, hnx);
+        canopy.name = 'sapporo-hq-semicircle-canopy';
+        scene.add(canopy);
+        // キャノピー裏の同心の半円の発光ラインとダウンライト
+        for (const rr of [2.35, 3.55]) {
+          const pts: Vec2[] = [];
+          for (let i = 0; i <= 22; i++) {
+            const ph = ((-72 + (144 * i) / 22) * Math.PI) / 180;
+            pts.push({
+              x: cp.x + hnx * rr * Math.cos(ph) + htx * rr * Math.sin(ph),
+              z: cp.z + hnz * rr * Math.cos(ph) + htz * rr * Math.sin(ph),
+            });
+          }
+          addRibbon(scene, { material: mats.glowWarm, points: pts, halfW: 0.07, y: () => G + 5.0, vScale: 4, name: 'sapporo-hq-canopy-light-ring' });
+        }
+        for (let i = 0; i < 9; i++) {
+          const ph = ((-64 + (128 * i) / 8) * Math.PI) / 180;
+          const lx = cp.x + hnx * 2.95 * Math.cos(ph) + htx * 2.95 * Math.sin(ph);
+          const lz = cp.z + hnz * 2.95 * Math.cos(ph) + htz * 2.95 * Math.sin(ph);
+          glowItems.push({ x: lx, y: G + 5.02, z: lz, sx: 0.2, sy: 0.06, sz: 0.2, rotY: hFaceRot });
+          ctx.addSparkle(lx, G + 5.0, lz);
+        }
+      }
+      // 4. 入口の両脇の低い植栽帯（レンガの段＋クリーム石の笠＋生け垣＋雪）
+      const hqPlanters: [number, number][] = [[2.0, 5.9], [16.1, 20.0]];
+      for (const [d0, d1] of hqPlanters) {
+        const w = d1 - d0;
+        const dc = (d0 + d1) / 2;
+        hqPush(brickItems, dc, 0.95, G + 0.28, w, 0.56, 1.1);
+        hqPush(creamItems, dc, 0.95, G + 0.61, w + 0.12, 0.1, 1.22);
+        const n = Math.max(2, Math.round(w / 0.85));
+        for (let k = 0; k < n; k++) {
+          const dd = d0 + (w * (k + 0.5)) / n;
+          hqPush(hedgeItems, dd, 0.95, G + 0.92, 0.72, 0.52, 0.86, hFaceRot + (k % 2 ? 0.25 : -0.25));
+          if (k % 2 === 0) ctx.addSparkle(hqAt(dd, 1.0, G + 1.24).x, G + 1.24, hqAt(dd, 1.0, G + 1.24).z);
+        }
+        for (let k = 0; k < 3; k++) {
+          const dd = d0 + (w * (k + 0.5)) / 3;
+          const sp = hqAt(dd, 0.95, G + 1.2);
+          snowItems.push({ x: sp.x, y: G + 1.2, z: sp.z, sx: 0.66, sy: 0.1, sz: 0.78, rotY: hFaceRot });
+        }
+        collision.addPolygon(
+          [hqAt(d0, 0.35, 0), hqAt(d1, 0.35, 0), hqAt(d1, 1.55, 0), hqAt(d0, 1.55, 0)],
+          'sapporo-hq-planter',
+          true,
+        );
+      }
+      // 5. 車止め（半円キャノピーの前の弧上に4本）
+      const bollardItems: InstanceItem[] = [];
+      const bollardCapItems: InstanceItem[] = [];
+      const bC = hqAt(dC, 0.05, 0);
+      for (const deg of [-48, -16, 16, 48]) {
+        const ph = (deg * Math.PI) / 180;
+        const bx = bC.x + hnx * 5.1 * Math.cos(ph) + htx * 5.1 * Math.sin(ph);
+        const bz = bC.z + hnz * 5.1 * Math.cos(ph) + htz * 5.1 * Math.sin(ph);
+        bollardItems.push({ x: bx, y: G + 0.41, z: bz, sx: 0.34, sy: 0.82, sz: 0.34 });
+        bollardCapItems.push({ x: bx, y: G + 0.85, z: bz, sx: 0.42, sy: 0.09, sz: 0.42 });
+        collision.addBoxCenter(bx, bz, 0.4, 0.4, 'sapporo-hq-bollard');
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, darkItems, 'sapporo-hq-entry-dark');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalBrass, brassItems, 'sapporo-hq-entry-brass');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.brick, brickItems, 'sapporo-hq-entry-brick');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, creamItems, 'sapporo-hq-entry-cream');
+      addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, hedgeItems, 'sapporo-hq-entry-hedge');
+      addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'sapporo-hq-entry-snow');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWarm, glowItems, 'sapporo-hq-canopy-downlights');
+      addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 14), mats.stoneDark, bollardItems, 'sapporo-hq-bollards');
+      addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 14), mats.metalBrass, bollardCapItems, 'sapporo-hq-bollard-caps');
+    }
+
   }
 
   // ============================================================
@@ -2494,6 +2678,61 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     const crownMat = makeFacadeMat(tex.towerFacade, { tint: '#f4f8ff' });
     addFacadeBlock(scene, { cx: TOWER.cx, cz: TOWER.cz, sx: TOWER.size - 6, sz: TOWER.size - 6, y0: topY, y1: topY + 5.0, rotY: TOWER.rotY, material: crownMat, uvScale: [2, 0.5], name: 'tower-crown' });
     addBlock(scene, { cx: TOWER.cx, cz: TOWER.cz, sx: TOWER.size - 16, sz: TOWER.size - 16, y0: topY + 5.0, y1: topY + 8.4, rotY: TOWER.rotY, material: mats.roofDark, name: 'tower-crown-top' });
+    // R8.44 (G-06): タワー高層部のさりげないディテール（機械階のルーバー帯・上層の縦フィン・クラウンのフィンと光の縁）
+    {
+      const tCos = Math.cos(TOWER.rotY);
+      const tSin = Math.sin(TOWER.rotY);
+      const tLocal = (lx: number, lz: number): { x: number; z: number } => ({ x: TOWER.cx + lx * tCos + lz * tSin, z: TOWER.cz - lx * tSin + lz * tCos });
+      const bandItems: InstanceItem[] = [];
+      const bandGlow: InstanceItem[] = [];
+      const half = TOWER.size / 2 + 0.22;
+      for (const yy of [G + 68.0, G + 114.0, G + 150.0]) {
+        for (const sgn of [-1, 1]) {
+          const fz = tLocal(0, sgn * half);
+          bandItems.push({ x: fz.x, y: yy, z: fz.z, sx: TOWER.size * 0.86, sy: 1.7, sz: 0.46, rotY: TOWER.rotY });
+          bandGlow.push({ x: fz.x, y: yy - 0.92, z: fz.z, sx: TOWER.size * 0.8, sy: 0.08, sz: 0.5, rotY: TOWER.rotY });
+          const fx = tLocal(sgn * half, 0);
+          bandItems.push({ x: fx.x, y: yy, z: fx.z, sx: 0.46, sy: 1.7, sz: TOWER.size * 0.86, rotY: TOWER.rotY });
+          bandGlow.push({ x: fx.x, y: yy - 0.92, z: fx.z, sx: 0.5, sy: 0.08, sz: TOWER.size * 0.8, rotY: TOWER.rotY });
+        }
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, bandItems, 'tower-mech-louver-bands');
+      // 上層の縦フィン（16本）とクラウンのフィン（8本）
+      const upperFinItems: InstanceItem[] = [];
+      const finY0 = G + 126.0;
+      const finY1 = topY - 0.6;
+      const finOff = TOWER.size / 2 + 0.24;
+      for (const u of [-10.5, -3.5, 3.5, 10.5]) {
+        for (const sgn of [-1, 1]) {
+          const fz = tLocal(u, sgn * finOff);
+          upperFinItems.push({ x: fz.x, y: (finY0 + finY1) / 2, z: fz.z, sx: 0.5, sy: finY1 - finY0, sz: 0.72, rotY: TOWER.rotY });
+          const fx = tLocal(sgn * finOff, u);
+          upperFinItems.push({ x: fx.x, y: (finY0 + finY1) / 2, z: fx.z, sx: 0.72, sy: finY1 - finY0, sz: 0.5, rotY: TOWER.rotY });
+        }
+      }
+      const crownHalf = (TOWER.size - 16) / 2;
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const q = tLocal(sx * crownHalf, sz * crownHalf);
+          upperFinItems.push({ x: q.x, y: topY + 5.0 + 2.1, z: q.z, sx: 0.55, sy: 4.2, sz: 0.55, rotY: TOWER.rotY });
+        }
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), finMat, upperFinItems, 'tower-upper-fins');
+      // クラウン下端の光の縁と金色の粒
+      for (const sgn of [-1, 1]) {
+        const fz = tLocal(0, sgn * (TOWER.size / 2 - 2.7));
+        bandGlow.push({ x: fz.x, y: topY + 4.95, z: fz.z, sx: TOWER.size - 7.2, sy: 0.08, sz: 0.3, rotY: TOWER.rotY });
+        const fx = tLocal(sgn * (TOWER.size / 2 - 2.7), 0);
+        bandGlow.push({ x: fx.x, y: topY + 4.95, z: fx.z, sx: 0.3, sy: 0.08, sz: TOWER.size - 7.2, rotY: TOWER.rotY });
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWarm, bandGlow, 'tower-mech-band-glow');
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const q = tLocal(Math.cos(a) * (TOWER.size - 6.5), Math.sin(a) * (TOWER.size - 6.5));
+        ctx.addGold(q.x, topY + 5.12, q.z);
+        if (i % 4 === 0) ctx.addSparkle(q.x, topY + 5.16, q.z);
+      }
+    }
     // アンテナと赤い航空灯
     const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.5, 16.0, 8), mats.metalLight);
     antenna.position.set(TOWER.cx, topY + 8.4 + 8.0, TOWER.cz);
