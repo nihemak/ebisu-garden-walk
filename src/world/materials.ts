@@ -533,6 +533,10 @@ export function createWorldTextures(): WorldTextures {
     // R8.13: サッポロ本社の屋上に載せる創作サイン（実在ロゴ・実在社名は使わない）
     gardenBrewery: { text: 'GARDEN BREWERY', sub: 'ビールと庭の博物館', bg: '#2a1a14', fg: '#ffe6bc', accent: '#d7a463', w: 1024, h: 192, font: "700 64px Georgia, 'Times New Roman', serif" },
     towerLobby: { text: 'TOWER LOBBY', sub: 'タワー1階', bg: '#1d232c', fg: '#f2ead9', accent: '#cbb78d' },
+    // R8.38: タワーオフィス入口と案内板の創作サイン（実在施設名は使わない）
+    towerEntrance: { text: 'GARDEN TOWER', sub: 'タワー オフィス入口', bg: '#181b1f', fg: '#f6efe0', accent: '#d3b47c' },
+    towerDirectory: { text: 'TOWER DIRECTORY', sub: 'タワー1階 案内板', bg: '#13211f', fg: '#eaf6f2', accent: '#8fd2c2' },
+    towerService: { text: 'SERVICE & LOADING', sub: '搬入・駐車場 入口', bg: '#262522', fg: '#f2efe4', accent: '#d8b06a' },
     platanus: { text: 'PLATANUS STREET', sub: 'プラタナス通り', bg: '#1b1410', fg: '#ffe8c2', accent: '#e0b572' },
     chateauPlaza: { text: 'CHATEAU PLAZA', sub: 'シャトー広場', bg: '#2a2118', fg: '#fff1d6', accent: '#e6c58d' },
     chateau: { text: 'LE CHATEAU', sub: 'フランス風レストラン', bg: '#1d1410', fg: '#fff2dc', accent: '#e8c491' },

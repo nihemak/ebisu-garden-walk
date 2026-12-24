@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldContext } from './context';
-import { addBox, addInstances, addPlane, addRibbon, addSign, type InstanceItem } from './helpers';
+import { addBox, addInstances, addPlane, addRibbon, addSign, QuadBatch, type InstanceItem } from './helpers';
 import {
   B1_Y,
   BLUE_NOTE_POLY,
@@ -12,6 +12,7 @@ import {
   SAPPO_SQUARE,
   SAPPORO_HQ_POLY,
   TOWER,
+  TOWER_GROUND_POLY,
   TOWER_SOLID_POLY,
   pointInPolygon,
   type Vec2,
@@ -2392,10 +2393,12 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
   // ============================================================
   {
     // 基壇（ロビーをえぐった多角形を押し出す）
+    // R8.38: 地上階（G〜G+6.2m）は南西辺を 4.8m 奥へずらした TOWER_GROUND_POLY にして、
+    // 深いアーケード（西〜南の通り抜け動線）を彫り込む。上層（G+6.2〜22m）は従来の外形のまま。
     const podiumSide = makeFacadeMat(tex.glassFacade, { tint: '#ffeed8' });
     addPrism(scene, {
       pts: TOWER_SOLID_POLY,
-      y0: G,
+      y0: G + 6.2,
       y1: G + 22.0,
       side: podiumSide,
       top: mats.roofDark,
@@ -2403,7 +2406,53 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       uvScale: [1.5, 1.4],
       name: 'tower-podium',
     });
-    addPolygonColliders(collision, TOWER_SOLID_POLY, 'tower-podium');
+    addPrism(scene, {
+      pts: TOWER_GROUND_POLY,
+      y0: G,
+      y1: G + 6.2,
+      side: podiumSide,
+      top: mats.roofDark,
+      topCap: false,
+      uScale: 22,
+      uvScale: [1.5, 0.42],
+      name: 'tower-podium-ground',
+    });
+    addPolygonColliders(collision, TOWER_GROUND_POLY, 'tower-podium');
+    // R8.38: 追加装飾は材質ごとに 1 つのインスタンスメッシュへまとめる（低画質のコール節約）
+    const r838Granite: InstanceItem[] = [];
+    const r838Dark: InstanceItem[] = [];
+    const r838Glass: InstanceItem[] = [];
+    const r838Glow: InstanceItem[] = [];
+    const r838Cream: InstanceItem[] = [];
+    const r838GlassMat = sharedMat('towerR838Glass', () =>
+      new THREE.MeshStandardMaterial({
+        color: '#d6e9f2', roughness: 0.06, metalness: 0.12, transparent: true, opacity: 0.17,
+        depthWrite: false, side: THREE.DoubleSide, emissive: '#7e9bb0', emissiveIntensity: 0.4,
+        envMap: tex.nightEnv, envMapIntensity: 0.65,
+      }),
+    ) as THREE.Material;
+    const r838SoffitMat = sharedMat('towerR838Soffit', () =>
+      new THREE.MeshStandardMaterial({
+        color: '#25201c', roughness: 0.68, metalness: 0.22, emissive: '#2c2218', emissiveIntensity: 0.34,
+      }),
+    ) as THREE.Material;
+    const r838SoilMat = sharedMat('towerR838Soil', () =>
+      new THREE.MeshStandardMaterial({ color: '#3a2a1e', roughness: 0.95, metalness: 0.02, emissive: '#1b120c', emissiveIntensity: 0.25 }),
+    ) as THREE.Material;
+    // ロビーと南西アーケードで共有する斜め市松床マテリアル
+    const r838CheckerTex = tex.checkerTile.clone();
+    r838CheckerTex.wrapS = THREE.RepeatWrapping;
+    r838CheckerTex.wrapT = THREE.RepeatWrapping;
+    r838CheckerTex.center.set(0.5, 0.5);
+    r838CheckerTex.rotation = Math.PI / 4;
+    r838CheckerTex.repeat.set(6, 6);
+    r838CheckerTex.needsUpdate = true;
+    const lobbyCheckerMat = sharedMat('towerLobbyCheckerFloor', () =>
+      new THREE.MeshStandardMaterial({
+        map: r838CheckerTex, color: '#f4f2ec', roughness: 0.42, metalness: 0.12,
+        emissive: '#2e2a24', emissiveIntensity: 0.2, envMap: tex.nightEnv, envMapIntensity: 0.3,
+      }),
+    ) as THREE.Material;
     // 基壇の屋上テラス（植栽・照明・パーゴラ）
     {
       for (const [x, z] of [
@@ -2475,21 +2524,8 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       }),
     ) as THREE.Material;
     const darkMetal = mats.metalDark;
-    // 床: 白黒の斜め市松（R8.18 の checkerTile を複製して回転・高密度化）
-    {
-      const texFloor = tex.checkerTile.clone();
-      texFloor.wrapS = THREE.RepeatWrapping;
-      texFloor.wrapT = THREE.RepeatWrapping;
-      texFloor.center.set(0.5, 0.5);
-      texFloor.rotation = Math.PI / 4;
-      texFloor.repeat.set(6, 6);
-      texFloor.needsUpdate = true;
-      const floorMat = sharedMat('towerLobbyCheckerFloor', () => new THREE.MeshStandardMaterial({
-        map: texFloor, color: '#f4f2ec', roughness: 0.42, metalness: 0.12,
-        emissive: '#2e2a24', emissiveIntensity: 0.2, envMap: tex.nightEnv, envMapIntensity: 0.3,
-      })) as THREE.Material;
-      addPlane(scene, floorMat, lx1 - lx0 + 0.2, lz1 - lz0 + 0.2, midX, G + 0.03, midZ, 0, -Math.PI / 2, 'tower-lobby-floor');
-    }
+    // 床: 白黒の斜め市松（R8.18 の checkerTile を複製して回転・高密度化。R8.38 でロビー外アーケードと共有）
+    addPlane(scene, lobbyCheckerMat, lx1 - lx0 + 0.2, lz1 - lz0 + 0.2, midX, G + 0.03, midZ, 0, -Math.PI / 2, 'tower-lobby-floor');
     // 天井: 白い明るい格子状スカイライトとクリーム石の縁
     addPlane(scene, mats.lobbySkylight, lx1 - lx0 + 0.4, lz1 - lz0 + 0.4, midX, lobbyCeil, midZ, 0, Math.PI / 2, 'tower-lobby-skylight');
     for (const [cx, cz, sx, sz] of [
@@ -2706,7 +2742,8 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       };
 
       // 南西側（プロムナード・タワー西側から見える辺）、南東側（ガーデンホール側）、南側の切欠き
-      addOuterEdge({ x: 385.2, z: 626.2 }, { x: 335.1, z: 576.7 }, { cols: [0.12, 0.36, 0.6, 0.84], pilasters: [0.06, 0.2, 0.34, 0.66, 0.8, 0.94], mosaicScale: 10 });
+      // R8.38: 南西アーケードの柱を 4 本から 8 本へ増やし、奥行き 4.7m の柱廊に見合うリズムにする
+      addOuterEdge({ x: 385.2, z: 626.2 }, { x: 335.1, z: 576.7 }, { cols: [0.10, 0.22, 0.36, 0.48, 0.60, 0.72, 0.84, 0.94], pilasters: [0.06, 0.2, 0.34, 0.66, 0.8, 0.94], mosaicScale: 10 });
       addOuterEdge({ x: 443.1, z: 609.7 }, { x: 394.5, z: 656.0 }, { cols: [0.12, 0.36, 0.6, 0.84], pilasters: [0.06, 0.2, 0.34, 0.48, 0.62, 0.76, 0.9], mosaicScale: 9 });
       addOuterEdge({ x: 394.5, z: 656.0 }, { x: 374.8, z: 636.6 }, { cols: [0.3, 0.72], pilasters: [0.1, 0.36, 0.62, 0.88], mosaicScale: 4 });
       // 既存の北西コロネードの上にも水平帯とピラスターを重ね、基壇全体の階層をそろえる
@@ -3194,6 +3231,641 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     llOutside.position.set(353.0, G + 5.0, 524.5);
     scene.add(llOutside);
     ctx.addPointLight(llOutside, 85, 55);
+
+    // ============================================================
+    // R8.38: ロビー入口のガラス扉・内側ロッジア（G-04/G-07）／南西アーケードの通り抜け（G-02/G-08/D-04）／
+    // 東コーナーと南東の屋外入口・搬入口（G-03/G-08）
+    // ============================================================
+    {
+      const r838Concrete: InstanceItem[] = [];
+      const r838Brick: InstanceItem[] = [];
+      const r838Soil: InstanceItem[] = [];
+      const r838Soffit: InstanceItem[] = [];
+      const r838Shop: InstanceItem[] = [];
+      const r838CanopyBatch = new QuadBatch();
+      const r838CanopyMat = sharedMat('towerR838Canopy', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#2c2f35', roughness: 0.42, metalness: 0.62, emissive: '#191b1f', emissiveIntensity: 0.42,
+          side: THREE.DoubleSide, envMap: tex.nightEnv, envMapIntensity: 0.5,
+        }),
+      ) as THREE.Material;
+      const addAngularCanopy = (
+        center: { x: number; z: number },
+        tx: number,
+        tz: number,
+        nx: number,
+        nz: number,
+        halfW: number,
+        outBack: number,
+        outFront: number,
+        yBack: number,
+        yFront: number,
+        thick: number,
+      ): void => {
+        const pt = (u: number, v: number, yy: number): [number, number, number] => [center.x + tx * u + nx * v, yy, center.z + tz * u + nz * v];
+        const fw = halfW * 0.82;
+        const A = pt(-halfW, outBack, yBack);
+        const B = pt(halfW, outBack, yBack);
+        const C = pt(fw, outFront, yFront);
+        const D = pt(-fw, outFront, yFront);
+        const A2 = pt(-halfW, outBack, yBack - thick);
+        const B2 = pt(halfW, outBack, yBack - thick);
+        const C2 = pt(fw, outFront, yFront - thick);
+        const D2 = pt(-fw, outFront, yFront - thick);
+        r838CanopyBatch.quad(A, B, C, D);
+        r838CanopyBatch.quad(A2, D2, C2, B2);
+        r838CanopyBatch.quad(D, C, C2, D2);
+        r838CanopyBatch.quad(A, D, D2, A2);
+        r838CanopyBatch.quad(B, B2, C2, C);
+        r838CanopyBatch.quad(A, A2, B2, B);
+      };
+      const pushCir = (arr: InstanceItem[], x: number, y: number, z: number, r: number, sy: number): void => {
+        arr.push({ x, y, z, sx: r, sy, sz: r });
+      };
+
+      // ---- 1. ロビー入口（北西の間口）のガラスカーテンウォールと自動ドア（G-07）----
+      {
+        const mA = { x: lx0, z: 532.0 };
+        const mB = { x: 360.0, z: lz0 };
+        const mdx = mB.x - mA.x;
+        const mdz = mB.z - mA.z;
+        const mLen = Math.hypot(mdx, mdz);
+        const mtx = mdx / mLen;
+        const mtz = mdz / mLen;
+        const mOutX = mtz;
+        const mOutZ = -mtx; // 北西（外側）向き
+        const mRot = -Math.atan2(mtz, mtx);
+        const mP = (s: number, out: number): { x: number; z: number } => ({ x: mA.x + mtx * s + mOutX * out, z: mA.z + mtz * s + mOutZ * out });
+        const bay = mLen / 4;
+        const glassBottom = G + 0.12;
+        const glassTop = G + 4.5;
+        const glassH = glassTop - glassBottom;
+        const glassCy = (glassBottom + glassTop) / 2;
+        const openBays = new Set([1, 3]);
+        // 通路上の交点: 入口側 s≈5.46（bay1 の開口 3.70〜6.60）、退出側 s≈11.57〜11.88（bay3 の開口 10.44〜13.76）
+        // 退出側は角 B=(360,522) の既存壁コライダーに飲み込まれないよう、角の付柱際まで大きく開ける。
+        const openSpans: Record<number, [number, number]> = { 1: [3.7, 6.6], 3: [10.44, mLen - 0.03] };
+        for (let i = 0; i < 4; i++) {
+          const s0 = i * bay;
+          const s1 = (i + 1) * bay;
+          const sc = (s0 + s1) / 2;
+          const ac = mP(sc, -0.02);
+          if (!openBays.has(i)) {
+            const w = bay - 0.18;
+            r838Glass.push({ x: ac.x, y: glassCy, z: ac.z, sx: w, sy: glassH, sz: 0.045, rotY: mRot });
+            // 中央の縦框・蹴上げ板・取っ手
+            r838Dark.push({ x: ac.x, y: glassCy, z: ac.z, sx: 0.07, sy: glassH, sz: 0.1, rotY: mRot });
+            const kick = mP(sc, -0.05);
+            r838Dark.push({ x: kick.x, y: G + 0.28, z: kick.z, sx: w, sy: 0.28, sz: 0.06, rotY: mRot });
+            for (const side of [-1, 1]) {
+              const hnd = mP(sc + side * 0.16, 0.03);
+              r838Dark.push({ x: hnd.x, y: G + 1.65, z: hnd.z, sx: 0.045, sy: 0.85, sz: 0.06, rotY: mRot });
+            }
+          } else {
+            const [os0, os1] = openSpans[i];
+            const oc = (os0 + os1) / 2;
+            // 開口脇の固定ガラス（袖ガラス）
+            for (const [a, b] of [[s0 + 0.07, os0 - 0.08], [os1 + 0.08, s1 - 0.07]] as [number, number][]) {
+              const sw = b - a;
+              if (sw > 0.05) {
+                const p = mP((a + b) / 2, -0.02);
+                r838Glass.push({ x: p.x, y: glassCy, z: p.z, sx: sw, sy: glassH, sz: 0.045, rotY: mRot });
+              }
+            }
+            // 自動ドアの扉枠・敷居・センサー
+            for (const sj of [os0, os1]) {
+              const p = mP(sj, -0.02);
+              r838Dark.push({ x: p.x, y: glassCy + 0.04, z: p.z, sx: 0.13, sy: glassH + 0.18, sz: 0.17, rotY: mRot });
+            }
+            const trk = mP(oc, 0.0);
+            r838Dark.push({ x: trk.x, y: G + 0.055, z: trk.z, sx: os1 - os0, sy: 0.045, sz: 0.2, rotY: mRot });
+            const sen = mP(oc, -0.09);
+            r838Dark.push({ x: sen.x, y: G + 4.44, z: sen.z, sx: 0.6, sy: 0.1, sz: 0.16, rotY: mRot });
+            const led = mP(oc, -0.02);
+            r838Glow.push({ x: led.x, y: G + 4.37, z: led.z, sx: 0.26, sy: 0.05, sz: 0.05, rotY: mRot });
+          }
+        }
+        // 間口を横切るヘッダー・格子ルーバー・方立・幕板
+        const hc = mP(mLen / 2, 0.0);
+        r838Dark.push({ x: hc.x, y: G + 4.68, z: hc.z, sx: mLen + 0.16, sy: 0.34, sz: 0.2, rotY: mRot });
+        r838Dark.push({ x: hc.x, y: G + 2.86, z: hc.z, sx: mLen, sy: 0.055, sz: 0.08, rotY: mRot });
+        for (let k = 0; k < 5; k++) {
+          r838Dark.push({ x: hc.x, y: G + 4.96 + k * 0.17, z: hc.z, sx: mLen - 0.16, sy: 0.075, sz: 0.13, rotY: mRot });
+        }
+        for (let i = 0; i <= 4; i++) {
+          const p = mP(i * bay, -0.03);
+          r838Dark.push({ x: p.x, y: glassCy + 0.04, z: p.z, sx: 0.14, sy: glassH + 0.2, sz: 0.15, rotY: mRot });
+        }
+        // 間口両端のピンク花崗岩の付柱とクリーム石の台座・柱頭
+        for (const s of [0, mLen]) {
+          const p = mP(s, -0.04);
+          r838Granite.push({ x: p.x, y: G + 2.46, z: p.z, sx: 0.5, sy: 4.85, sz: 0.5, rotY: mRot });
+          r838Cream.push({ x: p.x, y: G + 0.16, z: p.z, sx: 0.64, sy: 0.32, sz: 0.64, rotY: mRot });
+          r838Cream.push({ x: p.x, y: G + 4.82, z: p.z, sx: 0.64, sy: 0.26, sz: 0.64, rotY: mRot });
+        }
+        // ガラス面の当たり判定（通路の 2 つの開口だけ開ける）
+        const solidSpans: [number, number][] = [
+          [0, openSpans[1][0]],
+          [openSpans[1][1], openSpans[3][0]],
+          [openSpans[3][1], mLen],
+        ];
+        for (const [a, b] of solidSpans) {
+          if (b - a < 0.06) continue;
+          const pa = mP(a, 0);
+          const pb = mP(b, 0);
+          collision.addWall(pa.x, pa.z, pb.x, pb.z, 'tower-lobby-glass-front');
+        }
+      }
+
+      // ---- 2. ロビー内部の奥行き・ルーバー扉・案内板・内側ロッジア（G-04）----
+      {
+        // 南壁中央の暗色ルーバー／ガレージ扉ベイ
+        const shCx = (lx0 + lx1) / 2 + 0.35;
+        const shW = 4.2;
+        const shZ = lz1 - 0.34;
+        for (let k = 0; k < 12; k++) {
+          r838Dark.push({ x: shCx, y: G + 0.3 + k * 0.24, z: shZ, sx: shW, sy: 0.13, sz: 0.1 });
+        }
+        for (const off of [-shW / 2 - 0.15, shW / 2 + 0.15]) {
+          r838Cream.push({ x: shCx + off, y: G + 1.74, z: shZ - 0.02, sx: 0.28, sy: 3.4, sz: 0.22 });
+        }
+        r838Cream.push({ x: shCx, y: G + 3.3, z: shZ - 0.02, sx: shW + 0.62, sy: 0.3, sz: 0.26 });
+        r838Glow.push({ x: shCx, y: G + 3.12, z: shZ - 0.08, sx: shW, sy: 0.06, sz: 0.07 });
+        // 北壁西寄りの細いルーバー板
+        for (let k = 0; k < 8; k++) {
+          r838Dark.push({ x: 360.95, y: G + 0.55 + k * 0.22, z: lz0 + 0.32, sx: 0.86, sy: 0.11, sz: 0.09 });
+        }
+        // 案内板（自立式・創作サイン）と当たり判定
+        {
+          const bx = 358.0;
+          const bz = 542.4;
+          const bRot = Math.atan2(355.2 - bx, 527.0 - bz);
+          r838Granite.push({ x: bx, y: G + 0.16, z: bz, sx: 0.9, sy: 0.32, sz: 0.55, rotY: bRot });
+          r838Dark.push({ x: bx, y: G + 1.36, z: bz, sx: 1.5, sy: 2.05, sz: 0.14, rotY: bRot });
+          r838Cream.push({ x: bx, y: G + 2.43, z: bz, sx: 1.6, sy: 0.11, sz: 0.22, rotY: bRot });
+          const nX = Math.sin(bRot);
+          const nZ = Math.cos(bRot);
+          r838Cream.push({ x: bx + nX * 0.08, y: G + 1.42, z: bz + nZ * 0.08, sx: 0.86, sy: 0.62, sz: 0.02, rotY: bRot });
+          r838Cream.push({ x: bx + nX * 0.08, y: G + 0.76, z: bz + nZ * 0.08, sx: 0.86, sy: 0.42, sz: 0.02, rotY: bRot });
+          addGardenSign(ctx, 'towerDirectory', 1.28, 0.34, bx + nX * 0.1, G + 2.18, bz + nZ * 0.1, bRot);
+          collision.addBoxCenter(bx, bz, 1.0, 0.75, 'lobby-directory');
+          ctx.addSparkle(bx, G + 2.52, bz);
+        }
+        // 入口から 5.2m 奥の柱列（内側ロッジア）と梁・発光ライン
+        {
+          const mA2 = { x: lx0, z: 532.0 };
+          const mB2 = { x: 360.0, z: lz0 };
+          const ddx = mB2.x - mA2.x;
+          const ddz = mB2.z - mA2.z;
+          const dl = Math.hypot(ddx, ddz);
+          const dtx = ddx / dl;
+          const dtz = ddz / dl;
+          const dOutX = dtz;
+          const dOutZ = -dtx;
+          const dRot = -Math.atan2(dtz, dtx);
+          const dP = (s: number, out: number): { x: number; z: number } => ({ x: mA2.x + dtx * s + dOutX * out, z: mA2.z + dtz * s + dOutZ * out });
+          for (const s of [1.2, 3.8, 7.6, 11.4]) {
+            const p = dP(s, -5.2);
+            r838Granite.push({ x: p.x, y: (G + 0.02 + lobbyCeil - 0.08) / 2, z: p.z, sx: 0.66, sy: lobbyCeil - 0.1 - G, sz: 0.66, rotY: dRot });
+            r838Granite.push({ x: p.x, y: G + 0.28, z: p.z, sx: 0.88, sy: 0.56, sz: 0.88, rotY: dRot });
+            r838Cream.push({ x: p.x, y: lobbyCeil - 0.2, z: p.z, sx: 0.92, sy: 0.28, sz: 0.92, rotY: dRot });
+            collision.addBoxCenter(p.x, p.z, 0.82, 0.82, 'lobby-inner-column');
+          }
+          const bp = dP(dl / 2, -5.2);
+          r838Granite.push({ x: bp.x, y: G + 4.86, z: bp.z, sx: dl + 0.2, sy: 0.34, sz: 0.44, rotY: dRot });
+          r838Glow.push({ x: bp.x, y: G + 4.68, z: bp.z, sx: dl - 1.0, sy: 0.05, sz: 0.08, rotY: dRot });
+        }
+      }
+
+      // ---- 3. 南西アーケードの通り抜け（地面階の彫り込み・市松床・店先・オフィス入口・柱廊）----
+      const swA = { x: 338.5, z: 573.4 };
+      const swB = { x: 388.57, z: 622.79 };
+      const swDx = swB.x - swA.x;
+      const swDz = swB.z - swA.z;
+      const swLen = Math.hypot(swDx, swDz);
+      const swTx = swDx / swLen;
+      const swTz = swDz / swLen;
+      const swOutX = -swTz;
+      const swOutZ = swTx; // 南西（外向き）
+      const swRot = -Math.atan2(swTz, swTx);
+      const swSignRot = Math.atan2(swOutX, swOutZ);
+      const swP = (s: number, out: number): { x: number; z: number } => ({ x: swA.x + swTx * s + swOutX * out, z: swA.z + swTz * s + swOutZ * out });
+      if (true) {
+        // 市松床のランナー（内壁から柱列の手前まで）
+        addRibbon(scene, {
+          material: lobbyCheckerMat,
+          points: [swP(-0.2, 2.25), swP(swLen + 0.2, 2.25)],
+          halfW: 2.28,
+          y: () => G + 0.032,
+          vScale: 4.6,
+          uvAcross: 1.0,
+          name: 'tower-sw-arcade-checker',
+        });
+        // 天井（ソフィット）と発光ライン
+        const sc = swP(swLen / 2, 2.25);
+        r838Soffit.push({ x: sc.x, y: G + 6.07, z: sc.z, sx: swLen + 0.6, sy: 0.26, sz: 5.0, rotY: swRot });
+        for (let k = 0; k < 13; k++) {
+          const s = 2.6 + k * 5.4;
+          for (const out of [0.62, 3.86]) {
+            const p = swP(s, out);
+            r838Glow.push({ x: p.x, y: G + 5.9, z: p.z, sx: 2.2, sy: 0.05, sz: 0.075, rotY: swRot });
+          }
+          const d = swP(s + 2.7, 2.25);
+          ctx.addSparkle(d.x, G + 5.9, d.z);
+          ctx.addGold(d.x, G + 5.86, d.z);
+        }
+        // 内壁のローズ石クラッディング・花崗岩の巾木と帯・上部のルーバー
+        const wallC = swP(swLen / 2, 0.07);
+        addBox(scene, { material: roseWall, cx: wallC.x, cz: wallC.z, sx: swLen, sz: 0.14, y0: G, y1: G + 5.5, rotY: swRot, name: 'tower-sw-arcade-wall' });
+        const plinth = swP(swLen / 2, 0.21);
+        r838Granite.push({ x: plinth.x, y: G + 0.44, z: plinth.z, sx: swLen, sy: 0.88, sz: 0.18, rotY: swRot });
+        r838Granite.push({ x: plinth.x, y: G + 5.14, z: plinth.z, sx: swLen, sy: 0.3, sz: 0.26, rotY: swRot });
+        for (let k = 0; k < 3; k++) {
+          const p = swP(swLen / 2, 0.17);
+          r838Dark.push({ x: p.x, y: G + 5.6 + k * 0.14, z: p.z, sx: swLen, sy: 0.09, sz: 0.18, rotY: swRot });
+        }
+        // 両端の花崗岩の付柱
+        for (const [s, w] of [[0.55, 1.1], [swLen - 0.85, 1.7]] as [number, number][]) {
+          const p = swP(s, 0.36);
+          r838Granite.push({ x: p.x, y: G + 2.72, z: p.z, sx: w, sy: 5.44, sz: 0.56, rotY: swRot });
+          r838Cream.push({ x: p.x, y: G + 0.18, z: p.z, sx: w + 0.16, sy: 0.36, sz: 0.72, rotY: swRot });
+        }
+        // 案内板・掲示板エリア（s=1.4〜7.4）
+        for (const [s, w, h] of [[2.7, 1.1, 1.45], [5.2, 1.3, 1.6]] as [number, number, number][]) {
+          const p = swP(s, 0.2);
+          r838Dark.push({ x: p.x, y: G + 1.9, z: p.z, sx: w, sy: h, sz: 0.1, rotY: swRot });
+          const paper = swP(s, 0.26);
+          r838Cream.push({ x: paper.x, y: G + 1.9, z: paper.z, sx: w - 0.2, sy: h - 0.24, sz: 0.02, rotY: swRot });
+        }
+        {
+          const sp = swP(3.9, 0.84);
+          addGardenSign(ctx, 'towerDirectory', 1.7, 0.45, sp.x, G + 3.05, sp.z, swSignRot);
+          const lp = swP(3.9, 0.5);
+          r838Glow.push({ x: lp.x, y: G + 3.62, z: lp.z, sx: 1.3, sy: 0.05, sz: 0.08, rotY: swRot });
+        }
+        // オフィス入口（s=9.2〜14.2、角張った暗色メタルのキャノピー・花崗岩ポータル・ガラス扉・2段のステップ）
+        {
+          const sC = 11.7;
+          for (const s of [sC - 1.95, sC + 1.95]) {
+            const p = swP(s, 0.44);
+            r838Granite.push({ x: p.x, y: G + 2.05, z: p.z, sx: 0.56, sy: 4.1, sz: 0.58, rotY: swRot });
+            r838Cream.push({ x: p.x, y: G + 0.16, z: p.z, sx: 0.72, sy: 0.32, sz: 0.72, rotY: swRot });
+            r838Cream.push({ x: p.x, y: G + 4.02, z: p.z, sx: 0.72, sy: 0.28, sz: 0.72, rotY: swRot });
+          }
+          const hp = swP(sC, 0.44);
+          r838Granite.push({ x: hp.x, y: G + 4.56, z: hp.z, sx: 4.56, sy: 0.62, sz: 0.68, rotY: swRot });
+          r838Cream.push({ x: hp.x, y: G + 4.94, z: hp.z, sx: 4.74, sy: 0.16, sz: 0.8, rotY: swRot });
+          // ガラス扉 2 枚
+          for (const s of [sC - 0.67, sC + 0.67]) {
+            const g = swP(s, 0.22);
+            r838Glass.push({ x: g.x, y: G + 1.93, z: g.z, sx: 1.25, sy: 3.35, sz: 0.05, rotY: swRot });
+            const k = swP(s, 0.15);
+            r838Dark.push({ x: k.x, y: G + 0.38, z: k.z, sx: 1.25, sy: 0.28, sz: 0.07, rotY: swRot });
+            const hnd = swP(s + (s < sC ? 0.42 : -0.42), 0.18);
+            r838Dark.push({ x: hnd.x, y: G + 1.7, z: hnd.z, sx: 0.05, sy: 0.95, sz: 0.09, rotY: swRot });
+            for (const ds of [-0.65, 0.65]) {
+              const st = swP(s + ds, 0.17);
+              r838Dark.push({ x: st.x, y: G + 1.92, z: st.z, sx: 0.085, sy: 3.5, sz: 0.12, rotY: swRot });
+            }
+            const thr = swP(s, 0.17);
+            r838Dark.push({ x: thr.x, y: G + 3.62, z: thr.z, sx: 1.3, sy: 0.1, sz: 0.12, rotY: swRot });
+          }
+          // 2 段のピンク石ステップと段鼻
+          const step1 = swP(sC, 0.74);
+          const step2 = swP(sC, 0.33);
+          r838Granite.push({ x: step1.x, y: G + 0.07, z: step1.z, sx: 4.0, sy: 0.14, sz: 0.78, rotY: swRot });
+          r838Granite.push({ x: step2.x, y: G + 0.14, z: step2.z, sx: 3.8, sy: 0.28, sz: 0.56, rotY: swRot });
+          r838Cream.push({ x: swP(sC, 1.13).x, y: G + 0.14, z: swP(sC, 1.13).z, sx: 4.04, sy: 0.035, sz: 0.08, rotY: swRot });
+          // 角張った暗色メタルのキャノピー（壁から 2.3m 張り出す。看板とまぐさの下に収める）
+          addAngularCanopy(swP(sC, 0), swTx, swTz, swOutX, swOutZ, 2.55, 0.44, 2.5, G + 3.96, G + 3.5, 0.22);
+          const cl = swP(sC, 1.95);
+          r838Glow.push({ x: cl.x, y: G + 3.22, z: cl.z, sx: 2.5, sy: 0.05, sz: 0.08, rotY: swRot });
+          // 入口看板とステップ両脇の手すり
+          const sg = swP(sC, 0.82);
+          addGardenSign(ctx, 'towerEntrance', 3.0, 0.6, sg.x, G + 4.6, sg.z, swSignRot);
+          for (const s of [sC - 2.25, sC + 2.25]) {
+            const post = swP(s, 1.05);
+            r838Dark.push({ x: post.x, y: G + 0.62, z: post.z, sx: 0.06, sy: 0.84, sz: 0.06, rotY: swRot });
+          }
+          const rail = swP(sC, 1.05);
+          r838Dark.push({ x: rail.x, y: G + 1.06, z: rail.z, sx: 4.56, sy: 0.05, sz: 0.05, rotY: swRot });
+        }
+        // 店先 4 ベイ（既存の創作店先テクスチャをインスタンス 1 コールで）
+        for (const [s, w] of [[18.9, 4.8], [24.7, 4.8], [36.4, 4.4], [41.6, 4.4]] as [number, number][]) {
+          const p = swP(s, 0.23);
+          r838Shop.push({ x: p.x, y: G + 2.4, z: p.z, sx: w, sy: 2.9, sz: 1, rotY: swRot });
+          for (const ds of [-w / 2 - 0.08, w / 2 + 0.08]) {
+            const f = swP(s + ds, 0.2);
+            r838Dark.push({ x: f.x, y: G + 2.4, z: f.z, sx: 0.11, sy: 3.1, sz: 0.12, rotY: swRot });
+          }
+          const top = swP(s, 0.2);
+          r838Dark.push({ x: top.x, y: G + 3.92, z: top.z, sx: w + 0.3, sy: 0.1, sz: 0.12, rotY: swRot });
+          r838Glow.push({ x: top.x, y: G + 3.78, z: top.z, sx: w * 0.86, sy: 0.06, sz: 0.07, rotY: swRot });
+        }
+        // ルーバー／ガレージ扉（s=28.6〜33.0）
+        {
+          const sC = 30.8;
+          for (let k = 0; k < 11; k++) {
+            const p = swP(sC, 0.24);
+            r838Dark.push({ x: p.x, y: G + 0.45 + k * 0.3, z: p.z, sx: 3.5, sy: 0.15, sz: 0.1, rotY: swRot });
+          }
+          for (const ds of [-1.86, 1.86]) {
+            const f = swP(sC + ds, 0.22);
+            r838Cream.push({ x: f.x, y: G + 1.95, z: f.z, sx: 0.28, sy: 3.5, sz: 0.24, rotY: swRot });
+          }
+          const top = swP(sC, 0.22);
+          r838Cream.push({ x: top.x, y: G + 3.82, z: top.z, sx: 4.0, sy: 0.32, sz: 0.28, rotY: swRot });
+          r838Glow.push({ x: top.x, y: G + 3.62, z: top.z, sx: 3.3, sy: 0.06, sz: 0.07, rotY: swRot });
+        }
+        // ガラスカーテンウォール（s=45.6〜68.4）と発光帯
+        {
+          const s0 = 45.7;
+          const s1 = 68.3;
+          const nBays = 5;
+          const seg = (s1 - s0) / nBays;
+          for (let i = 0; i < nBays; i++) {
+            const s = s0 + seg * (i + 0.5);
+            const p = swP(s, 0.22);
+            r838Glass.push({ x: p.x, y: G + 2.55, z: p.z, sx: seg - 0.32, sy: 4.3, sz: 0.05, rotY: swRot });
+            const g1 = swP(s, 0.17);
+            r838Glow.push({ x: g1.x, y: G + 2.3, z: g1.z, sx: seg - 0.8, sy: 0.07, sz: 0.05, rotY: swRot });
+            r838Glow.push({ x: g1.x, y: G + 3.5, z: g1.z, sx: seg - 0.8, sy: 0.07, sz: 0.05, rotY: swRot });
+          }
+          for (let i = 0; i <= nBays; i++) {
+            const p = swP(s0 + i * seg, 0.42);
+            r838Dark.push({ x: p.x, y: G + 2.55, z: p.z, sx: 0.12, sy: 4.42, sz: 0.16, rotY: swRot });
+          }
+          for (const yy of [G + 1.45, G + 2.8, G + 4.05, G + 4.74]) {
+            const p = swP((s0 + s1) / 2, 0.24);
+            r838Dark.push({ x: p.x, y: yy, z: p.z, sx: s1 - s0 + 0.14, sy: 0.075, sz: 0.13, rotY: swRot });
+          }
+          for (const s of [s0 - 0.1, s1 + 0.1]) {
+            const p = swP(s, 0.3);
+            r838Granite.push({ x: p.x, y: G + 2.6, z: p.z, sx: 0.42, sy: 5.2, sz: 0.5, rotY: swRot });
+          }
+        }
+        // 南東端の妻壁（角の通路側を向く面）に暗色ルーバーのサービス扉と掲示板
+        {
+          const pA = { x: 385.2, z: 626.2 };
+          const pB = { x: 388.57, z: 622.79 };
+          const ex = pB.x - pA.x;
+          const ez = pB.z - pA.z;
+          const eLen = Math.hypot(ex, ez);
+          const etx = ex / eLen;
+          const etz = ez / eLen;
+          const eOutX = -etz;
+          const eOutZ = etx; // 南東（妻壁の外向き）
+          const eRot = -Math.atan2(etz, etx);
+          const eP = (u: number, out: number): { x: number; z: number } => ({ x: pA.x + etx * u + eOutX * out, z: pA.z + etz * u + eOutZ * out });
+          const eC = eP(eLen / 2, 0.09);
+          for (let k = 0; k < 8; k++) {
+            r838Dark.push({ x: eC.x, y: G + 0.55 + k * 0.32, z: eC.z, sx: 2.8, sy: 0.17, sz: 0.08, rotY: eRot });
+          }
+          for (const du of [-1.5, 1.5]) {
+            const f = eP(eLen / 2 + du, 0.1);
+            r838Cream.push({ x: f.x, y: G + 1.66, z: f.z, sx: 0.24, sy: 3.1, sz: 0.16, rotY: eRot });
+          }
+          const top = eP(eLen / 2, 0.1);
+          r838Cream.push({ x: top.x, y: G + 3.3, z: top.z, sx: 3.24, sy: 0.3, sz: 0.2, rotY: eRot });
+          r838Glow.push({ x: top.x, y: G + 3.12, z: top.z, sx: 2.6, sy: 0.06, sz: 0.06, rotY: eRot });
+          const nb = eP(eLen / 2 + 1.9, 0.1);
+          r838Dark.push({ x: nb.x, y: G + 1.75, z: nb.z, sx: 0.95, sy: 1.2, sz: 0.08, rotY: eRot });
+          const nbP = eP(eLen / 2 + 1.9, 0.14);
+          r838Cream.push({ x: nbP.x, y: G + 1.75, z: nbP.z, sx: 0.78, sy: 1.0, sz: 0.02, rotY: eRot });
+          ctx.addSparkle(eP(eLen / 2, 0.4).x, G + 3.9, eP(eLen / 2, 0.4).z);
+        }
+        // ベンチ 2 脚（壁際・当たり判定付き。通路の中央線は塞がない）
+        for (const s of [20.2, 47.0]) {
+          const b = swP(s, 0.55);
+          props.addBench(b.x, b.z, swRot, G);
+          collision.addBoxCenter(b.x, b.z, 1.3, 0.8, 'tower-arcade-bench');
+        }
+      }
+
+      // ---- 4. 東コーナー（チャトー広場・スロープ側）のタワー入口と柱廊、NE 面の案内板（G-08）----
+      const neA = { x: 367.8, z: 514.2 };
+      const neB = { x: 432.6, z: 578.3 };
+      const neDx = neB.x - neA.x;
+      const neDz = neB.z - neA.z;
+      const neLen = Math.hypot(neDx, neDz);
+      const neTx = neDx / neLen;
+      const neTz = neDz / neLen;
+      const neOutX = neTz;
+      const neOutZ = -neTx; // 北東（外向き）
+      const neRot = -Math.atan2(neTz, neTx);
+      const neSignRot = Math.atan2(neOutX, neOutZ);
+      const neP = (s: number, out: number): { x: number; z: number } => ({ x: neA.x + neTx * s + neOutX * out, z: neA.z + neTz * s + neOutZ * out });
+      {
+        const sC = 76.5;
+        // ポータル（花崗岩の柱・まぐさ・クリーム石の台座と笠）
+        for (const s of [sC - 2.25, sC + 2.25]) {
+          const p = neP(s, 0.44);
+          r838Granite.push({ x: p.x, y: G + 2.15, z: p.z, sx: 0.6, sy: 4.3, sz: 0.62, rotY: neRot });
+          r838Cream.push({ x: p.x, y: G + 0.15, z: p.z, sx: 0.78, sy: 0.3, sz: 0.78, rotY: neRot });
+          r838Cream.push({ x: p.x, y: G + 4.32, z: p.z, sx: 0.78, sy: 0.26, sz: 0.78, rotY: neRot });
+        }
+        const hp = neP(sC, 0.44);
+        r838Granite.push({ x: hp.x, y: G + 4.68, z: hp.z, sx: 5.1, sy: 0.66, sz: 0.72, rotY: neRot });
+        r838Cream.push({ x: hp.x, y: G + 5.07, z: hp.z, sx: 5.3, sy: 0.16, sz: 0.84, rotY: neRot });
+        // 2 段のステップ
+        const st1 = neP(sC, 0.74);
+        const st2 = neP(sC, 0.32);
+        r838Granite.push({ x: st1.x, y: G + 0.07, z: st1.z, sx: 4.5, sy: 0.14, sz: 0.78, rotY: neRot });
+        r838Granite.push({ x: st2.x, y: G + 0.14, z: st2.z, sx: 4.3, sy: 0.28, sz: 0.56, rotY: neRot });
+        // ガラス扉 2 枚
+        for (const s of [sC - 0.7, sC + 0.7]) {
+          const g = neP(s, 0.24);
+          r838Glass.push({ x: g.x, y: G + 2.06, z: g.z, sx: 1.3, sy: 3.4, sz: 0.05, rotY: neRot });
+          const k = neP(s, 0.17);
+          r838Dark.push({ x: k.x, y: G + 0.55, z: k.z, sx: 1.3, sy: 0.28, sz: 0.07, rotY: neRot });
+          for (const ds of [-0.67, 0.67]) {
+            const st = neP(s + ds, 0.19);
+            r838Dark.push({ x: st.x, y: G + 2.08, z: st.z, sx: 0.085, sy: 3.55, sz: 0.12, rotY: neRot });
+          }
+          const hnd = neP(s + (s < sC ? 0.44 : -0.44), 0.2);
+          r838Dark.push({ x: hnd.x, y: G + 1.85, z: hnd.z, sx: 0.05, sy: 0.95, sz: 0.09, rotY: neRot });
+          const top = neP(s, 0.19);
+          r838Dark.push({ x: top.x, y: G + 3.76, z: top.z, sx: 1.36, sy: 0.1, sz: 0.12, rotY: neRot });
+        }
+        // 角張った暗色メタルのキャノピーと発光ライン（看板とまぐさの下に収める）
+        addAngularCanopy(neP(sC, 0), neTx, neTz, neOutX, neOutZ, 2.85, 0.44, 2.55, G + 4.06, G + 3.56, 0.22);
+        const cl = neP(sC, 1.98);
+        r838Glow.push({ x: cl.x, y: G + 3.28, z: cl.z, sx: 2.7, sy: 0.05, sz: 0.08, rotY: neRot });
+        // 入口看板
+        const sg = neP(sC, 0.83);
+        addGardenSign(ctx, 'towerEntrance', 3.0, 0.6, sg.x, G + 4.7, sg.z, neSignRot);
+        // 掲示板 2 面
+        for (const ds of [-3.55, 3.55]) {
+          const nb = neP(sC + ds, 0.14);
+          r838Dark.push({ x: nb.x, y: G + 1.82, z: nb.z, sx: 0.95, sy: 1.25, sz: 0.08, rotY: neRot });
+          const paper = neP(sC + ds, 0.19);
+          r838Cream.push({ x: paper.x, y: G + 1.82, z: paper.z, sx: 0.78, sy: 1.04, sz: 0.02, rotY: neRot });
+        }
+        // ステップ両脇の手すり
+        for (const s of [sC - 2.42, sC + 2.42]) {
+          const post = neP(s, 1.12);
+          r838Dark.push({ x: post.x, y: G + 0.66, z: post.z, sx: 0.06, sy: 0.9, sz: 0.06, rotY: neRot });
+        }
+        const rail = neP(sC, 1.12);
+        r838Dark.push({ x: rail.x, y: G + 1.1, z: rail.z, sx: 4.9, sy: 0.05, sz: 0.05, rotY: neRot });
+        // 入口前の市松しき布
+        const ck = neP(sC, 1.95);
+        addPlane(scene, lobbyCheckerMat, 5.4, 3.3, ck.x, G + 0.042, ck.z, neRot, -Math.PI / 2, 'tower-east-entry-checker');
+        // 角の大きな丸柱（ピンク花崗岩）
+        const colBase = neP(sC + 12.2, 1.15);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 5.9, 20), granite);
+        col.position.set(colBase.x, G + 2.95, colBase.z);
+        col.name = 'tower-east-entry-column';
+        scene.add(col);
+        r838Cream.push({ x: colBase.x, y: G + 0.2, z: colBase.z, sx: 1.62, sy: 0.4, sz: 1.62 });
+        r838Cream.push({ x: colBase.x, y: G + 5.78, z: colBase.z, sx: 1.62, sy: 0.36, sz: 1.62 });
+        collision.addBoxCenter(colBase.x, colBase.z, 1.35, 1.35, 'tower-east-entry-column');
+        // 東コーナー（スロープ上がり口〜チャトー広場側）の屋外柱廊
+        const arcS0 = 60.5;
+        const arcS1 = 91.0;
+        const arcMid = (arcS0 + arcS1) / 2;
+        const so = neP(arcMid, 2.35);
+        r838Soffit.push({ x: so.x, y: G + 6.02, z: so.z, sx: arcS1 - arcS0 + 0.6, sy: 0.24, sz: 5.1, rotY: neRot });
+        for (const s of [62.6, 69.8, 77.0, 84.2, 90.2]) {
+          const p = neP(s, 4.65);
+          r838Granite.push({ x: p.x, y: G + 2.9, z: p.z, sx: 1.05, sy: 5.8, sz: 1.05, rotY: neRot });
+          r838Cream.push({ x: p.x, y: G + 0.2, z: p.z, sx: 1.32, sy: 0.4, sz: 1.32, rotY: neRot });
+          r838Cream.push({ x: p.x, y: G + 5.52, z: p.z, sx: 1.32, sy: 0.36, sz: 1.32, rotY: neRot });
+          collision.addBoxCenter(p.x, p.z, 1.15, 1.15, 'tower-east-arcade-column');
+        }
+        const bm = neP(arcMid, 4.65);
+        r838Granite.push({ x: bm.x, y: G + 5.72, z: bm.z, sx: arcS1 - arcS0 + 0.5, sy: 0.44, sz: 0.95, rotY: neRot });
+        for (let k = 0; k < 6; k++) {
+          const s = arcS0 + 2.4 + k * 5.2;
+          for (const out of [0.7, 4.0]) {
+            const p = neP(s, out);
+            r838Glow.push({ x: p.x, y: G + 5.86, z: p.z, sx: 2.2, sy: 0.05, sz: 0.075, rotY: neRot });
+          }
+          const d = neP(s + 2.4, 2.35);
+          ctx.addSparkle(d.x, G + 5.88, d.z);
+          ctx.addGold(d.x, G + 5.84, d.z);
+        }
+        // 柱廊内の案内板とプランター（当たり判定付き）
+        const nb2 = neP(68.4, 0.14);
+        r838Dark.push({ x: nb2.x, y: G + 1.8, z: nb2.z, sx: 1.3, sy: 1.5, sz: 0.08, rotY: neRot });
+        const nb2p = neP(68.4, 0.19);
+        r838Cream.push({ x: nb2p.x, y: G + 1.8, z: nb2p.z, sx: 1.1, sy: 1.26, sz: 0.02, rotY: neRot });
+        addGardenSign(ctx, 'towerDirectory', 1.8, 0.48, neP(68.4, 0.22).x, G + 2.85, neP(68.4, 0.22).z, neSignRot);
+      }
+
+      // ---- 5. 南東面の駐車・搬入口（G-03）----
+      {
+        const seA = { x: 443.1, z: 609.7 };
+        const seB = { x: 394.5, z: 656.0 };
+        const seDx = seB.x - seA.x;
+        const seDz = seB.z - seA.z;
+        const seLen = Math.hypot(seDx, seDz);
+        const seTx = seDx / seLen;
+        const seTz = seDz / seLen;
+        const seOutX = seTz;
+        const seOutZ = -seTx; // 南東（外向き）
+        const seRot = -Math.atan2(seTz, seTx);
+        const seSignRot = Math.atan2(seOutX, seOutZ);
+        const seP = (s: number, out: number): { x: number; z: number } => ({ x: seA.x + seTx * s + seOutX * out, z: seA.z + seTz * s + seOutZ * out });
+        const sC = 50.5;
+        // コンクリートの門型フレーム・低い庇・角柱 2 本
+        for (const ds of [-3.15, 3.15]) {
+          const p = seP(sC + ds, 0.36);
+          r838Concrete.push({ x: p.x, y: G + 1.85, z: p.z, sx: 0.6, sy: 3.7, sz: 0.62, rotY: seRot });
+          const pc = seP(sC + ds * 0.92, 2.05);
+          r838Concrete.push({ x: pc.x, y: G + 1.85, z: pc.z, sx: 0.5, sy: 3.7, sz: 0.5, rotY: seRot });
+          collision.addBoxCenter(pc.x, pc.z, 0.64, 0.64, 'tower-loading-column');
+        }
+        const hd = seP(sC, 0.38);
+        r838Concrete.push({ x: hd.x, y: G + 3.62, z: hd.z, sx: 6.9, sy: 0.56, sz: 0.66, rotY: seRot });
+        const cn = seP(sC, 1.3);
+        r838Concrete.push({ x: cn.x, y: G + 4.0, z: cn.z, sx: 7.2, sy: 0.22, sz: 2.3, rotY: seRot });
+        // 暗色のロールアップシャッターと上部のガラス欄間
+        for (let k = 0; k < 8; k++) {
+          const p = seP(sC, 0.12);
+          r838Dark.push({ x: p.x, y: G + 0.32 + k * 0.38, z: p.z, sx: 5.45, sy: 0.26, sz: 0.08, rotY: seRot });
+        }
+        const th = seP(sC, 0.14);
+        r838Glass.push({ x: th.x, y: G + 3.3, z: th.z, sx: 5.2, sy: 0.44, sz: 0.05, rotY: seRot });
+        const gl = seP(sC, 1.05);
+        r838Glow.push({ x: gl.x, y: G + 3.86, z: gl.z, sx: 5.6, sy: 0.06, sz: 0.08, rotY: seRot });
+        // 搬入口看板とデリニエーター（縁石）
+        const sg = seP(sC, 0.74);
+        addGardenSign(ctx, 'towerService', 3.2, 0.56, sg.x, G + 3.62, sg.z, seSignRot);
+        for (const ds of [-2.35, 0, 2.35]) {
+          const bp = seP(sC + ds, 2.55);
+          r838Cream.push({ x: bp.x, y: G + 0.42, z: bp.z, sx: 0.24, sy: 0.84, sz: 0.24, rotY: seRot });
+          ctx.addGold(bp.x, G + 0.9, bp.z);
+        }
+      }
+
+      // ---- 6. G-02: 西〜南のアプローチに大径の円形レンガ植栽枡・樹木・ベンチ・手すり ----
+      {
+        const planters = [
+          { x: 324.6, z: 590.6, r: 2.1, treeH: 5.4, seed: 83801, bench: { x: 329.2, z: 592.4, rot: Math.PI * 0.72 } },
+          { x: 390.0, z: 656.5, r: 1.75, treeH: 4.6, seed: 83802, bench: { x: 393.6, z: 654.2, rot: Math.PI * 0.2 } },
+        ];
+        for (const pl of planters) {
+          // 2 段のレンガ台座と円形のレンガ植栽枡
+          pushCir(r838Brick, pl.x, G + 0.04, pl.z, pl.r + 0.9, 0.08);
+          pushCir(r838Brick, pl.x, G + 0.11, pl.z, pl.r + 0.52, 0.14);
+          pushCir(r838Brick, pl.x, G + 0.4, pl.z, pl.r, 0.58);
+          pushCir(r838Soil, pl.x, G + 0.66, pl.z, pl.r - 0.16, 0.06);
+          props.addTree({
+            x: pl.x,
+            z: pl.z,
+            baseY: G + 0.66,
+            height: pl.treeH,
+            style: 'evergreen',
+            lights: 92,
+            seed: pl.seed,
+            leafScale: 0.94,
+            baseCover: false,
+            contactShadow: 2.5,
+          });
+          // 円形の当たり判定（12 角形）
+          const ring: { x: number; z: number }[] = [];
+          for (let i = 0; i < 12; i++) {
+            const ang = (i / 12) * Math.PI * 2;
+            ring.push({ x: pl.x + Math.cos(ang) * (pl.r + 0.28), z: pl.z + Math.sin(ang) * (pl.r + 0.28) });
+          }
+          collision.addPolygon(ring, 'tower-approach-planter', true);
+          // ベンチと当たり判定
+          props.addBench(pl.bench.x, pl.bench.z, pl.bench.rot, G);
+          collision.addBoxCenter(pl.bench.x, pl.bench.z, 1.5, 1.5, 'tower-approach-bench');
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2 + 0.3;
+            ctx.addSparkle(pl.x + Math.cos(ang) * (pl.r - 0.1), G + 0.78, pl.z + Math.sin(ang) * (pl.r - 0.1));
+          }
+        }
+        // 西アプローチのレンガ階段テラス（2 段・当たり判定なしの低い縁）
+        {
+          const bx = 318.4;
+          const bz = 594.0;
+          r838Brick.push({ x: bx, y: G + 0.09, z: bz, sx: 3.4, sy: 0.18, sz: 2.2, rotY: 0.28 });
+          r838Brick.push({ x: bx - 0.55, y: G + 0.05, z: bz + 0.7, sx: 4.4, sy: 0.1, sz: 1.5, rotY: 0.28 });
+          r838Cream.push({ x: bx + 0.62, y: G + 0.2, z: bz - 0.2, sx: 3.44, sy: 0.04, sz: 0.1, rotY: 0.28 });
+          // 手すり（真鍮風の暗色メタル）
+          for (const dx of [-1.5, 1.5]) {
+            r838Dark.push({ x: bx + dx, y: G + 0.52, z: bz + 0.6, sx: 0.06, sy: 0.68, sz: 0.06 });
+          }
+          r838Dark.push({ x: bx, y: G + 0.88, z: bz + 0.6, sx: 3.1, sy: 0.055, sz: 0.055, rotY: 0.28 });
+        }
+      }
+
+      // ---- 型ごとにインスタンスを確定（材質あたり 1 コール）----
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, r838Granite, 'tower-r838-granite');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), darkMetal, r838Dark, 'tower-r838-metal');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), r838GlassMat, r838Glass, 'tower-r838-glass');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWarm, r838Glow, 'tower-r838-glow');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, r838Cream, 'tower-r838-cream');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.concrete, r838Concrete, 'tower-r838-concrete');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), r838SoffitMat, r838Soffit, 'tower-r838-soffit');
+      addInstances(scene, new THREE.PlaneGeometry(1, 1), mats.shop_lumi, r838Shop, 'tower-r838-shops');
+      addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 24), mats.brick, r838Brick, 'tower-r838-brick');
+      addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 24), r838SoilMat, r838Soil, 'tower-r838-soil');
+      r838CanopyBatch.build(scene, r838CanopyMat, 'tower-r838-canopies');
+    }
   }
 
   // 未使用の抑制

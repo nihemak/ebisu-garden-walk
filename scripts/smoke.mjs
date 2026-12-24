@@ -849,6 +849,138 @@ async function main() {
       );
     }
 
+    // R8.38: ロビー入口ガラス扉・内側ロッジア・南西アーケードの通り抜け・東コーナー入口・搬入口・G-02円形植栽枡
+    {
+      const r838 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const has = (r, tag) => r.res.hit && r.near.some((n) => n.includes(tag));
+        // ロビー北西の間口 A=(350.5,532) -> B=(360,522)
+        const A = { x: 350.5, z: 532.0 };
+        const B = { x: 360.0, z: 522.0 };
+        const L = Math.hypot(B.x - A.x, B.z - A.z);
+        const tx = (B.x - A.x) / L;
+        const tz = (B.z - A.z) / L;
+        const mp = (s) => [A.x + tx * s, A.z + tz * s];
+        const bay = L / 4;
+        const glassClosed = p(...mp(0.5 * bay));
+        const openBay1 = p(...mp(1.5 * bay));
+        const openBay2 = p(...mp(3.5 * bay));
+        let lobbyRouteBlocked = 0;
+        for (const [a, b] of [[[352, 526], [362, 535]], [[362, 535], [356, 514]]]) {
+          for (let t = 0; t <= 1; t += 0.05) {
+            const x = a[0] + (b[0] - a[0]) * t;
+            const z = a[1] + (b[1] - a[1]) * t;
+            if (p(x, z).res.hit) lobbyRouteBlocked++;
+          }
+        }
+        const directory = p(358.0, 542.4);
+        const innerCol = p(356.89, 532.82);
+        // 南西アーケード: 内壁 北西(338.5,573.4) -> 南東(388.57,622.79)
+        const swA = { x: 338.5, z: 573.4 };
+        const swB = { x: 388.57, z: 622.79 };
+        const sdx = swB.x - swA.x;
+        const sdz = swB.z - swA.z;
+        const sLen = Math.hypot(sdx, sdz);
+        const stx = sdx / sLen;
+        const stz = sdz / sLen;
+        const sox = -stz;
+        const soz = stx;
+        const swp = (s, out) => [swA.x + stx * s + sox * out, swA.z + stz * s + soz * out];
+        const swHits = [];
+        for (let s = 2; s <= 68; s += 2) {
+          const [x, z] = swp(s, 2.25);
+          if (p(x, z).res.hit) swHits.push(s);
+        }
+        const swApproach = p(...swp(1, 5.6));
+        const swExit = p(...swp(66, 5.0));
+        const swInnerWall = p(...swp(35, 0));
+        const swOldColumn = p(354.7, 596.94);
+        const swBench = p(...swp(47, 0.55));
+        // 北東面: (367.8,514.2) -> (432.6,578.3)
+        const neA = { x: 367.8, z: 514.2 };
+        const neB = { x: 432.6, z: 578.3 };
+        const ndx = neB.x - neA.x;
+        const ndz = neB.z - neA.z;
+        const nLen = Math.hypot(ndx, ndz);
+        const ntx = ndx / nLen;
+        const ntz = ndz / nLen;
+        const nox = ntz;
+        const noz = -ntx;
+        const nep = (s, out) => [neA.x + ntx * s + nox * out, neA.z + ntz * s + noz * out];
+        const eastArcCol = p(...nep(62.6, 4.65));
+        const eastCornerCol = p(...nep(88.7, 1.15));
+        const eastDoor = p(...nep(76.5, 0.05));
+        const eastApproach = p(...nep(76.5, 2.0));
+        // 南東面: (443.1,609.7) -> (394.5,656.0)
+        const seA = { x: 443.1, z: 609.7 };
+        const seB = { x: 394.5, z: 656.0 };
+        const edx = seB.x - seA.x;
+        const edz = seB.z - seA.z;
+        const eLen = Math.hypot(edx, edz);
+        const etx = edx / eLen;
+        const etz = edz / eLen;
+        const eox = etz;
+        const eoz = -etx;
+        const sep = (s, out) => [seA.x + etx * s + eox * out, seA.z + etz * s + eoz * out];
+        const loadCol1 = p(...sep(50.5 - 2.9, 2.05));
+        const loadCol2 = p(...sep(50.5 + 2.9, 2.05));
+        const loadShutter = p(...sep(50.5, 0.1));
+        // G-02 円形植栽枡とベンチ（植栽枡は円周の壁なので縁で判定）
+        const planterA = p(324.6 + 2.1, 590.6);
+        const planterB = p(390.0 + 1.75, 656.5);
+        const planterBench = p(329.2, 592.4);
+        const routePts = [
+          [352, 526], [362, 535], [356, 514], [333, 596], [342, 594], [350, 594.5],
+          [398, 658], [420, 641], [420, 650], [392, 663], [421.4, 544.4], [435.7, 558.7], [450, 573], [462, 575],
+          [330, 588], [393, 656],
+        ];
+        const blockedRoute = routePts.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          glassClosed: has(glassClosed, 'tower-lobby-glass-front'),
+          openBays: !openBay1.res.hit && !openBay2.res.hit,
+          lobbyRouteBlocked,
+          directory: has(directory, 'lobby-directory'),
+          innerCol: has(innerCol, 'lobby-inner-column'),
+          swClear: swHits.length === 0 && !swApproach.res.hit && !swExit.res.hit,
+          swHits,
+          swInnerWall: has(swInnerWall, 'tower-podium'),
+          swOldColumn: has(swOldColumn, 'tower-outer-colonnade-column'),
+          swBench: has(swBench, 'tower-arcade-bench'),
+          eastArcCol: has(eastArcCol, 'tower-east-arcade-column'),
+          eastCornerCol: has(eastCornerCol, 'tower-east-entry-column'),
+          eastDoor: has(eastDoor, 'tower-podium'),
+          eastApproachClear: !eastApproach.res.hit,
+          loadCols: has(loadCol1, 'tower-loading-column') && has(loadCol2, 'tower-loading-column'),
+          loadShutter: has(loadShutter, 'tower-podium'),
+          planterA: has(planterA, 'tower-approach-planter'),
+          planterB: has(planterB, 'tower-approach-planter'),
+          planterBench: has(planterBench, 'tower-approach-bench'),
+          routeClear: blockedRoute.length === 0,
+          blockedRoute,
+        };
+      });
+      check(
+        'R8.38: ロビー入口に暗色枠のガラス扉と2つの開放開口があり、ロビー動線・案内板・内側柱列が成立する',
+        r838.glassClosed && r838.openBays && r838.lobbyRouteBlocked === 0 && r838.directory && r838.innerCol,
+        `glass=${r838.glassClosed} open=${r838.openBays} routeBlocked=${r838.lobbyRouteBlocked} directory=${r838.directory} innerCol=${r838.innerCol}`,
+      );
+      check(
+        'R8.38: 南西アーケードが西〜南で通り抜け可能（中央線クリア）で、既存柱・内壁・ベンチに当たり判定がある',
+        r838.swClear && r838.swInnerWall && r838.swOldColumn && r838.swBench,
+        `clear=${r838.swClear} hits=${JSON.stringify(r838.swHits)} innerWall=${r838.swInnerWall} oldCol=${r838.swOldColumn} bench=${r838.swBench}`,
+      );
+      check(
+        'R8.38: 東コーナーのタワー入口・柱廊と南東の搬入口に当たり判定があり、入口前と既存順路を塞いでいない',
+        r838.eastArcCol && r838.eastCornerCol && r838.eastDoor && r838.eastApproachClear && r838.loadCols && r838.loadShutter && r838.routeClear,
+        `eastArcCol=${r838.eastArcCol} cornerCol=${r838.eastCornerCol} door=${r838.eastDoor} approach=${r838.eastApproachClear} loadCols=${r838.loadCols} shutter=${r838.loadShutter} routeClear=${r838.routeClear} blocked=${JSON.stringify(r838.blockedRoute)}`,
+      );
+      check(
+        'R8.38: G-02の円形レンガ植栽枡2基とベンチに当たり判定があり、既存の順路を塞いでいない',
+        r838.planterA && r838.planterB && r838.planterBench && r838.routeClear,
+        `planterA=${r838.planterA} planterB=${r838.planterB} bench=${r838.planterBench} routeClear=${r838.routeClear}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);
