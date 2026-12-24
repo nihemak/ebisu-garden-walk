@@ -949,3 +949,18 @@ R8.28 の差分監査で P1 とされた F-01 に対応し、シャトー（`src
 7. **背面の窓（`addBackWindow`）**: 背面（`out=-7.0m`）に5ベイ（`along -9.0/-4.5/0/4.5/9.0m`）×3階（`G+2.75m` 1.45×2.8m、`G+6.75m` 1.45×2.4m、`G+10.0m` 1.3×2.0m）の計15窓と石枠を追加
 8. **新設マテリアル・インスタンス・光の粒**: 新設マテリアルは `chateauOculusMat`（白 `MeshBasicMaterial`）1種のみ。新しいテクスチャ・点光源・GLB・当たり判定は追加しない。新設インスタンス6コール（`chateau-crest-finials`・`chateau-arch-hoods`・`chateau-iron-scrolls`・`chateau-oculus-glass`・`chateau-oculus-frame`・`chateau-slate-trim`）と単体メッシュ4コール（側面・背面ドーマーの屋根各2基）。`ctx.addGold` +8点、`addSparkle` +9点
 9. **検証**: `vitest` **33/33**、`smoke` **91 / 91**、`smoke:mobile` **35/35**、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **544コール／1,111,015三角形**、中 **544コール／1,111,015三角形**、低 **265コール／509,161三角形**（最悪 north_gate）、テクスチャ概算 **104.73MB**、dist **3.75MB**（11ファイル）。ヒーロービュー9 mean=**167.37**（前回 167.08）。比較画像は `artifacts/shots/r832-*.png`
+
+---
+
+## 58. R8.33 タワー基壇の曲面グリーンガラス・大屋根ヴォールト・多層アーケード（G-01）（2026-12-24）
+
+R8.28 の差分監査で P1 とされた G-01 に対応し、タワー基壇（`src/world/garden_facilities.ts`）の南西・南東面に曲面グリーンガラスの窓、白い格子スカイライトの大きな庇、屋上のグリーンガラス・ヴォールト、追加の石の帯と歯飾りコーニスを追加した。第57章までの契約（`TOWER_SOLID_POLY`・既存の当たり判定・順路81点・ヒーロービュー11視点のカメラ・点光源22・完全オフライン・予算上限）は維持する（詳細は [`docs/R8_33_REFERENCE.md`](./R8_33_REFERENCE.md)・`docs/FINAL_REPORT.md` 第49節）。
+
+1. **対象面**: 南西（SW）面 `(385.2,626.2)→(335.1,576.7)`（長さ約70.43m）と南東（SE）面 `(443.1,609.7)→(394.5,656.0)`（長さ約67.12m）
+2. **曲面グリーンガラスの窓（`tower-podium-glass-bays`）**: 新設共有マテリアル `towerPodiumGreenGlass`（色 `#7fae9f`・roughness 0.1・metalness 0.38・透過 opacity 0.42・`depthWrite: false`・両面・emissive `#2f5a4c` 0.6・`tex.nightEnv` 1.15）。`out(u)=baseOut+bulge×sin(πu)`（`baseOut=0.45m`）の8分割曲面を3箇所に配置: SW 左 `t=0.07〜0.33`（幅約18.31m）・`G+7.65〜14.25m`・`bulge=1.15m`、SW 右 `t=0.67〜0.93`（同寸法）、SE 中央 `t=0.37〜0.59`（幅約14.77m）・`G+7.65〜20.45m`・`bulge=1.25m`
+3. **桟・枠・室内灯**: 縦桟9本（0.075×0.11m）と横桟5段（8分割の弦材0.06×0.09m）を `tower-podium-glass-grid`（`mats.metalLight`）、花崗岩の窓台・まぐさ（幅+0.5m・厚さ0.28m・奥行き `baseOut+bulge+0.25m`）と両端の付柱（0.42×0.56m）を `tower-podium-glass-frames`、暖色の室内灯帯（幅-0.9m・断面0.09×0.08m、SW 各3段・SE 5段＋ヴォールト内部3本＝計14本）を `tower-podium-glass-glow`（`mats.glowWarm`）にまとめる
+4. **白い格子スカイライトの庇**: `mats.lobbySkylight` を再利用。SW 左右は各6面パネル・`out=1.72m` `G+8.35m` から `out=4.35m` `G+6.6m`（2基を1メッシュ `tower-podium-sw-skylight-flank`・梁4本 `tower-podium-sw-skylight-frame`）、SE 中央は8面パネル・`out=1.8m` `G+8.6m` から `out=5.1m` `G+6.7m`（`tower-podium-se-skylight`・梁とリブ計5本 `tower-podium-se-skylight-frame`）。軒先に金色ポイントと5点おきのきらめき
+5. **屋上のグリーンガラス・ヴォールト**: SE 面から内側へ8.2mの屋上 `fSE.P(0.48,-8.2)` ≈ `(414.12,625.99)` に、長さ21.0m・半幅4.25m・立上り `G+22.35m`・頂部 `G+26.60m` の半円筒ヴォールトを追加。8×20分割のガラス殻 `tower-podium-roof-vault-glass` と両端の半円ガラス面 `tower-podium-roof-vault-ends`（`towerPodiumGreenGlass`）、半円トーラスのアーチリブ9本 `tower-podium-roof-vault-ribs`、縦パーリン5本 `tower-podium-roof-vault-purlins`（`mats.metalLight`）、花崗岩の立上り4辺 `tower-podium-roof-vault-base`（`G+22.0〜22.35m`）、雪5本 `tower-podium-roof-vault-snow`、内部の暖色帯3本、棟の金色21点・両側の軒の金色各17点・きらめき
+6. **多層アーケードの層**: 追加のクリーム石の帯3本（SW `G+17.7〜18.05m`、SE `G+10.9〜11.25m`・`G+17.7〜18.05m`、外向き0.24m・奥行き0.34m・`tower-podium-extra-bands`）と、歯飾りコーニス（0.42×0.44×0.34m・約0.95m間隔・SW 75個・SE 72個・`tower-podium-dentils`）を追加
+7. **新設マテリアル・テクスチャ・点光源・当たり判定**: 新設共有マテリアルは `towerPodiumGreenGlass` 1種のみ。新しいテクスチャ・点光源・GLB・当たり判定は追加しない（追加要素はすべて地上約6.6m以上）。新設描画オブジェクトは23個。`ctx.addGold` +145点（合計 `41,129`）、`addSparkle` +39点（合計 `7,181`）、赤は308のまま
+8. **検証**: `vitest` **33/33**、`smoke` **91 / 91**、`smoke:mobile` **35/35**、`traverse` 8/8（81/81ウェイポイント）、`budget` を通過する。予算は高 **546コール／1,125,399三角形**、中 **546コール／1,125,399三角形**、低 **267コール／516,701三角形**（最悪 north_gate）、テクスチャ概算 **104.73MB**、dist **3.76MB**（11ファイル）。ヒーロービュー11 mean=**108.65**（前回 108.64）。比較画像は `artifacts/shots/r833-*.png`

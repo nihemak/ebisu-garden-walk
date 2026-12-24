@@ -2792,6 +2792,368 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         }
       }
     }
+    // ---- R8.33 (G-01): 基壇の曲面グリーンガラス・大屋根ヴォールト・多層アーケード ----
+    {
+      const greenGlass = sharedMat('towerPodiumGreenGlass', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#7fae9f',
+          roughness: 0.1,
+          metalness: 0.38,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          emissive: '#2f5a4c',
+          emissiveIntensity: 0.6,
+          envMap: tex.nightEnv,
+          envMapIntensity: 1.15,
+        }),
+      ) as THREE.Material;
+      const makeFace = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1e-6;
+        const tx = dx / len;
+        const tz = dz / len;
+        let nx = -tz;
+        let nz = tx;
+        const mx = (a.x + b.x) / 2;
+        const mz = (a.z + b.z) / 2;
+        if (nx * (mx - TOWER.cx) + nz * (mz - TOWER.cz) < 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        return {
+          len,
+          tx,
+          tz,
+          nx,
+          nz,
+          rot: -Math.atan2(tz, tx),
+          P: (t: number, out: number): { x: number; z: number } => ({
+            x: a.x + dx * t + nx * out,
+            z: a.z + dz * t + nz * out,
+          }),
+        };
+      };
+      type Face = ReturnType<typeof makeFace>;
+      const fSW = makeFace({ x: 385.2, z: 626.2 }, { x: 335.1, z: 576.7 });
+      const fSE = makeFace({ x: 443.1, z: 609.7 }, { x: 394.5, z: 656.0 });
+
+      const glassPos: number[] = [];
+      const glassUv: number[] = [];
+      const glassIdx: number[] = [];
+      const gridItems: InstanceItem[] = [];
+      const frameItems: InstanceItem[] = [];
+      const glowItems: InstanceItem[] = [];
+      const baySegs = 8;
+
+      const addGlassBay = (f: Face, t0: number, t1: number, y0: number, y1: number, baseOut: number, bulge: number): void => {
+        const W = (t1 - t0) * f.len;
+        const outAt = (u: number): number => baseOut + bulge * Math.sin(Math.PI * u);
+        const base = glassPos.length / 3;
+        for (let i = 0; i <= baySegs; i++) {
+          const u = i / baySegs;
+          const p = f.P(t0 + (t1 - t0) * u, outAt(u));
+          glassPos.push(p.x, y0, p.z, p.x, y1, p.z);
+          glassUv.push(u * (W / 6), 0, u * (W / 6), 1);
+        }
+        for (let i = 0; i < baySegs; i++) {
+          const a = base + i * 2;
+          glassIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+        // 縦桟（マリオン）
+        for (let i = 0; i <= baySegs; i++) {
+          const u = i / baySegs;
+          const p = f.P(t0 + (t1 - t0) * u, outAt(u) + 0.05);
+          gridItems.push({ x: p.x, y: (y0 + y1) / 2, z: p.z, sx: 0.075, sy: y1 - y0, sz: 0.11, rotY: f.rot });
+        }
+        // 横桟（カーブに沿って分割した弦材）
+        for (let r = 0; r < 5; r++) {
+          const yy = y0 + ((r + 1) / 6) * (y1 - y0);
+          for (let i = 0; i < baySegs; i++) {
+            const u0 = i / baySegs;
+            const u1 = (i + 1) / baySegs;
+            const p0 = f.P(t0 + (t1 - t0) * u0, outAt(u0) + 0.055);
+            const p1 = f.P(t0 + (t1 - t0) * u1, outAt(u1) + 0.055);
+            const dx = p1.x - p0.x;
+            const dz = p1.z - p0.z;
+            gridItems.push({ x: (p0.x + p1.x) / 2, y: yy, z: (p0.z + p1.z) / 2, sx: Math.hypot(dx, dz) + 0.02, sy: 0.06, sz: 0.09, rotY: -Math.atan2(dz, dx) });
+          }
+        }
+        // 花崗岩の窓台・まぐさ・両端の付柱
+        const mid = f.P((t0 + t1) / 2, 0.95);
+        const frameDepth = baseOut + bulge + 0.25;
+        frameItems.push({ x: mid.x, y: y0 - 0.14, z: mid.z, sx: W + 0.5, sy: 0.28, sz: frameDepth, rotY: f.rot });
+        frameItems.push({ x: mid.x, y: y1 + 0.14, z: mid.z, sx: W + 0.5, sy: 0.28, sz: frameDepth, rotY: f.rot });
+        for (const t of [t0, t1]) {
+          const pp = f.P(t, 0.3);
+          frameItems.push({ x: pp.x, y: (y0 + y1) / 2, z: pp.z, sx: 0.42, sy: y1 - y0, sz: 0.56, rotY: f.rot });
+        }
+        // ガラス越しに暖色の室内灯（横帯）
+        const levels = Math.max(2, Math.round((y1 - y0) / 2.5));
+        for (let k = 1; k <= levels; k++) {
+          const yy = y0 + (k / (levels + 1)) * (y1 - y0);
+          const p = f.P((t0 + t1) / 2, 0.34);
+          glowItems.push({ x: p.x, y: yy, z: p.z, sx: W - 0.9, sy: 0.09, sz: 0.08, rotY: f.rot });
+        }
+        // 窓台前面の電飾
+        const nL = Math.max(2, Math.round(W / 1.25));
+        for (let i = 0; i <= nL; i++) {
+          const t = t0 + (i / nL) * (t1 - t0);
+          const p = f.P(t, baseOut + bulge + 0.14);
+          ctx.addGold(p.x, y0 - 0.03, p.z);
+          if (i % 4 === 0) ctx.addSparkle(p.x, y0 + 0.02, p.z);
+        }
+      };
+
+      // 南西面の左右の窓（既存の中央キューポラを挟む形）と、南東面の背の高い中央窓
+      addGlassBay(fSW, 0.07, 0.33, G + 7.65, G + 14.25, 0.45, 1.15);
+      addGlassBay(fSW, 0.67, 0.93, G + 7.65, G + 14.25, 0.45, 1.15);
+      addGlassBay(fSE, 0.37, 0.59, G + 7.65, G + 20.45, 0.45, 1.25);
+
+      const bayGlass = new THREE.BufferGeometry();
+      bayGlass.setAttribute('position', new THREE.Float32BufferAttribute(glassPos, 3));
+      bayGlass.setAttribute('uv', new THREE.Float32BufferAttribute(glassUv, 2));
+      bayGlass.setIndex(glassIdx);
+      bayGlass.computeVertexNormals();
+      const bayGlassMesh = new THREE.Mesh(bayGlass, greenGlass);
+      bayGlassMesh.name = 'tower-podium-glass-bays';
+      scene.add(bayGlassMesh);
+
+      // ---- 白い格子スカイライトのアウェニング（南西の左右の窓＋南東の大きな窓） ----
+      const addAwning = (
+        pos: number[],
+        uv: number[],
+        idx: number[],
+        f: Face,
+        t0: number,
+        t1: number,
+        halfW: number,
+        outTop: number,
+        outLow: number,
+        yTop: number,
+        yLow: number,
+        panels: number,
+        withFrames: boolean,
+        ribs: number[],
+        frameChords: { p0: { x: number; y: number; z: number }; p1: { x: number; y: number; z: number } }[],
+      ): void => {
+        const C = f.P((t0 + t1) / 2, 0);
+        const pt = (u: number, out: number, y: number): { x: number; y: number; z: number } => ({
+          x: C.x + f.tx * u + f.nx * out,
+          y,
+          z: C.z + f.tz * u + f.nz * out,
+        });
+        for (let i = 0; i < panels; i++) {
+          const u0 = -halfW + (i / panels) * halfW * 2;
+          const u1 = -halfW + ((i + 1) / panels) * halfW * 2;
+          const A = pt(u0, outTop, yTop);
+          const B = pt(u1, outTop, yTop);
+          const C2 = pt(u1, outLow, yLow);
+          const D = pt(u0, outLow, yLow);
+          const base = pos.length / 3;
+          pos.push(A.x, A.y, A.z, B.x, B.y, B.z, C2.x, C2.y, C2.z, D.x, D.y, D.z);
+          uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+        if (withFrames) {
+          frameChords.push({ p0: pt(-halfW, outTop, yTop), p1: pt(halfW, outTop, yTop) });
+          frameChords.push({ p0: pt(-halfW, outLow, yLow), p1: pt(halfW, outLow, yLow) });
+          for (const frac of ribs) {
+            const uu = frac * halfW;
+            frameChords.push({ p0: pt(uu, outTop, yTop), p1: pt(uu, outLow, yLow) });
+          }
+        }
+        // 軒先の電飾
+        const n = Math.max(2, Math.round((halfW * 2) / 1.3));
+        for (let i = 0; i <= n; i++) {
+          const u = -halfW + (i / n) * halfW * 2;
+          const p = pt(u, outLow + 0.06, yLow - 0.1);
+          ctx.addGold(p.x, p.y, p.z);
+          if (i % 5 === 0) ctx.addSparkle(p.x, p.y + 0.02, p.z);
+        }
+      };
+
+      const swSkyPos: number[] = [];
+      const swSkyUv: number[] = [];
+      const swSkyIdx: number[] = [];
+      const swChords: { p0: { x: number; y: number; z: number }; p1: { x: number; y: number; z: number } }[] = [];
+      for (const [t0, t1] of [[0.07, 0.33], [0.67, 0.93]] as [number, number][]) {
+        const W = (t1 - t0) * fSW.len;
+        addAwning(swSkyPos, swSkyUv, swSkyIdx, fSW, t0, t1, W / 2 + 0.28, 1.72, 4.35, G + 8.35, G + 6.6, 6, true, [], swChords);
+      }
+      {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(swSkyPos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(swSkyUv, 2));
+        geo.setIndex(swSkyIdx);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, mats.lobbySkylight);
+        mesh.name = 'tower-podium-sw-skylight-flank';
+        scene.add(mesh);
+        for (const ch of swChords) addChordBox(scene, ch.p0, ch.p1, 0.14, 0.18, granite, 'tower-podium-sw-skylight-frame');
+      }
+      const seSkyPos: number[] = [];
+      const seSkyUv: number[] = [];
+      const seSkyIdx: number[] = [];
+      const seChords: { p0: { x: number; y: number; z: number }; p1: { x: number; y: number; z: number } }[] = [];
+      {
+        const W = (0.59 - 0.37) * fSE.len;
+        addAwning(seSkyPos, seSkyUv, seSkyIdx, fSE, 0.37, 0.59, W / 2 + 0.35, 1.8, 5.1, G + 8.6, G + 6.7, 8, true, [-0.5, 0, 0.5], seChords);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(seSkyPos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(seSkyUv, 2));
+        geo.setIndex(seSkyIdx);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, mats.lobbySkylight);
+        mesh.name = 'tower-podium-se-skylight';
+        scene.add(mesh);
+        for (const ch of seChords) addChordBox(scene, ch.p0, ch.p1, 0.15, 0.2, granite, 'tower-podium-se-skylight-frame');
+      }
+
+      // ---- 屋上に載せる大きなガラス屋根（グリーンガラスのヴォールト） ----
+      const qx = Math.SQRT1_2;
+      const qz = Math.SQRT1_2;
+      const nx = Math.SQRT1_2;
+      const nz = -Math.SQRT1_2;
+      const V = fSE.P(0.48, -8.2);
+      const VR = 4.25;
+      const VL = 21.0;
+      const vBase = G + 22.35;
+      {
+        const segL = 8;
+        const segA = 20;
+        const vPos: number[] = [];
+        const vUv: number[] = [];
+        const vIdx: number[] = [];
+        for (let i = 0; i <= segL; i++) {
+          const u = -VL / 2 + (i / segL) * VL;
+          for (let j = 0; j <= segA; j++) {
+            const th = (j / segA) * Math.PI;
+            vPos.push(V.x + nx * u + qx * VR * Math.cos(th), vBase + VR * Math.sin(th), V.z + nz * u + qz * VR * Math.cos(th));
+            vUv.push((i / segL) * (VL / 4), (j / segA) * 2);
+          }
+        }
+        for (let i = 0; i < segL; i++) {
+          for (let j = 0; j < segA; j++) {
+            const a = i * (segA + 1) + j;
+            const b = a + 1;
+            const c = a + (segA + 1);
+            const d = c + 1;
+            vIdx.push(a, c, b, b, c, d);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(vPos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(vUv, 2));
+        geo.setIndex(vIdx);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, greenGlass);
+        mesh.name = 'tower-podium-roof-vault-glass';
+        scene.add(mesh);
+
+        // 両端の半円ガラス面
+        const ePos: number[] = [];
+        const eIdx: number[] = [];
+        for (const side of [-1, 1]) {
+          const u = side * VL / 2;
+          const cx = V.x + nx * u;
+          const cz = V.z + nz * u;
+          const b0 = ePos.length / 3;
+          ePos.push(cx, vBase, cz);
+          for (let j = 0; j <= segA; j++) {
+            const th = (j / segA) * Math.PI;
+            ePos.push(cx + qx * VR * Math.cos(th), vBase + VR * Math.sin(th), cz + qz * VR * Math.cos(th));
+          }
+          for (let j = 0; j < segA; j++) eIdx.push(b0, b0 + 1 + j, b0 + 2 + j);
+        }
+        const eGeo = new THREE.BufferGeometry();
+        eGeo.setAttribute('position', new THREE.Float32BufferAttribute(ePos, 3));
+        eGeo.setIndex(eIdx);
+        eGeo.computeVertexNormals();
+        const ends = new THREE.Mesh(eGeo, greenGlass);
+        ends.name = 'tower-podium-roof-vault-ends';
+        scene.add(ends);
+
+        // 鉄骨のアーチリブ9本・縦パーリン5本・花崗岩の立上り・雪
+        const ribItems: InstanceItem[] = [];
+        for (let i = 0; i <= 8; i++) {
+          const u = -VL / 2 + (i / 8) * VL;
+          ribItems.push({ x: V.x + nx * u, y: vBase, z: V.z + nz * u, rotY: (3 * Math.PI) / 4 });
+        }
+        addInstances(scene, new THREE.TorusGeometry(VR, 0.12, 6, 24, Math.PI), mats.metalLight, ribItems, 'tower-podium-roof-vault-ribs');
+        const purlinItems: InstanceItem[] = [];
+        for (const th of [Math.PI / 6, Math.PI / 3, Math.PI / 2, (2 * Math.PI) / 3, (5 * Math.PI) / 6]) {
+          purlinItems.push({
+            x: V.x + qx * VR * Math.cos(th),
+            y: vBase + VR * Math.sin(th) + 0.06,
+            z: V.z + qz * VR * Math.cos(th),
+            sx: VL + 0.3,
+            sy: 0.1,
+            sz: 0.13,
+            rotY: Math.PI / 4,
+          });
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalLight, purlinItems, 'tower-podium-roof-vault-purlins');
+        const kerbItems: InstanceItem[] = [];
+        const snowItems: InstanceItem[] = [];
+        for (const side of [-1, 1]) {
+          kerbItems.push({ x: V.x + qx * (VR - 0.14) * side, y: G + 22.175, z: V.z + qz * (VR - 0.14) * side, sx: VL + 0.5, sy: 0.35, sz: 0.34, rotY: Math.PI / 4 });
+          kerbItems.push({ x: V.x + nx * (VL / 2 - 0.12) * side, y: G + 22.175, z: V.z + nz * (VL / 2 - 0.12) * side, sx: 2 * (VR - 0.05), sy: 0.35, sz: 0.34, rotY: -Math.PI / 4 });
+          snowItems.push({ x: V.x + qx * (VR - 0.14) * side, y: G + 22.41, z: V.z + qz * (VR - 0.14) * side, sx: VL + 0.3, sy: 0.08, sz: 0.4, rotY: Math.PI / 4 });
+          snowItems.push({ x: V.x + nx * (VL / 2 - 0.12) * side, y: G + 22.41, z: V.z + nz * (VL / 2 - 0.12) * side, sx: 2 * (VR - 0.2), sy: 0.08, sz: 0.4, rotY: -Math.PI / 4 });
+        }
+        snowItems.push({ x: V.x, y: vBase + VR + 0.07, z: V.z, sx: VL * 0.72, sy: 0.12, sz: 0.46, rotY: Math.PI / 4 });
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, kerbItems, 'tower-podium-roof-vault-base');
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), sharedSnowMat(), snowItems, 'tower-podium-roof-vault-snow');
+
+        // ヴォールト内部の暖色の帯と電飾
+        for (let k = 0; k < 3; k++) {
+          glowItems.push({ x: V.x, y: vBase + 1.1 + k * 0.95, z: V.z, sx: VL - 2.4, sy: 0.1, sz: 0.1, rotY: Math.PI / 4 });
+        }
+        for (let i = 0; i <= 20; i++) {
+          const u = -VL / 2 + (i / 20) * VL;
+          const gx = V.x + nx * u;
+          const gz = V.z + nz * u;
+          ctx.addGold(gx, vBase + VR + 0.16, gz);
+          if (i % 4 === 0) ctx.addSparkle(gx, vBase + VR + 0.2, gz);
+        }
+        for (const side of [-1, 1]) {
+          for (let i = 0; i <= 16; i++) {
+            const u = -VL / 2 + 0.4 + (i / 16) * (VL - 0.8);
+            const gx = V.x + nx * u + qx * VR * side;
+            const gz = V.z + nz * u + qz * VR * side;
+            ctx.addGold(gx, vBase + 0.2, gz);
+            if (i % 5 === 0) ctx.addSparkle(gx, vBase + 0.25, gz);
+          }
+          ctx.addSparkle(V.x + nx * (VL / 2) * side, vBase + VR + 0.08, V.z + nz * (VL / 2) * side);
+        }
+      }
+
+      // ---- 多層アーケードの仕上げ（追加の石の帯・歯飾りコーニス） ----
+      const extraBands: InstanceItem[] = [];
+      for (const [f, y0, y1] of [[fSW, G + 17.7, G + 18.05], [fSE, G + 10.9, G + 11.25], [fSE, G + 17.7, G + 18.05]] as [Face, number, number][]) {
+        const c = f.P(0.5, 0.24);
+        extraBands.push({ x: c.x, y: (y0 + y1) / 2, z: c.z, sx: f.len + 0.1, sy: y1 - y0, sz: 0.34, rotY: f.rot });
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, extraBands, 'tower-podium-extra-bands');
+
+      const dentilItems: InstanceItem[] = [];
+      for (const f of [fSW, fSE]) {
+        const n = Math.round(f.len / 0.95);
+        for (let i = 0; i <= n; i++) {
+          const p = f.P(i / n, 0.42);
+          dentilItems.push({ x: p.x, y: G + 21.0, z: p.z, sx: 0.42, sy: 0.44, sz: 0.34, rotY: f.rot });
+        }
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, dentilItems, 'tower-podium-dentils');
+
+      // ---- ガラス面の桟・枠・室内灯をまとめて描画 ----
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalLight, gridItems, 'tower-podium-glass-grid');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, frameItems, 'tower-podium-glass-frames');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWarm, glowItems, 'tower-podium-glass-glow');
+    }
     // 正面のガラス越しの明るいロビーの見た目を強調する透明ガラス面
     addPlane(scene, new THREE.MeshStandardMaterial({ color: '#dcebf5', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false, emissive: '#7e9bb0', emissiveIntensity: 0.35 }), 13.5, 5.4, 355.25, G + 2.72, 527.0, 0.811, 0, 'lobby-front-glass');
     // 入口のキャノピー（基壇の北西辺から張り出すガラス屋根）と頭上サイン

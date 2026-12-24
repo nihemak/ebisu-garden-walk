@@ -1152,3 +1152,17 @@
   6. 背面（`out=-7.0m`）に5ベイ（`along -9.0/-4.5/0/4.5/9.0m`）×3階（`G+2.75m` 1.45×2.8m、`G+6.75m` 1.45×2.4m、`G+10.0m` 1.3×2.0m）の計15窓と石枠を追加した。
 - 新しいテクスチャ・点光源・GLB・当たり判定は追加していない。新設マテリアルは `chateauOculusMat`（白 `MeshBasicMaterial`）1種のみ。新設インスタンス6コール（`chateau-crest-finials`・`chateau-arch-hoods`・`chateau-iron-scrolls`・`chateau-oculus-glass`・`chateau-oculus-frame`・`chateau-slate-trim`）と単体メッシュ4コール（側面・背面ドーマーの屋根各2基）。`ctx.addGold` +8点、`ctx.addSparkle` +9点を追加した。`scripts/smoke.mjs` の項目数は91のまま。
 - 既存の建物本体・正面張り出し・当たり判定・順路81点・ヒーロービュー11視点・点光源22は維持した。`vitest` 33/33、`smoke` **91 / 91**、`smoke:mobile` 35/35、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算・実測値は `docs/R8_32_REFERENCE.md` を参照。
+
+---
+
+## 48. R8.33 タワー基壇の曲面グリーンガラス・大屋根ヴォールト・多層アーケードの実施メモ（2026-12-24）
+
+- R8.28 の差分監査の P1「G-01 タワー基壇の曲面ガラス・多層アーケード・大きなガラス屋根が簡略」に対応した。詳細は [`docs/R8_33_REFERENCE.md`](./R8_33_REFERENCE.md)、監査台帳の更新は [`docs/STREETVIEW_GAP_AUDIT.md`](./STREETVIEW_GAP_AUDIT.md) 第12節。
+- 参照した公開画像・Street View の観察: Wikimedia Commons の恵比寿ガーデンプレイスタワー外観写真では、ピンク花崗岩の基壇に多層の水平帯と柱列、緑がかったガラスのカーテンウォール、白い格子のスカイライト屋根、曲面／ヴォールト状のガラス屋根が見える。R8.22/R8.26 で基壇の柱列・モザイク・水平帯・ピラスター・南西側のガラスキューポラと白い格子スカイライトを追加していたが、基壇全体の曲面ガラスと大きなガラス屋根のボリュームは簡略だった。実在の写真・ロゴ・素材は取り込まず、形・色・配置の観察のみに使った。
+- `src/world/garden_facilities.ts` のタワー基壇ブロックに、南西（SW）面 `(385.2,626.2)→(335.1,576.7)` と南東（SE）面 `(443.1,609.7)→(394.5,656.0)` を基準とする面座標（`makeFace`）を置き、次を追加した。
+  1. 曲面グリーンガラスの窓（`tower-podium-glass-bays`）: 新設共有マテリアル `towerPodiumGreenGlass`（`#7fae9f`・透過0.42・`tex.nightEnv` 反射）で、`out(u)=baseOut+bulge×sin(πu)`（`baseOut=0.45m`）の8分割曲面を SW 左 `t=0.07〜0.33`（幅約18.31m・`G+7.65〜14.25m`・`bulge=1.15m`）、SW 右 `t=0.67〜0.93`（同寸法）、SE 中央 `t=0.37〜0.59`（幅約14.77m・`G+7.65〜20.45m`・`bulge=1.25m`）に配置した。縦桟9本と横桟5段（8分割の弦材）を `tower-podium-glass-grid`、花崗岩の窓台・まぐさ・付柱を `tower-podium-glass-frames`、暖色の室内灯帯を `tower-podium-glass-glow` にまとめた。
+  2. 白い格子スカイライトの庇: `mats.lobbySkylight` を再利用し、SW 左右は各6面パネル・`out=1.72m` `G+8.35m` から `out=4.35m` `G+6.6m`（`tower-podium-sw-skylight-flank`・梁4本）、SE 中央は8面パネル・`out=1.8m` `G+8.6m` から `out=5.1m` `G+6.7m`（`tower-podium-se-skylight`・梁とリブ計5本）を追加した。
+  3. 屋上のグリーンガラス・ヴォールト: SE 面から内側へ8.2mの屋上 `fSE.P(0.48,-8.2)` ≈ `(414.12,625.99)` に、長さ21.0m・半幅4.25m・立上り `G+22.35m`・頂部 `G+26.60m` の半円筒ヴォールトを追加した。ガラス殻 `tower-podium-roof-vault-glass` と両端の半円ガラス面 `tower-podium-roof-vault-ends`、半円トーラスのアーチリブ9本 `tower-podium-roof-vault-ribs`、縦パーリン5本 `tower-podium-roof-vault-purlins`、花崗岩の立上り4辺 `tower-podium-roof-vault-base`、雪5本 `tower-podium-roof-vault-snow`、内部の暖色帯3本、棟・軒の電飾を追加した。既存の屋上パビリオン `(420,598)`・植栽・塔シャフトには干渉しない。
+  4. 多層アーケードの層: 追加のクリーム石の帯3本（SW `G+17.7〜18.05m`、SE `G+10.9〜11.25m`・`G+17.7〜18.05m`、外向き0.24m・奥行き0.34m・`tower-podium-extra-bands`）と歯飾りコーニス（0.42×0.44×0.34m・約0.95m間隔・SW 75個・SE 72個・`tower-podium-dentils`）を追加した。
+- 新しいテクスチャ・点光源・GLB・当たり判定は追加していない。新設マテリアルは `towerPodiumGreenGlass` 1種のみ。新設描画オブジェクトは23個。`ctx.addGold` +145点（合計 41,129）、`ctx.addSparkle` +39点（合計 7,181）を追加した。`scripts/smoke.mjs` の項目数は91のまま。追加要素はすべて地上約6.6m以上のため新しい当たり判定は不要だった。
+- 既存の基壇外形・当たり判定 `tower-podium`・高層シャフト・ロビー内装・順路81点・ヒーロービュー11視点・点光源22は維持した。`vitest` 33/33、`smoke` **91 / 91**、`smoke:mobile` 35/35、`traverse` 8/8（81/81）、`budget` エラー0、`npm run verify` 成功。予算・実測値は `docs/R8_33_REFERENCE.md` を参照。
