@@ -805,6 +805,28 @@ async function main() {
       );
     }
 
+    // R8.35: ガーデンホールのガラスロビー・花崗岩の門柱（当たり判定）と既存の順路
+    {
+      const r835 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const lobbyWall = p(422.39, 632.71);
+        const pier = p(426.24, 626.98);
+        const routePts = [[421.4, 544.4], [435.7, 558.7], [450.0, 573.0], [432.0, 638.0], [420.0, 641.0], [420.0, 650.0], [398.0, 658.0], [455.0, 635.0]];
+        const blockedRoute = routePts.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          lobbyWall: lobbyWall.res.hit && lobbyWall.near.some((n) => n.includes('garden-hall-glass-lobby')),
+          pier: pier.res.hit && pier.near.some((n) => n.includes('garden-hall-granite-pier')),
+          routeClear: blockedRoute.length === 0,
+          blockedRoute,
+        };
+      });
+      check(
+        'R8.35: ガーデンホールのガラスロビーと花崗岩の門柱に当たり判定があり、既存の順路を塞いでいない',
+        r835.lobbyWall && r835.pier && r835.routeClear,
+        `lobbyWall=${r835.lobbyWall} pier=${r835.pier} routeClear=${r835.routeClear} blocked=${JSON.stringify(r835.blockedRoute)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

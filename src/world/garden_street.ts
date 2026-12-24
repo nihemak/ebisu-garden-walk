@@ -1018,6 +1018,210 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
       addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), snowItems, 'garden-hall-cornice-snow');
       void nRot;
     }
+    // ---- R8.35 (F-06): ガーデンホールの角張ったガラスキャノピー・ガラスロビー・花崗岩ファサード ----
+    {
+      const ha = { x: 437.0, z: 615.5 };
+      const hb = { x: 403.0, z: 648.0 };
+      const hdx = hb.x - ha.x;
+      const hdz = hb.z - ha.z;
+      const hlen = Math.hypot(hdx, hdz);
+      const htx = hdx / hlen;
+      const htz = hdz / hlen;
+      const hnl = Math.hypot(0.72, 0.69);
+      const hnx = 0.72 / hnl;
+      const hnz = 0.69 / hnl;
+      const hRot = -Math.atan2(htz, htx);
+      const hAt = (d: number, out: number, y: number): { x: number; y: number; z: number } => ({
+        x: ha.x + htx * d + hnx * out,
+        y,
+        z: ha.z + htz * d + hnz * out,
+      });
+      const granite = mats.b22PinkGranite;
+      const tealFrame = mats.b5TealSteel;
+      const lobbyGlass = sharedMat('gardenHallLobbyGlass', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#86b7b3',
+          roughness: 0.08,
+          metalness: 0.42,
+          transparent: true,
+          opacity: 0.34,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          emissive: '#2d5752',
+          emissiveIntensity: 0.62,
+          envMap: tex.nightEnv,
+          envMapIntensity: 1.25,
+        }),
+      ) as THREE.Material;
+      const graniteItems: InstanceItem[] = [];
+      const lobbyFrameItems: InstanceItem[] = [];
+      const canopyFrameItems: InstanceItem[] = [];
+
+      // ---- 1. ガラスロビー（正面入口の張り出し。5面のファセット硝子張り） ----
+      const plan = [
+        { d: 17.7, out: 0.12 },
+        { d: 18.0, out: 1.55 },
+        { d: 20.9, out: 2.35 },
+        { d: 24.2, out: 2.35 },
+        { d: 27.0, out: 1.55 },
+        { d: 27.3, out: 0.12 },
+      ];
+      const planW = plan.map((p) => {
+        const q = hAt(p.d, p.out, 0);
+        return { x: q.x, z: q.z };
+      });
+      const yBase = G + 0.28;
+      const yTop = G + 5.06;
+      {
+        const lPos: number[] = [];
+        const lUv: number[] = [];
+        const lIdx: number[] = [];
+        for (let i = 0; i < planW.length - 1; i++) {
+          const p0 = planW[i];
+          const p1 = planW[i + 1];
+          const base = lPos.length / 3;
+          lPos.push(p0.x, yBase, p0.z, p1.x, yBase, p1.z, p1.x, yTop, p1.z, p0.x, yTop, p0.z);
+          lUv.push(0, 0, 1, 0, 1, 1, 0, 1);
+          lIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          const dxs = p1.x - p0.x;
+          const dzs = p1.z - p0.z;
+          const segL = Math.hypot(dxs, dzs);
+          const segRot = -Math.atan2(dzs, dxs);
+          // 腰の花崗岩の立上り（G〜yBase）
+          graniteItems.push({ x: (p0.x + p1.x) / 2, y: G + 0.14, z: (p0.z + p1.z) / 2, sx: segL + 0.08, sy: 0.28, sz: 0.24, rotY: segRot });
+          // 上下の鉄骨枠
+          for (const [yy0, yy1] of [[yBase, yBase + 0.14], [yTop - 0.1, yTop + 0.06]] as [number, number][]) {
+            lobbyFrameItems.push({ x: (p0.x + p1.x) / 2, y: (yy0 + yy1) / 2, z: (p0.z + p1.z) / 2, sx: segL + 0.04, sy: yy1 - yy0, sz: 0.14, rotY: segRot });
+          }
+          // 側面と正面の途中の扉・縦枠
+          collision.addWall(p0.x, p0.z, p1.x, p1.z, 'garden-hall-glass-lobby');
+        }
+        const lg = new THREE.BufferGeometry();
+        lg.setAttribute('position', new THREE.Float32BufferAttribute(lPos, 3));
+        lg.setAttribute('uv', new THREE.Float32BufferAttribute(lUv, 2));
+        lg.setIndex(lIdx);
+        lg.computeVertexNormals();
+        const lobby = new THREE.Mesh(lg, lobbyGlass);
+        lobby.name = 'garden-hall-glass-lobby';
+        scene.add(lobby);
+        // 縦枠（6頂点＋正面の扉まわり）
+        for (let i = 0; i < plan.length; i++) {
+          const w = planW[i];
+          lobbyFrameItems.push({ x: w.x, y: (yBase + yTop) / 2, z: w.z, sx: 0.13, sy: yTop - yBase, sz: 0.17, rotY: hRot });
+        }
+        for (const d of [21.25, 22.55, 23.85]) {
+          const p = hAt(d, 2.35, 0);
+          const w = d === 22.55 ? 0.08 : 0.16;
+          lobbyFrameItems.push({ x: p.x, y: (yBase + yTop) / 2, z: p.z, sx: w, sy: yTop - yBase, sz: d === 22.55 ? 0.12 : 0.18, rotY: hRot });
+        }
+        // 正面の横枠（腰高のガラス桟と扉の上枠）
+        for (const [d0, d1] of [[18.0, 20.9], [20.9, 24.2], [24.2, 27.0]] as [number, number][]) {
+          const p0 = hAt(d0, 2.35, 0);
+          const p1 = hAt(d1, 2.35, 0);
+          const dxs = p1.x - p0.x;
+          const dzs = p1.z - p0.z;
+          const segL = Math.hypot(dxs, dzs);
+          const segRot = -Math.atan2(dzs, dxs);
+          lobbyFrameItems.push({ x: (p0.x + p1.x) / 2, y: G + 2.12, z: (p0.z + p1.z) / 2, sx: segL, sy: 0.08, sz: 0.07, rotY: segRot });
+          if (d0 === 20.9) {
+            lobbyFrameItems.push({ x: (p0.x + p1.x) / 2, y: G + 3.98, z: (p0.z + p1.z) / 2, sx: segL, sy: 0.12, sz: 0.1, rotY: segRot });
+          }
+        }
+        // ロビー内部の天井灯（既存キャノピーの下、扉の上）
+        const lp = hAt(22.55, 2.12, G + 4.9);
+        addBox(scene, { material: mats.glowWarm, cx: lp.x, cz: lp.z, sx: 3.0, sy: 0.08, sz: 0.16, y0: G + 4.86, y1: G + 4.94, rotY: hRot, name: 'garden-hall-lobby-soffit-light' });
+        // 正面中央の扉の合わせ目に金色の電飾
+        for (let i = 0; i < 7; i++) {
+          const g = hAt(22.55, 2.42, G + 0.6 + i * 0.55);
+          ctx.addGold(g.x, g.y, g.z);
+          if (i === 0) ctx.addSparkle(g.x, g.y, g.z);
+        }
+      }
+
+      // ---- 2. 角張ったガラスキャノピー（既存クリーム庇の上に重ねる折り紙状のファセット屋根） ----
+      {
+        const cDs = [14.9, 18.5, 22.55, 26.6, 30.2];
+        const attachOut = 2.3;
+        const attachY = G + 5.58;
+        const eaveOuts = [3.55, 4.85, 3.72, 4.85, 3.55];
+        const eaveY = G + 4.74;
+        const attachPts = cDs.map((d) => hAt(d, attachOut, attachY));
+        const eavePts = cDs.map((d, i) => hAt(d, eaveOuts[i], eaveY));
+        const cPos: number[] = [];
+        const cUv: number[] = [];
+        const cIdx: number[] = [];
+        for (let i = 0; i < cDs.length - 1; i++) {
+          const A = attachPts[i];
+          const B = attachPts[i + 1];
+          const C = eavePts[i + 1];
+          const D = eavePts[i];
+          const base = cPos.length / 3;
+          cPos.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z, D.x, D.y, D.z);
+          cUv.push(0, 0, 1, 0, 1, 1, 0, 1);
+          cIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+        const cg = new THREE.BufferGeometry();
+        cg.setAttribute('position', new THREE.Float32BufferAttribute(cPos, 3));
+        cg.setAttribute('uv', new THREE.Float32BufferAttribute(cUv, 2));
+        cg.setIndex(cIdx);
+        cg.computeVertexNormals();
+        const canopy = new THREE.Mesh(cg, mats.glassRoof);
+        canopy.name = 'garden-hall-angular-canopy';
+        scene.add(canopy);
+        // 取付側・軒先の水平梁（インスタンス）と斜めの折りリブ（addChordBox）
+        const pushBeam = (p0: { x: number; y: number; z: number }, p1: { x: number; y: number; z: number }): void => {
+          const dxs = p1.x - p0.x;
+          const dzs = p1.z - p0.z;
+          const segL = Math.hypot(dxs, dzs);
+          canopyFrameItems.push({ x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2, z: (p0.z + p1.z) / 2, sx: segL + 0.06, sy: 0.13, sz: 0.16, rotY: -Math.atan2(dzs, dxs) });
+        };
+        for (let i = 0; i < cDs.length - 1; i++) {
+          pushBeam(attachPts[i], attachPts[i + 1]);
+          pushBeam(eavePts[i], eavePts[i + 1]);
+        }
+        for (let i = 0; i < cDs.length; i++) {
+          addChordBox(scene, attachPts[i], eavePts[i], 0.1, 0.16, tealFrame, 'garden-hall-canopy-rib');
+        }
+        // 軒先の電飾
+        for (let i = 0; i < cDs.length - 1; i++) {
+          const p0 = eavePts[i];
+          const p1 = eavePts[i + 1];
+          const segL = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+          const n = Math.max(2, Math.round(segL / 0.85));
+          for (let k = 0; k <= n; k++) {
+            const t = k / n;
+            const gx = p0.x + (p1.x - p0.x) * t + hnx * 0.06;
+            const gz = p0.z + (p1.z - p0.z) * t + hnz * 0.06;
+            ctx.addGold(gx, eaveY - 0.1, gz);
+            if ((i * 5 + k) % 4 === 0) ctx.addSparkle(gx, eaveY - 0.06, gz);
+          }
+        }
+      }
+
+      // ---- 3. 花崗岩のファサード（腰壁・入口を挟む大きな門柱・控え壁） ----
+      {
+        // 腰壁（幅広のピンク花崗岩）
+        const pl = hAt(hlen / 2, 0.22, 0);
+        graniteItems.push({ x: pl.x, y: G + 0.6, z: pl.z, sx: hlen - 1.0, sy: 1.2, sz: 0.42, rotY: hRot });
+        // ロビーを挟む大きな門柱（2本）＋台座・柱頭
+        for (const d of [15.75, 29.25]) {
+          const p = hAt(d, 0.86, 0);
+          graniteItems.push({ x: p.x, y: (G + G + 13.25) / 2, z: p.z, sx: 1.5, sy: 13.25, sz: 1.25, rotY: hRot });
+          graniteItems.push({ x: p.x, y: G + 0.55, z: p.z, sx: 1.85, sy: 1.1, sz: 1.55, rotY: hRot });
+          graniteItems.push({ x: p.x, y: G + 12.95, z: p.z, sx: 1.75, sy: 0.6, sz: 1.45, rotY: hRot });
+          collision.addBoxCenter(p.x, p.z, 1.7, 1.7, 'garden-hall-granite-pier');
+        }
+        // ファサードの控え壁（控えめな花崗岩の縦柱）
+        for (const d of [5.5, 14.5, 32.5, 41.5]) {
+          const p = hAt(d, 0.3, 0);
+          graniteItems.push({ x: p.x, y: (G + 1.2 + G + 12.1) / 2, z: p.z, sx: 0.7, sy: 10.9, sz: 0.38, rotY: hRot });
+        }
+      }
+
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), granite, graniteItems, 'garden-hall-granite');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), tealFrame, lobbyFrameItems, 'garden-hall-lobby-frame');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), tealFrame, canopyFrameItems, 'garden-hall-canopy-frame');
+    }
     const hl = new THREE.PointLight('#ffd7ae', 360, 34, 1.4);
     hl.position.set(422.0 + n.x * 2.4, G + 4.8, 630.0 + n.z * 2.4);
     scene.add(hl);
