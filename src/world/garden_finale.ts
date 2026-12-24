@@ -651,6 +651,450 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
   }
 
   // ============================================================
+  // R8.36 (X-01 / X-02): 西側の鉄道・赤レンガ高架・ツタの金網、南側の緑色高架歩道
+  // 歩行範囲外（外周の向こう側）に置く背景・都市構造の装飾。当たり判定は追加しない。
+  // ============================================================
+  {
+    const precinct = GARDEN_PRECINCT;
+    const offsetPolyline = (points: { x: number; z: number }[], dist: number): { x: number; z: number }[] => {
+      const n = points.length;
+      const out: { x: number; z: number }[] = [];
+      for (let i = 0; i < n; i++) {
+        let nx = 0;
+        let nz = 0;
+        const addSeg = (a: { x: number; z: number }, b: { x: number; z: number }): void => {
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const l = Math.hypot(dx, dz) || 1;
+          nx += -dz / l;
+          nz += dx / l;
+        };
+        if (i > 0) addSeg(points[i - 1], points[i]);
+        if (i < n - 1) addSeg(points[i], points[i + 1]);
+        const l = Math.hypot(nx, nz) || 1;
+        out.push({ x: points[i].x + (nx / l) * dist, z: points[i].z + (nz / l) * dist });
+      }
+      return out;
+    };
+    const sampleAlong = (line: { x: number; z: number }[], spacing: number): { x: number; z: number; rot: number }[] => {
+      const res: { x: number; z: number; rot: number }[] = [];
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i];
+        const b = line[i + 1];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1e-6;
+        const rot = -Math.atan2(dz, dx);
+        const n = Math.max(1, Math.round(len / spacing));
+        for (let k = 0; k < n; k++) {
+          const t = k / n;
+          res.push({ x: a.x + dx * t, z: a.z + dz * t, rot });
+        }
+      }
+      return res;
+    };
+    type P2 = { x: number; z: number };
+
+    const railwayMeshMat = sharedMat('railwayVineMesh', () =>
+      new THREE.MeshStandardMaterial({ color: '#2f4a3c', roughness: 0.75, metalness: 0.25, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }),
+    ) as THREE.Material;
+    const railwayArchDark = sharedMat('railwayArchDark', () =>
+      new THREE.MeshStandardMaterial({ color: '#1b1512', roughness: 0.95, metalness: 0.05, emissive: '#100b08', emissiveIntensity: 0.3, side: THREE.DoubleSide }),
+    ) as THREE.Material;
+    const railwayEmbankment = sharedMat('railwayEmbankment', () =>
+      new THREE.MeshStandardMaterial({ color: '#243b2b', roughness: 0.96, metalness: 0.02, emissive: '#132018', emissiveIntensity: 0.25, side: THREE.DoubleSide }),
+    ) as THREE.Material;
+    const viaductTex = tex.brickWall.clone();
+    viaductTex.wrapS = THREE.RepeatWrapping;
+    viaductTex.wrapT = THREE.RepeatWrapping;
+    viaductTex.repeat.set(24, 5);
+    viaductTex.needsUpdate = true;
+    const viaductBrick = sharedMat('railwayViaductBrick', () =>
+      new THREE.MeshStandardMaterial({ map: viaductTex, color: '#f0c8b2', roughness: 0.9, metalness: 0.02, emissive: '#3c1f14', emissiveIntensity: 0.38 }),
+    ) as THREE.Material;
+
+    // ---- X-01: 西側の鉄道・赤レンガのアーチ高架・ツタの金網・ガラスオフィス ----
+    {
+      const westPts = precinct.slice(0, 6);
+      const p0 = westPts[0];
+      const p5 = westPts[5];
+      const northDir = { x: westPts[0].x - westPts[1].x, z: westPts[0].z - westPts[1].z };
+      const nN = Math.hypot(northDir.x, northDir.z);
+      const southDir = { x: westPts[5].x - westPts[4].x, z: westPts[5].z - westPts[4].z };
+      const nS = Math.hypot(southDir.x, southDir.z);
+      const trackPts: P2[] = [
+        { x: p0.x + (northDir.x / nN) * 26, z: p0.z + (northDir.z / nN) * 26 },
+        ...westPts.map((p) => ({ x: p.x, z: p.z })),
+        { x: p5.x + (southDir.x / nS) * 26, z: p5.z + (southDir.z / nS) * 26 },
+      ];
+
+      // 1. 境界内側の木立に沿う、ツタの生い茂る金網フェンス（既存の柵の外側に重ねる）
+      const fenceLine = offsetPolyline(westPts, 1.15);
+      {
+        const pos: number[] = [];
+        const uv: number[] = [];
+        const idx: number[] = [];
+        let acc = 0;
+        for (let i = 0; i < fenceLine.length; i++) {
+          if (i > 0) acc += Math.hypot(fenceLine[i].x - fenceLine[i - 1].x, fenceLine[i].z - fenceLine[i - 1].z);
+          pos.push(fenceLine[i].x, G - 0.45, fenceLine[i].z, fenceLine[i].x, G + 3.35, fenceLine[i].z);
+          uv.push(acc / 1.2, 0, acc / 1.2, 3.8);
+          if (i < fenceLine.length - 1) {
+            const a = i * 2;
+            idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        const mesh = new THREE.Mesh(g, railwayMeshMat);
+        mesh.name = 'railway-vine-chainlink';
+        scene.add(mesh);
+
+        const fenceItems: InstanceItem[] = [];
+        for (let i = 0; i < fenceLine.length - 1; i++) {
+          const a = fenceLine[i];
+          const b = fenceLine[i + 1];
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const len = Math.hypot(dx, dz) || 1e-6;
+          const rot = -Math.atan2(dz, dx);
+          const nx = (a.x + b.x) / 2;
+          const nz = (a.z + b.z) / 2;
+          fenceItems.push({ x: nx, y: G + 3.4, z: nz, sx: len + 0.1, sy: 0.1, sz: 0.09, rotY: rot });
+          fenceItems.push({ x: nx, y: G + 1.9, z: nz, sx: len + 0.05, sy: 0.07, sz: 0.07, rotY: rot });
+          const nPost = Math.max(1, Math.round(len / 3.2));
+          for (let k = 0; k <= nPost; k++) {
+            const t = k / nPost;
+            fenceItems.push({ x: a.x + dx * t, y: G + 1.45, z: a.z + dz * t, sx: 0.1, sy: 3.9, sz: 0.12, rotY: rot });
+          }
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, fenceItems, 'railway-fence-frame');
+      }
+
+      // 2. 植栽の法面・擁壁・地面（外周の虚空を埋める）
+      addRibbon(scene, { material: railwayEmbankment, points: offsetPolyline(trackPts, 2.7), halfW: 1.8, y: () => G - 0.42, vScale: 2, uvAcross: 2, name: 'railway-embankment' });
+      {
+        const wallLine = offsetPolyline(trackPts, 4.9);
+        const pos: number[] = [];
+        const uv: number[] = [];
+        const idx: number[] = [];
+        let acc = 0;
+        for (let i = 0; i < wallLine.length; i++) {
+          if (i > 0) acc += Math.hypot(wallLine[i].x - wallLine[i - 1].x, wallLine[i].z - wallLine[i - 1].z);
+          pos.push(wallLine[i].x, G - 2.65, wallLine[i].z, wallLine[i].x, G - 0.35, wallLine[i].z);
+          uv.push(acc / 4, 0, acc / 4, 0.6);
+          if (i < wallLine.length - 1) {
+            const a = i * 2;
+            idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        const wall = new THREE.Mesh(g, mats.concrete);
+        wall.name = 'railway-retaining-wall';
+        scene.add(wall);
+      }
+      addRibbon(scene, { material: mats.asphalt, points: offsetPolyline(trackPts, 32), halfW: 27.5, y: () => G - 2.55, vScale: 6, uvAcross: 8, name: 'railway-ground' });
+
+      // 3. 複線の線路（バラスト・枕木・レール）と架線柱
+      addRibbon(scene, { material: mats.stoneDark, points: offsetPolyline(trackPts, 8.4), halfW: 4.1, y: () => G - 2.2, vScale: 3, uvAcross: 4, name: 'railway-ballast' });
+      {
+        const sleepers: InstanceItem[] = [];
+        for (const centerOff of [6.6, 10.2]) {
+          const line = offsetPolyline(trackPts, centerOff);
+          for (const s of sampleAlong(line, 0.95)) {
+            sleepers.push({ x: s.x, y: G - 2.06, z: s.z, sx: 0.22, sy: 0.12, sz: 2.4, rotY: s.rot });
+          }
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.concrete, sleepers, 'railway-sleepers');
+      }
+      {
+        const railItems: InstanceItem[] = [];
+        for (const off of [6.05, 7.15, 9.65, 10.75]) {
+          const line = offsetPolyline(trackPts, off);
+          for (let i = 0; i < line.length - 1; i++) {
+            const a = line[i];
+            const b = line[i + 1];
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const len = Math.hypot(dx, dz) || 1e-6;
+            railItems.push({ x: (a.x + b.x) / 2, y: G - 1.9, z: (a.z + b.z) / 2, sx: len + 0.05, sy: 0.16, sz: 0.08, rotY: -Math.atan2(dz, dx) });
+          }
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalLight, railItems, 'railway-rails');
+      }
+      {
+        const catItems: InstanceItem[] = [];
+        // 架線柱と腕金
+        const postLine = offsetPolyline(trackPts, 13.6);
+        for (const s of sampleAlong(postLine, 24)) {
+          catItems.push({ x: s.x, y: G + 0.8, z: s.z, sx: 0.24, sy: 6.6, sz: 0.24, rotY: s.rot });
+        }
+        const a0 = offsetPolyline(trackPts, 13.6);
+        const a1 = offsetPolyline(trackPts, 5.2);
+        for (let i = 0; i < a0.length - 1; i++) {
+          const mx = (a0[i].x + a1[i].x) / 2;
+          const mz = (a0[i].z + a1[i].z) / 2;
+          const dx = a0[i].x - a1[i].x;
+          const dz = a0[i].z - a1[i].z;
+          const len = Math.hypot(dx, dz) || 1e-6;
+          // 腕金は線路と直交する向き
+          const tx = a0[i + 1].x - a0[i].x;
+          const tz = a0[i + 1].z - a0[i].z;
+          const rot = -Math.atan2(tz, tx);
+          catItems.push({ x: mx, y: G + 3.0, z: mz, sx: 0.16, sy: 0.18, sz: len, rotY: rot });
+        }
+        // 架線（2線）
+        for (const off of [6.6, 10.2]) {
+          const line = offsetPolyline(trackPts, off);
+          for (let i = 0; i < line.length - 1; i++) {
+            const a = line[i];
+            const b = line[i + 1];
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const len = Math.hypot(dx, dz) || 1e-6;
+            catItems.push({ x: (a.x + b.x) / 2, y: G + 2.55, z: (a.z + b.z) / 2, sx: len + 0.1, sy: 0.035, sz: 0.035, rotY: -Math.atan2(dz, dx) });
+          }
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, catItems, 'railway-catenary');
+        // 赤い信号灯（光の粒）
+        const sig1 = offsetPolyline(trackPts, 5.8);
+        ctx.addRed(sig1[3].x, G + 0.9, sig1[3].z);
+        ctx.addRed(sig1[4].x, G + 0.9, sig1[4].z);
+      }
+
+      // 4. 赤レンガのアーチ高架（歩行範囲の西の向こう側）とガラスオフィス
+      const cdx = p5.x - p0.x;
+      const cdz = p5.z - p0.z;
+      const cLen = Math.hypot(cdx, cdz);
+      const ctx2 = cdx / cLen;
+      const ctz = cdz / cLen;
+      const cnx = -ctz;
+      const cnz = ctx2;
+      const cRot = -Math.atan2(ctz, ctx2);
+      const chordAt = (s: number, out: number): P2 => ({ x: p0.x + ctx2 * s + cnx * out, z: p0.z + ctz * s + cnz * out });
+      const viaductS0 = 34;
+      const viaductS1 = 124;
+      const viaductLen = viaductS1 - viaductS0;
+      const viaductSC = (viaductS0 + viaductS1) / 2;
+      const viaductFront = 24.0;
+      const viaductBase = G - 2.6;
+      const viaductTop = G + 7.2;
+      {
+        const c = chordAt(viaductSC, viaductFront + 3.5);
+        addBox(scene, { material: viaductBrick, cx: c.x, cz: c.z, sx: viaductLen, sz: 7.0, y0: viaductBase, y1: viaductTop, rotY: cRot, name: 'railway-brick-viaduct' });
+        addBox(scene, { material: mats.creamStone, cx: c.x, cz: c.z, sx: viaductLen + 0.9, sz: 7.8, y0: viaductTop, y1: viaductTop + 0.55, rotY: cRot, name: 'railway-viaduct-cornice' });
+
+        // アーチの暗い開口（7つ）と石のアーチリング
+        const archN = 7;
+        const archGap = viaductLen / archN;
+        const archCenters: number[] = [];
+        for (let i = 0; i < archN; i++) archCenters.push(viaductS0 + (i + 0.5) * archGap);
+        const archShape = new THREE.Shape();
+        archShape.moveTo(-3.6, 0);
+        archShape.lineTo(3.6, 0);
+        archShape.lineTo(3.6, 4.8);
+        archShape.absarc(0, 4.8, 3.6, 0, Math.PI, false);
+        archShape.lineTo(-3.6, 0);
+        const archGeo = new THREE.ShapeGeometry(archShape, 20);
+        const eDir = { x: -cnx, z: -cnz }; // ガーデン側（東）を向く
+        const faceRot = Math.atan2(eDir.x, eDir.z);
+        const openingItems: InstanceItem[] = [];
+        const ringItems: InstanceItem[] = [];
+        for (const sc of archCenters) {
+          const pt = chordAt(sc, viaductFront - 0.06);
+          openingItems.push({ x: pt.x, y: viaductBase, z: pt.z, rotY: faceRot });
+          const rp = chordAt(sc, viaductFront - 0.16);
+          ringItems.push({ x: rp.x, y: viaductBase + 4.8, z: rp.z, rotY: faceRot });
+        }
+        addInstances(scene, archGeo, railwayArchDark, openingItems, 'railway-arch-openings');
+        addInstances(scene, new THREE.TorusGeometry(3.6, 0.5, 6, 20, Math.PI), mats.creamStone, ringItems, 'railway-arch-rings');
+
+        // レンガの付柱（8本）とパラペット（前後）
+        const brickItems: InstanceItem[] = [];
+        for (let i = 0; i <= archN; i++) {
+          const sc = viaductS0 + i * archGap;
+          const pt = chordAt(sc, viaductFront - 0.35);
+          brickItems.push({ x: pt.x, y: (viaductBase + viaductTop) / 2, z: pt.z, sx: 2.2, sy: viaductTop - viaductBase, sz: 0.8, rotY: cRot });
+        }
+        for (const out of [viaductFront + 0.25, viaductFront + 6.75]) {
+          const pt = chordAt(viaductSC, out);
+          brickItems.push({ x: pt.x, y: viaductTop + 1.0, z: pt.z, sx: viaductLen + 0.4, sy: 0.7, sz: 0.45, rotY: cRot });
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.brick, brickItems, 'railway-brick-trim');
+      }
+
+      // 5. ガラスオフィス（高架の背後にそびえるガラス張りの大オフィス）と青緑のトラス回廊
+      {
+        const officeS0 = 44;
+        const officeS1 = 100;
+        const officeLen = officeS1 - officeS0;
+        const officeSC = (officeS0 + officeS1) / 2;
+        const officeFront = 35.6;
+        const officeDepth = 16.0;
+        const oc = chordAt(officeSC, officeFront + officeDepth / 2);
+        const officeMat = makeFacadeMat(tex.glassFacade, { tint: '#e3f2ec' });
+        addFacadeBlock(scene, {
+          cx: oc.x,
+          cz: oc.z,
+          sx: officeLen,
+          sz: officeDepth,
+          y0: G - 2.6,
+          y1: G + 31.0,
+          rotY: cRot,
+          material: officeMat,
+          uvScale: [2.0, 1.5],
+          name: 'railway-glass-office',
+        });
+        // オフィスの窓を縁取る金属の水平帯と縦柱
+        const trimItems: InstanceItem[] = [];
+        for (const yy of [G + 2.0, G + 6.0, G + 10.0, G + 14.0, G + 18.0, G + 22.0, G + 26.0, G + 29.6]) {
+          const pt = chordAt(officeSC, officeFront - 0.22);
+          trimItems.push({ x: pt.x, y: yy, z: pt.z, sx: officeLen + 0.6, sy: 0.28, sz: 0.36, rotY: cRot });
+        }
+        for (let i = 0; i <= 8; i++) {
+          const sc = officeS0 + 0.4 + (i / 8) * (officeLen - 0.8);
+          const pt = chordAt(sc, officeFront - 0.28);
+          trimItems.push({ x: pt.x, y: (G + 0.4 + G + 30.6) / 2, z: pt.z, sx: 0.6, sy: 30.2, sz: 0.5, rotY: cRot });
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalLight, trimItems, 'railway-office-trim');
+
+        // 青緑の鉄骨トラス回廊（高架の背後の窓際に張り出す）
+        const trussOut = 33.2;
+        const trussS0 = 48;
+        const trussS1 = 96;
+        const trussLen = trussS1 - trussS0;
+        const trussSC = (trussS0 + trussS1) / 2;
+        const trussItems: InstanceItem[] = [];
+        for (const yy of [G + 8.9, G + 11.7]) {
+          const pt = chordAt(trussSC, trussOut);
+          trussItems.push({ x: pt.x, y: yy, z: pt.z, sx: trussLen, sy: 0.26, sz: 0.26, rotY: cRot });
+        }
+        const trussBays = 7;
+        for (let i = 0; i <= trussBays; i++) {
+          const sc = trussS0 + (i / trussBays) * trussLen;
+          const pt = chordAt(sc, trussOut);
+          trussItems.push({ x: pt.x, y: G + 10.3, z: pt.z, sx: 0.22, sy: 2.8, sz: 0.22, rotY: cRot });
+        }
+        const bayLen = trussLen / trussBays;
+        const diagAng = Math.atan2(2.8, bayLen);
+        const diagLen = Math.hypot(2.8, bayLen);
+        for (let i = 0; i < trussBays; i++) {
+          const sc = trussS0 + (i + 0.5) * bayLen;
+          const pt = chordAt(sc, trussOut);
+          trussItems.push({ x: pt.x, y: G + 10.3, z: pt.z, sx: diagLen, sy: 0.16, sz: 0.16, rotY: cRot, rz: i % 2 === 0 ? diagAng : -diagAng });
+        }
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5TealSteel, trussItems, 'railway-office-truss');
+        const tg = chordAt(trussSC, trussOut + 0.4);
+        addBox(scene, { material: mats.glassRoof, cx: tg.x, cz: tg.z, sx: trussLen - 2.0, sz: 4.6, y0: G + 8.62, y1: G + 8.76, rotY: cRot, name: 'railway-office-truss-glass' });
+      }
+
+      // 6. ツタ・低木の塊（金網・高架の上・法面）
+      {
+        const ivy: InstanceItem[] = [];
+        for (const s of sampleAlong(fenceLine, 2.7)) {
+          const sx = rng.range(0.85, 1.45);
+          ivy.push({ x: s.x + rng.range(-0.25, 0.35), y: G + rng.range(1.25, 3.0), z: s.z + rng.range(-0.25, 0.35), sx, sy: rng.range(0.65, 1.1), sz: rng.range(0.7, 1.05), rotY: rng.range(0, Math.PI) });
+        }
+        for (const s of sampleAlong(offsetPolyline(trackPts, 2.6), 3.4)) {
+          ivy.push({ x: s.x, y: G - 0.15, z: s.z, sx: rng.range(1.0, 1.7), sy: rng.range(0.55, 0.95), sz: rng.range(0.9, 1.4), rotY: rng.range(0, Math.PI) });
+        }
+        for (const sc of [40, 50, 61, 73, 84, 96, 108, 119]) {
+          const out = rng.range(24.4, 30.4);
+          const pt = chordAt(sc, out);
+          ivy.push({ x: pt.x, y: G + 8.25, z: pt.z, sx: rng.range(1.3, 2.2), sy: rng.range(0.6, 1.0), sz: rng.range(1.1, 1.8), rotY: rng.range(0, Math.PI) });
+        }
+        addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, ivy, 'railway-ivy');
+      }
+    }
+
+    // ---- X-02: 南側の緑色の鉄骨手すりとガラス／アクリルパネルの高架歩道（昇開デッキ） ----
+    {
+      const southPts = precinct.slice(5, 13).map((p) => ({ x: p.x, z: p.z }));
+      const deckLine = offsetPolyline(southPts, 5.2);
+      const roadLine = offsetPolyline(southPts, 12.0);
+      // デッキ下の道路（虚空を埋め、歩道が道路の上に架かるように見せる）
+      addRibbon(scene, { material: mats.asphalt, points: roadLine, halfW: 10.0, y: () => G - 1.3, vScale: 6, uvAcross: 8, name: 'south-road-surface' });
+      // 歩道デッキの床（レンガ舗装）
+      addRibbon(scene, { material: mats.brickPaving, points: deckLine, halfW: 1.6, y: () => G + 0.35, vScale: 2.2, uvAcross: 1.6, name: 'south-deck-floor' });
+
+      const frameItems: InstanceItem[] = [];
+      const archItems: InstanceItem[] = [];
+      const panelItems: InstanceItem[] = [];
+      const panelShape = new THREE.Shape();
+      panelShape.moveTo(-1, 0);
+      panelShape.lineTo(1, 0);
+      panelShape.lineTo(1, 0.85);
+      panelShape.absarc(0, 0.85, 1, 0, Math.PI, false);
+      panelShape.lineTo(-1, 0);
+      const panelGeo = new THREE.ShapeGeometry(panelShape, 12);
+
+      for (let i = 0; i < deckLine.length - 1; i++) {
+        const a = deckLine[i];
+        const b = deckLine[i + 1];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1e-6;
+        const tx = dx / len;
+        const tz = dz / len;
+        const rot = -Math.atan2(tz, tx);
+        const nX = -tz;
+        const nZ = tx; // 外側（道路側）の法線
+        const at = (t: number, lateral: number): P2 => ({ x: a.x + dx * t + nX * lateral, z: a.z + dz * t + nZ * lateral });
+        const mx = (a.x + b.x) / 2;
+        const mz = (a.z + b.z) / 2;
+        // 床の縁梁・腰壁・手すり（両側）
+        for (const side of [-1, 1]) {
+          const lx = mx + nX * side * 1.55;
+          const lz = mz + nZ * side * 1.55;
+          frameItems.push({ x: lx, y: (G + 0.08 + G + 0.35) / 2, z: lz, sx: len, sy: 0.27, sz: 0.16, rotY: rot });
+          frameItems.push({ x: lx, y: (G + 0.35 + G + 1.02) / 2, z: lz, sx: len, sy: 0.67, sz: 0.11, rotY: rot });
+          frameItems.push({ x: lx, y: G + 1.075, z: lz, sx: len + 0.06, sy: 0.11, sz: 0.2, rotY: rot });
+        }
+        // 緑の鉄骨アーチとアクリルパネル（両側）
+        const nB = Math.max(1, Math.round(len / 2.25));
+        const bayW = len / nB;
+        const k = bayW * 0.47;
+        for (const side of [-1, 1]) {
+          for (let j = 0; j < nB; j++) {
+            const t = (j + 0.5) / nB;
+            const c = at(t, side * 1.56);
+            archItems.push({ x: c.x, y: G + 1.12 + 0.85 * k, z: c.z, sx: k, sy: k, sz: 1, rotY: rot });
+            panelItems.push({ x: c.x, y: G + 1.12, z: c.z, sx: k, sy: k, sz: 1, rotY: rot });
+          }
+          for (let j = 0; j <= nB; j++) {
+            const c = at(j / nB, side * 1.56);
+            frameItems.push({ x: c.x, y: G + 1.12 + (0.85 * k) / 2, z: c.z, sx: 0.085, sy: 0.85 * k, sz: 0.085, rotY: rot });
+          }
+        }
+        // 道路へ立つ支柱とデッキ下の横梁
+        const nCol = Math.max(1, Math.round(len / 7.5));
+        for (let j = 0; j <= nCol; j++) {
+          const t = j / nCol;
+          for (const side of [-1, 1]) {
+            const c = at(t, side * 1.25);
+            frameItems.push({ x: c.x, y: (G - 1.3 + G + 0.08) / 2, z: c.z, sx: 0.2, sy: G + 0.08 - (G - 1.3), sz: 0.2, rotY: rot });
+          }
+        }
+        const nBeam = Math.max(1, Math.round(len / 4.5));
+        for (let j = 0; j <= nBeam; j++) {
+          const c = at(j / nBeam, 0);
+          frameItems.push({ x: c.x, y: G + 0.05, z: c.z, sx: 0.16, sy: 0.14, sz: 3.3, rotY: rot });
+        }
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5TealSteel, frameItems, 'south-deck-green-frame');
+      addInstances(scene, new THREE.TorusGeometry(1, 0.06, 5, 12, Math.PI), mats.b5TealSteel, archItems, 'south-deck-arches');
+      addInstances(scene, panelGeo, mats.glassTint, panelItems, 'south-deck-panels');
+    }
+  }
+
+  // ============================================================
   // 背景の街並み（敷地の外側の高層ビル群。夜の窓明かりで奥行きを出す）
   // ============================================================
   {
@@ -669,7 +1113,7 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       // 西側（線路の向こう・恵比寿南）
       { x: 244, z: 640, w: 26, d: 30, h: 36, mat: 'cityC', rotY: 0.25 },
       { x: 222, z: 710, w: 28, d: 28, h: 44, mat: 'cityB', rotY: 0.1 },
-      { x: 250, z: 560, w: 22, d: 28, h: 30, mat: 'cityA', rotY: -0.1 },
+      // R8.36: 旧 { x: 250, z: 560 } の背景ボックスは、赤レンガ高架の背後のガラスオフィスに置き換えた
       // 北側・北東（くすのき通り・ビール坂の向こう）
       { x: 592, z: 438, w: 26, d: 24, h: 40, mat: 'cityB', rotY: 0.35 },
       { x: 636, z: 378, w: 30, d: 28, h: 56, mat: 'cityA', rotY: 0.2 },

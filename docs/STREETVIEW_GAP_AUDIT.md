@@ -382,3 +382,17 @@ R8.35 で **F-06「ガーデンホールのガラスキャノピーとガラス�
 
 - R8.29 の10件・R8.30 の1件（B-01/D-03）・R8.31 の1件（C-01）・R8.32 の1件（F-01）・R8.33 の1件（G-01）・R8.34 の1件（F-04）と合わせ、監査60件のうち**17件に着手**しました。残り43件は未着手です。
 - 検証は `vitest` 33/33、`smoke` **92 / 92**（R8.35 チェック1件追加）、`smoke:mobile` 35/35、`traverse` 8/8（81/81）、`npm run verify` 成功。実測値は [`docs/R8_35_REFERENCE.md`](./R8_35_REFERENCE.md) を参照してください。
+
+---
+
+## 15. R8.36 による更新（2026-12-24）
+
+R8.36 で **X-01「西側の線路・赤レンガ高架・ツタの金網」** と **X-02「南側の緑色高架歩道」** を実装しました（詳細は [`docs/R8_36_REFERENCE.md`](./R8_36_REFERENCE.md)）。
+
+| 監査ID | R8.36での対応 | 状態 |
+|---|---|---|
+| X-01 | 西側境界の外側に、複線の線路（バラスト・枕木約600本・レール4本・架線柱・腕金・架線・赤い信号灯2点）、ツタの生い茂る金網フェンス `railway-vine-chainlink` と支柱・横枠 `railway-fence-frame`、法面 `railway-embankment`・擁壁 `railway-retaining-wall`・アスファルト地面 `railway-ground`、7つのアーチ（開口 `railway-arch-openings`・クリーム石のアーチリング `railway-arch-rings`）を持つ赤レンガの高架 `railway-brick-viaduct`（`s=34〜124m`・長さ90m・前面 `out=24.0m`・`G-2.6〜G+7.2m`）とコーニス・付柱・パラペット、背後のガラスオフィス `railway-glass-office`（`G-2.6〜G+31.0m`・金属の水平帯と縦柱 `railway-office-trim`）・青緑の鉄骨トラス回廊 `railway-office-truss` とガラス床、ツタ・低木 `railway-ivy` を追加。重なっていた背景の箱1棟（`{x:250,z:560}`）を撤去した | 実装済み（推定・創作） |
+| X-02 | 南側境界の外側に、外側5.2mの線に沿う幅3.2mのレンガ舗装の高架歩道 `south-deck-floor`（`G+0.35m`）と、下の高さ `G-1.3m` を走る幅20mのアスファルト道路 `south-road-surface` を追加。両側に緑色の鉄骨の床縁梁・腰壁・手すり・ベイ支柱・道路からの支柱・横梁 `south-deck-green-frame`、約2.25m間隔の半円アーチ `south-deck-arches` と、アーチ型のガラス／アクリルパネル `south-deck-panels`（`mats.glassTint`）を配置した | 実装済み（推定・創作） |
+
+- R8.29 の10件・R8.30 の1件（B-01/D-03）・R8.31 の1件（C-01）・R8.32 の1件（F-01）・R8.33 の1件（G-01）・R8.34 の1件（F-04）・R8.35 の1件（F-06）と合わせ、監査60件のうち**19件に着手**しました。残り41件は未着手です。
+- 検証は `vitest` 33/33、`smoke` **92 / 92**、`smoke:mobile` 35/35、`traverse` 8/8（81/81）、`npm run verify` 成功。実測値は [`docs/R8_36_REFERENCE.md`](./R8_36_REFERENCE.md) を参照してください。

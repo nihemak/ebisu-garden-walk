@@ -2466,3 +2466,34 @@
 
 - ガラスロビー・角張ったガラスキャノピー・花崗岩の門柱・控え壁の寸法・位置・意匠は推定・創作。R8.33 の曲面グリーンガラス・白い格子スカイライト庇と R8.26 の屋外コロネードがすでに重なっているため、既存クリーム庇の下（ロビー）と上（角張ったガラスキャノピー）に収めている。キャノピーは軒先 `G+4.74m` のため当たり判定なし。
 - 監査60件のうち R8.29 の10件・R8.30 の1件（B-01/D-03）・R8.31 の1件（C-01）・R8.32 の1件（F-01）・R8.33 の1件（G-01）・R8.34 の1件（F-04）・R8.35 の1件（F-06）を合わせて17件に着手。残り43件。次は X-01/X-02（西側の線路・赤レンガ高架、南側の緑色高架歩道）、F-03（カフェテラス）、G-02/G-03（基壇西の円形植栽枡・駐車場開口）などが候補。
+
+---
+
+## 2026-12-24 R8.36 西側の鉄道・赤レンガ高架・ツタの金網、南側の緑色高架歩道（X-01 / X-02）（完了）
+
+- **状況**: R8.28 の差分監査で P1 とされた X-01・X-02 に対応し、外周境界の外側（歩行範囲外）に西側の鉄道・赤レンガ高架・ツタの金網・ガラスオフィスと、南側の緑色鉄骨アーチとアクリルパネルの高架歩道・道路を追加した（詳細は `docs/R8_36_REFERENCE.md`）。既存の建物・当たり判定・順路81点・ヒーロービュー11視点・点光源22は維持した。
+- **新設マテリアル・基準線（`src/world/garden_finale.ts`）**: `railwayVineMesh`（`#2f4a3c`・透過0.4・両面）、`railwayArchDark`（`#1b1512`）、`railwayEmbankment`（`#243b2b`）、`railwayViaductBrick`（既存 `tex.brickWall` を複製し `repeat.set(24,5)` にした派生テクスチャ・`#f0c8b2`・emissive `#3c1f14` 0.38）を新設。オフィスは既存 `tex.glassFacade` を `makeFacadeMat(..., { tint: '#e3f2ec' })` で再利用。西側境界 `GARDEN_PRECINCT[0..5]` を両端26m延長した `trackPts` を `offsetPolyline`・`sampleAlong` で配置した。
+- **X-01 ツタの金網・法面・地面**: 境界の外側1.15mに `G-0.45〜G+3.35m` の網面 `railway-vine-chainlink` と支柱・横枠 `railway-fence-frame`（`mats.metalDark`・支柱約3.2m間隔・高さ3.9m）、外側2.7mに幅3.6mの法面 `railway-embankment`（`G-0.42m`）、外側4.9mに高さ2.3mの擁壁 `railway-retaining-wall`（`G-2.65〜G-0.35m`・`mats.concrete`）、外側32mに幅55mのアスファルト地面 `railway-ground`（`G-2.55m`）を追加した。
+- **X-01 複線の線路**: バラスト `railway-ballast`（外側8.4m・幅8.2m・`G-2.2m`）、枕木 `railway-sleepers`（約0.95m間隔・0.22×0.12×2.4m・`G-2.06m`・`mats.concrete`・約600本）、レール4本 `railway-rails`（軌間1.1mの複線・外側6.05/7.15/9.65/10.75m・断面0.16×0.08m・`G-1.90m`・`mats.metalLight`）、架線柱・腕金・架線 `railway-catenary`（`mats.metalDark`・外側13.6mに約24m間隔の柱、外側13.6→5.2mの腕金、`G+2.55m` の架線）、赤い信号灯2点（`ctx.addRed`）を追加した。
+- **X-01 赤レンガのアーチ高架**: 境界の始点 `p0` から終点 `p5` への直線（長さ249.5m・`t=(0.3627,0.9319)`・`n=(-0.9319,0.3627)`）の `chordAt(s,out)` を使い、`s=34〜124m`（90m）・前面 `out=24.0m`・奥行き7.0m・`G-2.6〜G+7.2m` の `railway-brick-viaduct` とクリーム石のコーニス `railway-viaduct-cornice`（`G+7.2〜7.75m`）を追加した。7つのアーチ中心は `s=40.43/53.29/66.14/79.0/91.86/104.71/117.57m`、開口は幅7.2m・直線部4.8m・半円半径3.6m（頂部 `G+5.8m`）で `ShapeGeometry` の `railway-arch-openings`（`railwayArchDark`）と半円トーラス `railway-arch-rings`（半径3.6m・管0.5m・`mats.creamStone`）にした。付柱8本（2.2×0.8m）と前後のパラペット（`G+7.75〜8.45m`）を `railway-brick-trim`（`mats.brick`）に、高架の上と金網・法面の低木 `railway-ivy`（`IcosahedronGeometry(1,1)`・`mats.foliageLit`）を追加した。
+- **X-01 ガラスオフィスと青緑のトラス回廊**: `s=44〜100m`（56m）・前面 `out=35.6m`・奥行き16m・`G-2.6〜G+31.0m` の `railway-glass-office`（`addFacadeBlock`）に、金属の水平帯8本（`G+2.0〜29.6m`）と縦柱9本（`G+0.4〜30.6m`）`railway-office-trim`（`mats.metalLight`）、`G+8.9〜11.7m` の青緑鉄骨トラス回廊 `railway-office-truss`（弦材2・垂直材8・斜材7・斜材角 `atan(2.8/6.857)≈0.387rad`・`mats.b5TealSteel`）とガラス床 `railway-office-truss-glass`（46×4.6m・`G+8.62〜8.76m`・`mats.glassRoof`）を追加した。背景の街並みから重なっていた `{ x: 250, z: 560, w: 22, d: 28, h: 30, mat: 'cityA' }` の1棟を撤去した。
+- **X-02 南側の高架歩道**: 南側境界 `GARDEN_PRECINCT[5..12]` の外側5.2mに幅3.2mのレンガ舗装デッキ `south-deck-floor`（`G+0.35m`・`mats.brickPaving`）と外側12.0mに幅20mのアスファルト道路 `south-road-surface`（`G-1.3m`）を追加した。両側に緑色鉄骨の床縁梁（`G+0.08〜0.35m`）・腰壁（`G+0.35〜1.02m`）・手すり（`G+1.02〜1.13m`）・ベイ支柱・道路からの支柱（約7.5m間隔）・横梁（約4.5m間隔）を `south-deck-green-frame`（`mats.b5TealSteel`）にまとめ、約2.25m間隔の半円アーチ `south-deck-arches`（`TorusGeometry(1,0.06,5,12,π)`・`k=bayW×0.47`）とアーチ型のアクリルパネル `south-deck-panels`（幅2m・直線部0.85m＋半円半径1mの `ShapeGeometry`・`mats.glassTint`）をインスタンスで配置した。
+- **新設描画オブジェクト・光の粒・ドキュメント**: 新設描画オブジェクトは24個（西側19・南側5）。新しい点光源・当たり判定・画像テクスチャは追加していない（既存 `tex.brickWall` の複製テクスチャ1つのみ）。`ctx.addRed` +2点（赤 310）、金色 41,159・きらめき 7,188 は変更なし。`docs/R8_36_REFERENCE.md` を新規作成し、`SPEC.md` 第61章、`README.md`、`docs/PROGRESS.md`、`docs/FINAL_REPORT.md` 第52節、`docs/EXTERIOR_GAP_ANALYSIS.md` 第30節、`docs/RESEARCH.md` 第51章、`docs/STREETVIEW_GAP_AUDIT.md` 第15節、`CREDITS.md` を更新した（`scripts/smoke.mjs` の項目数は92のまま）。
+
+### 検証結果（R8.36）
+
+- `npm run verify`: **成功（exit 0）**、ログ: `artifacts/verify-r8_36.log`
+  - `typecheck`: 成功
+  - `test`（vitest）: **33 / 33 成功**
+  - `build`: 成功（dist **3.77MB**・11ファイル）
+  - `smoke`: **92 / 92 成功**（全11ヒーロービューの輝度基準、予算・エラー0も通過）
+  - `smoke:mobile`: **35 / 35 成功**
+  - `traverse`: **8 / 8 成功**（**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0）
+  - `budget`: 高 **566コール／1,264,977三角形**、中 **566コール／1,264,977三角形**、低 **279コール／590,628三角形**（いずれも north_gate）、テクスチャ概算 **104.73MB**、点光源22、金色ポイント **41,159**、きらめき **7,188**、赤 **310**、エラー0
+  - ヒーロービュー9 mean=167.78（前回 167.87）・10 mean=106.04（前回 100.31）・11 mean=108.66（前回 108.65）
+- 比較画像: `artifacts/shots/r836-west-promenade.png`、`r836-viaduct-tracks.png`、`r836-viaduct-close.png`、`r836-west-wide.png`、`r836-south-high.png`、`r836-deck-out.png`、`r836-deck-in.png`
+
+### 残る作業・申し送り
+
+- 線路・赤レンガ高架・ガラスオフィス・トラス回廊・高架歩道の長さ・高さ・柱割り・アーチ数は推定・創作。いずれも外周境界の外側の背景・都市構造で、歩行範囲外・当たり判定なし。西側の線路は既存の外周フェンスと法面・擁壁の向こうにあり、園内のプロムナードからは主に金網フェンス・植栽・赤レンガ高架・オフィスが見え、線路そのものは俯瞰や高い視点で見える。南側の高架歩道は園内からは緑色のアーチ列とアクリルパネルの上部が見える（タワー／ガーデンホールへの実際の接続動線は追加していない）。
+- 監査60件のうち R8.29 の10件・R8.30 の1件（B-01/D-03）・R8.31 の1件（C-01）・R8.32 の1件（F-01）・R8.33 の1件（G-01）・R8.34 の1件（F-04）・R8.35 の1件（F-06）・R8.36 の2件（X-01・X-02）を合わせて19件に着手。残り41件。次は F-03（カフェテラス）、G-02 / G-03（基壇西の円形植栽枡・レンガ階段、駐車場・搬入口の開口）、F-07（ガーデンホールの駐車場・搬入口）などが候補。
