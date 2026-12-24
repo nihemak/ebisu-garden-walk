@@ -1256,60 +1256,166 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
   // 背景の街並み（敷地の外側の高層ビル群。夜の窓明かりで奥行きを出す）
   // ============================================================
   {
-    const bgDefs: { x: number; z: number; w: number; d: number; h: number; mat: 'cityA' | 'cityB' | 'cityC'; rotY?: number }[] = [
+    type BgMatKey = 'cityA' | 'cityB' | 'cityC' | 'cityD' | 'cityE' | 'cityF' | 'cityG';
+    type BgStyle = 'box' | 'setback' | 'cyl' | 'slab' | 'brick' | 'glassTower' | 'whiteTower';
+    // R8.43 (X-06): 高さ・形態・色・窓パターンの異なる街並み（ガラス／集合住宅スラブ／赤レンガ／白いタワー）
+    const bgDefs: { x: number; z: number; w: number; d: number; h: number; mat: BgMatKey; rotY?: number; style?: BgStyle }[] = [
       // 東側（恵比寿通り・白金方面）
-      { x: 648, z: 598, w: 30, d: 32, h: 64, mat: 'cityB', rotY: 0.2 },
-      { x: 676, z: 548, w: 28, d: 26, h: 48, mat: 'cityA', rotY: -0.1 },
-      { x: 684, z: 652, w: 24, d: 32, h: 40, mat: 'cityC', rotY: 0.3 },
-      { x: 628, z: 520, w: 26, d: 28, h: 52, mat: 'cityC', rotY: 0.1 },
+      { x: 648, z: 598, w: 30, d: 32, h: 64, mat: 'cityD', rotY: 0.2, style: 'setback' },
+      { x: 676, z: 548, w: 28, d: 26, h: 48, mat: 'cityG', rotY: -0.1, style: 'whiteTower' },
+      { x: 684, z: 652, w: 26, d: 24, h: 28, mat: 'cityF', rotY: 0.3, style: 'brick' },
+      { x: 640, z: 516, w: 36, d: 16, h: 44, mat: 'cityE', rotY: 0.1, style: 'slab' },
       { x: 604, z: 482, w: 22, d: 24, h: 38, mat: 'cityA', rotY: -0.2 },
+      { x: 712, z: 620, w: 34, d: 32, h: 82, mat: 'cityD', rotY: 0.16, style: 'setback' },
+      { x: 716, z: 486, w: 26, d: 26, h: 60, mat: 'cityD', style: 'cyl' },
       // 南側（目黒方面）
-      { x: 588, z: 716, w: 28, d: 26, h: 56, mat: 'cityB', rotY: 0.15 },
+      { x: 588, z: 716, w: 28, d: 26, h: 56, mat: 'cityG', rotY: 0.15, style: 'whiteTower' },
       { x: 636, z: 742, w: 28, d: 26, h: 44, mat: 'cityC', rotY: 0.15 },
-      { x: 460, z: 758, w: 34, d: 26, h: 52, mat: 'cityA', rotY: -0.08 },
+      { x: 460, z: 758, w: 44, d: 16, h: 38, mat: 'cityE', rotY: -0.08, style: 'slab' },
       { x: 412, z: 742, w: 24, d: 26, h: 34, mat: 'cityC', rotY: 0.05 },
+      { x: 696, z: 720, w: 30, d: 22, h: 22, mat: 'cityF', rotY: 0.2, style: 'brick' },
+      { x: 540, z: 792, w: 46, d: 16, h: 36, mat: 'cityE', rotY: 0.1, style: 'slab' },
       // 西側（線路の向こう・恵比寿南）
-      { x: 244, z: 640, w: 26, d: 30, h: 36, mat: 'cityC', rotY: 0.25 },
+      { x: 244, z: 640, w: 28, d: 24, h: 26, mat: 'cityF', rotY: 0.25, style: 'brick' },
       { x: 222, z: 710, w: 28, d: 28, h: 44, mat: 'cityB', rotY: 0.1 },
-      // R8.36: 旧 { x: 250, z: 560 } の背景ボックスは、赤レンガ高架の背後のガラスオフィスに置き換えた
+      { x: 202, z: 584, w: 24, d: 22, h: 22, mat: 'cityF', rotY: 0.12, style: 'brick' },
       // 北側・北東（くすのき通り・ビール坂の向こう）
-      { x: 592, z: 438, w: 26, d: 24, h: 40, mat: 'cityB', rotY: 0.35 },
-      { x: 636, z: 378, w: 30, d: 28, h: 56, mat: 'cityA', rotY: 0.2 },
+      { x: 592, z: 438, w: 34, d: 15, h: 34, mat: 'cityE', rotY: 0.35, style: 'slab' },
+      { x: 636, z: 378, w: 30, d: 28, h: 56, mat: 'cityD', rotY: 0.2, style: 'glassTower' },
       { x: 560, z: 356, w: 24, d: 24, h: 34, mat: 'cityC', rotY: 0.1 },
-      // R8.14: 時計広場の北西背景に置いていた疑似の黄土色商業棟＋ガラスアーチを撤去したため、
-      // 北西側の背景を汎用の街並み（元の 2 棟）に戻す。黄土色の建物とガラス屋根は本来の
-      // センター広場・センタープラザ側（実座標）で別途扱う。
+      { x: 602, z: 318, w: 26, d: 24, h: 66, mat: 'cityG', rotY: 0.12, style: 'whiteTower' },
+      { x: 378, z: 324, w: 36, d: 14, h: 28, mat: 'cityE', rotY: -0.1, style: 'slab' },
       { x: 322, z: 380, w: 26, d: 26, h: 26, mat: 'cityC', rotY: -0.15 },
       { x: 278, z: 350, w: 24, d: 24, h: 22, mat: 'cityB', rotY: 0.0 },
     ];
-    // 背景用の専用マテリアル（低画質では非表示にするため cityA/B と屋上設備のマテリアルを複製して lowHide を付ける）
+    // 背景用の専用マテリアル（低画質では非表示にするため複製して lowHide を付ける）
     const bgMatA = markLowHide((mats.cityA as THREE.MeshBasicMaterial).clone());
     const bgMatB = markLowHide((mats.cityB as THREE.MeshBasicMaterial).clone());
     const bgMatC = markLowHide((mats.cityC as THREE.MeshBasicMaterial).clone());
+    const bgMatD = markLowHide((mats.cityD as THREE.MeshBasicMaterial).clone());
+    const bgMatE = markLowHide((mats.cityE as THREE.MeshBasicMaterial).clone());
+    const bgMatF = markLowHide((mats.cityF as THREE.MeshBasicMaterial).clone());
+    const bgMatG = markLowHide((mats.cityG as THREE.MeshBasicMaterial).clone());
+    const bgMatOf = (k: BgMatKey): THREE.Material => (k === 'cityB' ? bgMatB : k === 'cityC' ? bgMatC : k === 'cityD' ? bgMatD : k === 'cityE' ? bgMatE : k === 'cityF' ? bgMatF : k === 'cityG' ? bgMatG : bgMatA);
     const bgRoofMat = markLowHide((mats.roofDark as THREE.MeshStandardMaterial).clone());
     const bgAcMat = markLowHide((mats.metalDark as THREE.MeshStandardMaterial).clone());
     const bgTankMat = markLowHide((mats.concreteDark as THREE.MeshStandardMaterial).clone());
     const bgAntennaMat = markLowHide((mats.metalLight as THREE.MeshStandardMaterial).clone());
+    const bgTrimMat = markLowHide((mats.b5CreamTrim as THREE.MeshStandardMaterial).clone());
     const bgAcItems: InstanceItem[] = [];
     const bgTankItems: InstanceItem[] = [];
     const bgAntennaItems: InstanceItem[] = [];
+    const bgTrimItems: InstanceItem[] = [];
+    const bgDarkTrimItems: InstanceItem[] = [];
     const bgRng = createRng(7788);
+    const bgCylGeo = new THREE.CylinderGeometry(1, 1, 1, 24);
+    const localToWorld = (b: { x: number; z: number; rotY?: number }, lx: number, lz: number): { x: number; z: number } => {
+      const rot = b.rotY ?? 0;
+      const c = Math.cos(rot);
+      const sn = Math.sin(rot);
+      return { x: b.x + lx * c + lz * sn, z: b.z - lx * sn + lz * c };
+    };
     for (let bi = 0; bi < bgDefs.length; bi++) {
       const b = bgDefs[bi];
       const rot = b.rotY ?? 0;
-      const top = G - 0.5 + b.h;
-      // 個別に名前を付けずマテリアル単位でマージさせる（背景は bgMatA / bgMatB の 2 コールに集約）
-      const bgMat = b.mat === 'cityB' ? bgMatB : b.mat === 'cityC' ? bgMatC : bgMatA;
-      addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: G - 0.5, y1: top, rotY: rot, material: bgMat, name: 'garden-bg-tower' });
-      // R5: パラペット（屋根の縁）と屋上設備・給水塔・アンテナでスカイラインに表情を付ける
-      addBox(scene, { material: bgRoofMat, cx: b.x, cz: b.z, sx: b.w + 0.45, sy: 0.45, sz: b.d + 0.45, y0: top, y1: top + 0.45, rotY: rot, name: 'garden-bg-parapet' });
-      // 屋上の塔屋（高いビルのみ）
-      if (b.h >= 48) {
-        addBox(scene, { material: bgRoofMat, cx: b.x, cz: b.z, sx: b.w * 0.42, sy: b.d * 0.36, sz: b.d * 0.42, y0: top + 0.45, y1: top + 2.3, rotY: rot, name: 'garden-bg-rooftop-penthouse' });
-        ctx.addRed(b.x, top + 2.9, b.z);
-      }
+      const style = b.style ?? 'box';
+      const bottom = G - 0.5;
+      const top = bottom + b.h;
+      const bgMat = bgMatOf(b.mat);
       const c = Math.cos(rot);
       const sn = Math.sin(rot);
+
+      // ---- 円筒形のガラス塔（ロータリー風） ----
+      if (style === 'cyl') {
+        addInstances(scene, bgCylGeo, bgMat, [{ x: b.x, y: bottom + b.h / 2, z: b.z, sx: b.w / 2, sy: b.h, sz: b.d / 2 }], 'garden-bg-cyl-tower');
+        addInstances(scene, bgCylGeo, bgTrimMat, [
+          { x: b.x, y: top + 0.55, z: b.z, sx: b.w / 2 + 0.65, sy: 1.1, sz: b.d / 2 + 0.65 },
+          { x: b.x, y: bottom + b.h * 0.52, z: b.z, sx: b.w / 2 + 0.3, sy: 0.36, sz: b.d / 2 + 0.3 },
+        ], 'garden-bg-cyl-crown');
+        addInstances(scene, bgCylGeo, bgMat, [{ x: b.x, y: top + 2.2, z: b.z, sx: b.w * 0.23, sy: 2.2, sz: b.d * 0.23 }], 'garden-bg-cyl-lantern');
+        bgAntennaItems.push({ x: b.x, y: top + 5.2, z: b.z, sx: 0.1, sy: 4.2, sz: 0.1 });
+        ctx.addRed(b.x, top + 7.4, b.z);
+        continue;
+      }
+
+      // ---- セットバック塔・集合住宅スラブ・赤レンガ棟・フィン付きタワー・通常の箱 ----
+      let bodyW = b.w;
+      let bodyD = b.d;
+      let bodyTop = top;
+      if (style === 'setback') {
+        const lowerTop = bottom + b.h * 0.74;
+        const upperW = b.w * 0.66;
+        const upperD = b.d * 0.66;
+        addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: bottom, y1: lowerTop, rotY: rot, material: bgMat, name: 'garden-bg-tower' });
+        addBlock(scene, { cx: b.x, cz: b.z, sx: upperW, sz: upperD, y0: lowerTop, y1: top, rotY: rot, material: bgMat, name: 'garden-bg-tower-upper' });
+        bodyW = upperW;
+        bodyD = upperD;
+        bgTrimItems.push({ x: b.x, y: lowerTop + 0.2, z: b.z, sx: b.w + 0.55, sy: 0.4, sz: b.d + 0.55, rotY: rot });
+        bgTrimItems.push({ x: b.x, y: top + 0.18, z: b.z, sx: upperW + 0.5, sy: 0.36, sz: upperD + 0.5, rotY: rot });
+        bgDarkTrimItems.push({ x: b.x, y: lowerTop + 0.55, z: b.z, sx: b.w + 0.3, sy: 0.14, sz: b.d + 0.3, rotY: rot });
+        // 上層の縦ルーバー
+        for (const sgnX of [-1, 1]) {
+          for (const sgnZ of [-1, 1]) {
+            const q = localToWorld(b, sgnX * upperW * 0.5, sgnZ * upperD * 0.5);
+            bgDarkTrimItems.push({ x: q.x, y: (lowerTop + top) / 2, z: q.z, sx: 0.55, sy: top - lowerTop - 0.2, sz: 0.55, rotY: rot });
+          }
+        }
+      } else if (style === 'slab') {
+        addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: bottom, y1: top, rotY: rot, material: bgMat, name: 'garden-bg-slab' });
+        // バルコニーの水平帯（3.2m おき）
+        for (let yy = bottom + 3.0; yy < top - 1.2; yy += 3.2) {
+          bgTrimItems.push({ x: b.x, y: yy, z: b.z, sx: b.w + 0.4, sy: 0.24, sz: b.d + 0.55, rotY: rot });
+        }
+        // 階段室・エレベーターコアの縦フィン（暗色）と屋上の塔屋
+        for (const lx of [-b.w * 0.24, b.w * 0.24]) {
+          const q = localToWorld(b, lx, 0);
+          bgDarkTrimItems.push({ x: q.x, y: (bottom + top) / 2, z: q.z, sx: 0.8, sy: b.h + 0.6, sz: b.d + 0.8, rotY: rot });
+        }
+        bgTrimItems.push({ x: b.x, y: top + 0.16, z: b.z, sx: b.w + 0.55, sy: 0.32, sz: b.d + 0.6, rotY: rot });
+        const q = localToWorld(b, b.w * 0.1, 0);
+        addBlock(scene, { cx: q.x, cz: q.z, sx: 6.2, sz: b.d * 0.55, y0: top + 0.45, y1: top + 3.1, rotY: rot, material: bgMat, name: 'garden-bg-slab-penthouse' });
+      } else if (style === 'brick') {
+        addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: bottom, y1: top, rotY: rot, material: bgMat, name: 'garden-bg-brick' });
+        // 白い石の帯とコーニス
+        for (const frac of [0.34, 0.68]) {
+          bgTrimItems.push({ x: b.x, y: bottom + b.h * frac, z: b.z, sx: b.w + 0.35, sy: 0.34, sz: b.d + 0.35, rotY: rot });
+        }
+        bgTrimItems.push({ x: b.x, y: top + 0.28, z: b.z, sx: b.w + 0.65, sy: 0.56, sz: b.d + 0.65, rotY: rot });
+        bgDarkTrimItems.push({ x: b.x, y: top + 0.9, z: b.z, sx: b.w * 0.4, sy: 0.75, sz: b.d * 0.4, rotY: rot });
+      } else if (style === 'glassTower' || style === 'whiteTower') {
+        addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: bottom, y1: top, rotY: rot, material: bgMat, name: 'garden-bg-tower' });
+        const finY = bottom + (b.h + 3.6) / 2;
+        for (const sgnX of [-1, 1]) {
+          for (const sgnZ of [-1, 1]) {
+            const q = localToWorld(b, sgnX * b.w * 0.5, sgnZ * b.d * 0.5);
+            const item: InstanceItem = { x: q.x, y: finY, z: q.z, sx: 0.78, sy: b.h + 3.6, sz: 0.78, rotY: rot };
+            if (style === 'whiteTower') bgTrimItems.push(item);
+            else bgDarkTrimItems.push(item);
+          }
+        }
+        // 塔の頂部の笠とランタン
+        bgTrimItems.push({ x: b.x, y: top + 0.26, z: b.z, sx: b.w + 0.9, sy: 0.52, sz: b.d + 0.9, rotY: rot });
+        addBlock(scene, { cx: b.x, cz: b.z, sx: b.w * 0.5, sz: b.d * 0.5, y0: top + 0.5, y1: top + 3.4, rotY: rot, material: style === 'glassTower' ? bgMat : bgTrimMat, name: 'garden-bg-lantern' });
+        // ガラスタワーは縦の細いフィンを各面に追加
+        if (style === 'glassTower') {
+          for (const lx of [-b.w * 0.22, b.w * 0.22]) {
+            for (const lz of [-b.d * 0.5, b.d * 0.5]) {
+              const q = localToWorld(b, lx, lz);
+              bgDarkTrimItems.push({ x: q.x, y: bottom + b.h / 2, z: q.z, sx: 0.3, sy: b.h, sz: 0.34, rotY: rot });
+            }
+          }
+        }
+      } else {
+        addBlock(scene, { cx: b.x, cz: b.z, sx: b.w, sz: b.d, y0: bottom, y1: top, rotY: rot, material: bgMat, name: 'garden-bg-tower' });
+      }
+
+      // パラペット（屋根の縁）と屋上設備・給水塔・アンテナでスカイラインに表情を付ける
+      addBox(scene, { material: bgRoofMat, cx: b.x, cz: b.z, sx: bodyW + 0.45, sy: 0.45, sz: bodyD + 0.45, y0: bodyTop, y1: bodyTop + 0.45, rotY: rot, name: 'garden-bg-parapet' });
+      // 屋上の塔屋（高いビルのみ）
+      if (b.h >= 48 && style !== 'slab') {
+        addBox(scene, { material: bgRoofMat, cx: b.x, cz: b.z, sx: bodyW * 0.42, sy: bodyD * 0.36, sz: bodyD * 0.42, y0: bodyTop + 0.45, y1: bodyTop + 2.3, rotY: rot, name: 'garden-bg-rooftop-penthouse' });
+        ctx.addRed(b.x, bodyTop + 2.9, b.z);
+      }
       const at = (lx: number, lz: number, y: number, sx: number, sy: number, sz: number): InstanceItem => ({
         x: b.x + lx * c + lz * sn,
         y,
@@ -1322,23 +1428,25 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
       // 室外機・空調設備（全棟に 2〜4 基）
       const acN = 2 + Math.floor(bgRng.range(0, 2.99));
       for (let k = 0; k < acN; k++) {
-        const lx = bgRng.range(-b.w * 0.3, b.w * 0.3);
-        const lz = bgRng.range(-b.d * 0.3, b.d * 0.3);
-        bgAcItems.push(at(lx, lz, top + 0.45 + 0.45, bgRng.range(1.6, 2.8), bgRng.range(0.7, 1.1), bgRng.range(1.3, 2.2)));
+        const lx = bgRng.range(-bodyW * 0.3, bodyW * 0.3);
+        const lz = bgRng.range(-bodyD * 0.3, bodyD * 0.3);
+        bgAcItems.push(at(lx, lz, bodyTop + 0.45 + 0.45, bgRng.range(1.6, 2.8), bgRng.range(0.7, 1.1), bgRng.range(1.3, 2.2)));
       }
       // 給水塔（一部のビル）
       if (b.h >= 30 && bi % 2 === 0) {
-        const lx = bgRng.range(-b.w * 0.22, b.w * 0.22);
-        const lz = bgRng.range(-b.d * 0.22, b.d * 0.22);
-        bgTankItems.push(at(lx, lz, top + 0.45 + 1.55, 1.05, 1.7, 1.05));
+        const lx = bgRng.range(-bodyW * 0.22, bodyW * 0.22);
+        const lz = bgRng.range(-bodyD * 0.22, bodyD * 0.22);
+        bgTankItems.push(at(lx, lz, bodyTop + 0.45 + 1.55, 1.05, 1.7, 1.05));
       }
       // アンテナ（一部のビル）
       if (bi % 2 === 0 || b.h >= 40) {
-        const lx = bgRng.range(-b.w * 0.25, b.w * 0.25);
-        const lz = bgRng.range(-b.d * 0.25, b.d * 0.25);
-        bgAntennaItems.push(at(lx, lz, top + 3.4, 0.08, 5.2, 0.08));
+        const lx = bgRng.range(-bodyW * 0.25, bodyW * 0.25);
+        const lz = bgRng.range(-bodyD * 0.25, bodyD * 0.25);
+        bgAntennaItems.push(at(lx, lz, bodyTop + 3.4, 0.08, 5.2, 0.08));
       }
     }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), bgRoofMat, bgDarkTrimItems, 'garden-bg-dark-trims');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), bgTrimMat, bgTrimItems, 'garden-bg-trims');
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), bgAcMat, bgAcItems, 'garden-bg-ac');
     addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 10), bgTankMat, bgTankItems, 'garden-bg-water-tanks');
     addInstances(scene, new THREE.BoxGeometry(1, 1, 1), bgAntennaMat, bgAntennaItems, 'garden-bg-antennas');
@@ -1379,6 +1487,34 @@ export function buildGardenFinale(ctx: WorldContext, props: GardenProps): void {
     // サッポロ広場の北東の並木
     props.addLamp({ x: 533.0, z: 405.0, baseY: G, height: 4.6 });
     props.addLamp({ x: 541.0, z: 455.0, baseY: G, height: 4.6 });
+    // R8.43 (C-05): サッポロ広場の東〜北側境界に連続する厚い生け垣（高さ約2.05m）と高木の列
+    {
+      const hedgeSegs: [number, number, number, number][] = [
+        [539.9, 495.0, 539.9, 470.0],
+        [539.9, 470.0, 539.2, 441.0],
+        [539.2, 441.0, 538.9, 397.5],
+        [538.6, 393.0, 490.0, 397.2],
+        [490.0, 397.2, 449.6, 401.4],
+        [449.6, 401.4, 428.2, 404.2],
+      ];
+      for (const [x1, z1, x2, z2] of hedgeSegs) props.addHedgeLine(x1, z1, x2, z2, 1.1, 2.05, G - 0.02, false, true);
+      const treeSpots: [number, number, number, number][] = [
+        [537.6, 486.0, 8.2, 9201],
+        [537.6, 470.0, 7.6, 9202],
+        [537.2, 452.0, 8.0, 9203],
+        [537.0, 432.0, 7.8, 9204],
+        [536.9, 412.0, 8.4, 9205],
+        [522.0, 395.2, 7.4, 9206],
+        [498.0, 397.8, 8.0, 9207],
+        [474.0, 400.2, 7.6, 9208],
+        [452.0, 402.4, 8.2, 9209],
+        [436.0, 405.0, 7.8, 9210],
+      ];
+      for (const [tx, tz, th, seed] of treeSpots) {
+        props.addTree({ x: tx, z: tz, baseY: G, height: th, style: 'evergreen', lights: 58, seed, leafScale: 0.95 });
+        ctx.addSparkle(tx, G + th + 0.15, tz);
+      }
+    }
     // 南側の境界沿いの街灯
     props.addLamp({ x: 400.0, z: 676.0, baseY: G, height: 4.4 });
     props.addLamp({ x: 447.0, z: 650.0, baseY: G, height: 4.4 });

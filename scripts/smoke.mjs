@@ -1155,6 +1155,21 @@ async function main() {
       );
     }
 
+    // R8.43: サッポロ広場の東〜北側境界の生け垣・高木の列（C-05）と背景ビル群の多様化（X-06）
+    {
+      const r843 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const pts = [[529, 495], [529, 470], [530, 448], [531, 432], [524, 416], [499, 411], [465, 414], [430, 420], [533, 405], [541, 455]];
+        const blocked = pts.filter(([x, z]) => p(x, z).res.hit);
+        return { blocked, routeClear: blocked.length === 0 };
+      });
+      check(
+        'R8.43: サッポロ広場の東〜北側境界に追加した生け垣・高木の列が既存の広場動線を塞いでいない',
+        r843.routeClear,
+        `routeClear=${r843.routeClear} blocked=${JSON.stringify(r843.blocked)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

@@ -4,6 +4,7 @@ import {
   makeFanCobbleTexture,
   makeCanvasTexture,
   makeCityBlockTexture,
+  makeCityVariantTexture,
   makeClockFaceTexture,
   makeFacadeTexture,
   makeGlowTexture,
@@ -87,6 +88,10 @@ export interface WorldTextures {
   cityA: THREE.CanvasTexture;
   cityB: THREE.CanvasTexture;
   cityC: THREE.CanvasTexture;
+  cityD: THREE.CanvasTexture;
+  cityE: THREE.CanvasTexture;
+  cityF: THREE.CanvasTexture;
+  cityG: THREE.CanvasTexture;
   signs: Record<string, THREE.CanvasTexture>;
   shops: Record<string, THREE.CanvasTexture>;
 }
@@ -515,6 +520,11 @@ export function createWorldTextures(): WorldTextures {
   const cityA = makeCityBlockTexture(501, 0.38, '#1b2836', ['#d9e6f2', '#ffe2b5', '#f3d09b', '#edf2f7', '#ffd9a1']);
   const cityB = makeCityBlockTexture(502, 0.34, '#2b2a2c', ['#ffcf8e', '#ffe2b3', '#efbd7d', '#ffe9c8', '#f4d3a3']);
   const cityC = makeCityBlockTexture(503, 0.46, '#141b28', ['#ffd391', '#ffe6b8', '#d8e6f5', '#f0c484', '#ffeacb']);
+  // R8.43 (X-06): 背景ビル群の多様性（ガラス／集合住宅スラブ／赤レンガ／白いタワー）
+  const cityD = makeCityVariantTexture(511, 'glass');
+  const cityE = makeCityVariantTexture(512, 'slab');
+  const cityF = makeCityVariantTexture(513, 'brick');
+  const cityG = makeCityVariantTexture(514, 'white');
 
   const signDefs: Record<string, { text: string; sub?: string; bg?: string; fg?: string; accent?: string; w?: number; h?: number; font?: string; letterSpacing?: number }> = {
     gardenPlace: { text: 'GARDEN PLACE', sub: '恵比寿ガーデンプレイス', bg: '#1c1612', fg: '#ffeccf', accent: '#d8a65c' },
@@ -631,6 +641,10 @@ export function createWorldTextures(): WorldTextures {
     cityA,
     cityB,
     cityC,
+    cityD,
+    cityE,
+    cityF,
+    cityG,
     signs,
     shops,
   };
@@ -726,6 +740,10 @@ export function createWorldMaterials(tex: WorldTextures): Record<string, THREE.M
     cityA: get('cityA', () => new THREE.MeshBasicMaterial({ map: tex.cityA })),
     cityB: get('cityB', () => new THREE.MeshBasicMaterial({ map: tex.cityB })),
     cityC: get('cityC', () => new THREE.MeshBasicMaterial({ map: tex.cityC })),
+    cityD: get('cityD', () => new THREE.MeshBasicMaterial({ map: tex.cityD })),
+    cityE: get('cityE', () => new THREE.MeshBasicMaterial({ map: tex.cityE })),
+    cityF: get('cityF', () => new THREE.MeshBasicMaterial({ map: tex.cityF })),
+    cityG: get('cityG', () => new THREE.MeshBasicMaterial({ map: tex.cityG })),
   };
 
   // 発光マテリアルは選択的ブルームの対象にする

@@ -1217,6 +1217,188 @@ export function makeCityBlockTexture(seed: number, litRatio = 0.45, base = '#121
   });
 }
 
+/**
+ * R8.43 (X-06): 背景ビル群のバリエーション用テクスチャ（256×256）。
+ * - glass: 青灰ガラスのカーテンウォール（縦桟・スパンドレル・映り込み・冷色/暖色の窓明かり）
+ * - slab: ベージュの集合住宅スラブ（バルコニーの水平帯・植栽・暖色の疎らな窓明かり）
+ * - brick: 赤レンガの中層棟（白い石の帯・アーチ窓・暖色の窓明かり）
+ * - white: 白〜シルバーのタワー（細い縦フィン・冷色の窓明かり）
+ */
+export function makeCityVariantTexture(seed: number, kind: 'glass' | 'slab' | 'brick' | 'white'): THREE.CanvasTexture {
+  return makeCanvasTexture(256, 256, (ctx, w, h) => {
+    const rng = createRng(seed);
+    if (kind === 'glass') {
+      ctx.fillStyle = '#24394c';
+      ctx.fillRect(0, 0, w, h);
+      const cols = 14;
+      const rows = 8;
+      const cw = w / cols;
+      const rh = h / rows;
+      for (let r = 0; r < rows; r++) {
+        ctx.fillStyle = '#16232f';
+        ctx.fillRect(0, r * rh, w, rh * 0.24);
+        for (let c = 0; c < cols; c++) {
+          const x = c * cw + 2;
+          const y = r * rh + rh * 0.24;
+          const ww = cw - 4;
+          const hh = rh * 0.76;
+          const g = ctx.createLinearGradient(x, y, x + ww, y + hh);
+          const lit = rng.chance(0.34);
+          if (lit) {
+            const col = rng.pick(['#dcecff', '#ffe5bd', '#cfe2f2', '#ffe2b4', '#eef4fb']);
+            g.addColorStop(0, col);
+            g.addColorStop(1, 'rgba(120,140,160,0.75)');
+          } else {
+            g.addColorStop(0, rng.chance(0.5) ? '#3b5b72' : '#1a2a3a');
+            g.addColorStop(0.55, '#2b455c');
+            g.addColorStop(1, '#101a26');
+          }
+          ctx.fillStyle = g;
+          ctx.fillRect(x, y, ww, hh);
+          if (!lit && rng.chance(0.3)) {
+            ctx.fillStyle = 'rgba(190,220,245,0.2)';
+            ctx.beginPath();
+            ctx.moveTo(x, y + hh * 0.7);
+            ctx.lineTo(x + ww * 0.6, y);
+            ctx.lineTo(x + ww, y);
+            ctx.lineTo(x + ww * 0.35, y + hh);
+            ctx.lineTo(x, y + hh);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.strokeStyle = 'rgba(10,16,22,0.85)';
+          ctx.lineWidth = 1.3;
+          ctx.strokeRect(x, y, ww, hh);
+        }
+      }
+      ctx.fillStyle = 'rgba(200,220,238,0.12)';
+      ctx.fillRect(0, 0, 2, h);
+      ctx.fillRect(w * 0.5, 0, 2, h);
+      return;
+    }
+    if (kind === 'slab') {
+      ctx.fillStyle = '#959083';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 8;
+      const rh = h / rows;
+      const cols = 9;
+      const cw = w / cols;
+      for (let r = 0; r < rows; r++) {
+        // バルコニーの張り出しと手すり
+        ctx.fillStyle = 'rgba(255,250,235,0.16)';
+        ctx.fillRect(0, r * rh, w, rh * 0.2);
+        ctx.fillStyle = 'rgba(30,26,20,0.35)';
+        ctx.fillRect(0, r * rh + rh * 0.2, w, rh * 0.08);
+        ctx.fillStyle = 'rgba(40,38,34,0.5)';
+        ctx.fillRect(0, r * rh + rh * 0.55, w, 2);
+        for (let c = 0; c < cols; c++) {
+          const x = c * cw + 4;
+          const y = r * rh + rh * 0.3;
+          const ww = cw - 8;
+          const hh = rh * 0.48;
+          const lit = rng.chance(0.3);
+          ctx.fillStyle = lit ? rng.pick(['#ffe0a8', '#ffd28e', '#fff0cf', '#ffe7b8']) : '#171b22';
+          ctx.fillRect(x, y, ww, hh);
+          if (lit) {
+            ctx.fillStyle = 'rgba(70,40,20,0.25)';
+            ctx.fillRect(x, y, ww * rng.range(0.2, 0.5), hh);
+          } else {
+            ctx.fillStyle = 'rgba(130,160,200,0.12)';
+            ctx.fillRect(x, y, ww, hh * 0.4);
+          }
+          ctx.strokeStyle = 'rgba(20,18,14,0.75)';
+          ctx.lineWidth = 1.3;
+          ctx.strokeRect(x, y, ww, hh);
+        }
+        // 植栽の緑の帯
+        ctx.fillStyle = 'rgba(40,66,42,0.45)';
+        for (let c = 0; c < cols; c++) {
+          if (rng.chance(0.35)) ctx.fillRect(c * cw + 3, r * rh + rh * 0.16, cw - 6, rh * 0.06);
+        }
+      }
+      ctx.fillStyle = 'rgba(35,30,24,0.35)';
+      for (let c = 0; c <= cols; c++) ctx.fillRect(c * cw - 1, 0, 2, h);
+      return;
+    }
+    if (kind === 'brick') {
+      ctx.fillStyle = '#6f3d2d';
+      ctx.fillRect(0, 0, w, h);
+      // レンガの目地
+      ctx.fillStyle = 'rgba(30,16,10,0.28)';
+      for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 1);
+      for (let r = 0; r < h / 8; r++) {
+        for (let x = (r % 2) * 9 - 9; x < w; x += 18) ctx.fillRect(x, r * 8, 1, 8);
+      }
+      ctx.fillStyle = 'rgba(255,210,170,0.05)';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 6;
+      const rh = h / rows;
+      const cols = 7;
+      const cw = w / cols;
+      for (let r = 0; r < rows; r++) {
+        // 石の帯
+        ctx.fillStyle = '#cbbca0';
+        ctx.fillRect(0, r * rh + rh * 0.82, w, rh * 0.12);
+        ctx.fillStyle = 'rgba(50,30,18,0.35)';
+        ctx.fillRect(0, r * rh + rh * 0.94, w, rh * 0.04);
+        for (let c = 0; c < cols; c++) {
+          const x = c * cw + cw * 0.18;
+          const y = r * rh + rh * 0.2;
+          const ww = cw * 0.64;
+          const hh = rh * 0.58;
+          const lit = rng.chance(0.46);
+          ctx.fillStyle = lit ? rng.pick(['#ffdca4', '#ffe8bd', '#ffd18c', '#fff0d3']) : '#161412';
+          ctx.beginPath();
+          ctx.moveTo(x, y + hh);
+          ctx.lineTo(x, y + ww * 0.45);
+          ctx.arc(x + ww * 0.5, y + ww * 0.45, ww * 0.5, Math.PI, 0);
+          ctx.lineTo(x + ww, y + hh);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#d9cbb0';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          if (!lit) {
+            ctx.fillStyle = 'rgba(120,150,190,0.12)';
+            ctx.fillRect(x + 2, y + hh * 0.3, ww - 4, hh * 0.3);
+          }
+        }
+      }
+      return;
+    }
+    // white: 白〜シルバーのタワー（縦フィンと冷色の窓）
+    ctx.fillStyle = '#bcc3c8';
+    ctx.fillRect(0, 0, w, h);
+    const cols = 16;
+    const rows = 10;
+    const cw = w / cols;
+    const rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      ctx.fillStyle = 'rgba(50,58,66,0.32)';
+      ctx.fillRect(0, r * rh, w, rh * 0.12);
+      for (let c = 0; c < cols; c++) {
+        const x = c * cw + 2;
+        const y = r * rh + rh * 0.2;
+        const ww = cw - 5;
+        const hh = rh * 0.66;
+        const lit = rng.chance(0.32);
+        ctx.fillStyle = lit ? rng.pick(['#d9ecff', '#eef5ff', '#ffe8c4', '#cfe4f7']) : '#1a2633';
+        ctx.fillRect(x, y, ww, hh);
+        if (!lit) {
+          ctx.fillStyle = 'rgba(190,220,245,0.12)';
+          ctx.fillRect(x, y, ww, hh * 0.45);
+        }
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(0, r * rh, w, 1.5);
+    }
+    for (let c = 0; c <= cols; c++) {
+      ctx.fillStyle = 'rgba(238,242,245,0.5)';
+      ctx.fillRect(c * cw - 1, 0, 2, h);
+    }
+  });
+}
+
 /** 星・雪の背景用の小さな点テクスチャ */
 export function makeDotTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(
