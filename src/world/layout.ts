@@ -269,6 +269,16 @@ export const CENTER_COURT: Vec2[] = [
   { x: 409.9, z: 555.8 },
 ];
 export const CENTER = { cx: 405.5, cz: 528.8, halfLen: 23.3, halfWid: 16.2 };
+/** センター広場の軸（北西→南東）と南西向き法線（`garden_plaza.ts` の `axis`・`nSW` と同じ値） */
+export const CENTER_AXIS = { x: 0.7076568445549292, z: 0.7065562895867256 };
+/**
+ * R8.39: センター広場 B1 の南東端、スロープ開口の両サイドに置く広い階段（NE・SW の2基）。
+ * `(sAx, lat)` は広場中心基準の軸座標。プレイヤーは滑らかに歩いて上れる（見た目は段状）。
+ */
+export const CENTER_SE_STAIRS = [
+  { key: 'ne', latMin: -12.2, latMax: -5.7, sStart: 18.6, sEnd: 22.15, steps: 7, run: 0.36, rise: 0.18 },
+  { key: 'sw', latMin: 6.2, latMax: 12.0, sStart: 19.6, sEnd: 22.15, steps: 6, run: 0.36, rise: 0.18 },
+] as const;
 
 /**
  * 地上の舗装に空ける開口部（坂道のプロムナード + センター広場 B1 をすっぽり覆う T 字型）。
@@ -724,6 +734,22 @@ export function floorHeightAt(x: number, z: number): number {
   if (rp.raw >= -0.4 && rp.raw <= rp.length + 0.4 && Math.abs(rp.lateral) <= RAMP.halfW + 0.9) {
     const t = Math.max(0, Math.min(1, rp.raw / rp.length));
     return RAMP.y1 + (RAMP.y2 - RAMP.y1) * t;
+  }
+
+  // R8.39: センター広場南東端の両サイド階段（NE・SW）。段状の見た目に対して滑らかな傾斜で高さを返す
+  {
+    const rx = x - CENTER.cx;
+    const rz = z - CENTER.cz;
+    const ax = CENTER_AXIS.x;
+    const az = CENTER_AXIS.z;
+    const sAx = rx * ax + rz * az;
+    const lat = rx * -az + rz * ax;
+    for (const st of CENTER_SE_STAIRS) {
+      if (sAx >= st.sStart && sAx <= st.sEnd && lat >= st.latMin && lat <= st.latMax) {
+        const t = Math.max(0, Math.min(1, (sAx - st.sStart) / (st.steps * st.run)));
+        return B1_Y + st.steps * st.rise * t;
+      }
+    }
   }
 
   // センター広場（B1）

@@ -717,7 +717,8 @@ async function main() {
         const p = (x, z) => window.__ew.probeCollision(x, z);
         const tree = p(402.46, 514.16);
         const bench = p(404.58, 516.14);
-        const terrace = p(425.65, 536.23);
+        // R8.39: 南東端の階段は歩けるようになったため、NE 階段の手すり壁（court-se-terrace）の縁で判定する
+        const terrace = p(427.92, 533.95);
         const globe = p(417.24, 547.4);
         const rampStart = p(421.4, 544.4);
         const rampMid = p(435.7, 558.7);
@@ -978,6 +979,62 @@ async function main() {
         'R8.38: G-02の円形レンガ植栽枡2基とベンチに当たり判定があり、既存の順路を塞いでいない',
         r838.planterA && r838.planterB && r838.planterBench && r838.routeClear,
         `planterA=${r838.planterA} planterB=${r838.planterB} bench=${r838.planterBench} routeClear=${r838.routeClear}`,
+      );
+    }
+
+    // R8.39: センター広場南東端の両サイド階段・踊り場・多層アーケード・スカイライト（E-03/E-05）
+    {
+      const r839 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const has = (r, tag) => r.res.hit && r.near.some((n) => n.includes(tag));
+        const CX = 405.5;
+        const CZ = 528.8;
+        const AX = 0.7076568445549292;
+        const AZ = 0.7065562895867256;
+        const NX = -AZ;
+        const NZ = AX;
+        const pp = (s, l) => p(CX + AX * s + NX * l, CZ + AZ * s + NZ * l);
+        const neWall = pp(19.5, -12.2);
+        const swWall = pp(20.5, 6.2);
+        const neCol = pp(21.93, -11.7);
+        const swCol = pp(21.93, 6.7);
+        const nePost = pp(19.49, -12.03);
+        const neGlobe = pp(21.87, -11.25);
+        const restSteps = pp(15.1, -14.9);
+        const blocked = [];
+        for (let t = 0; t <= 1; t += 0.04) {
+          const x = 409 + (421.4 - 409) * t;
+          const z = 548 + (544.4 - 548) * t;
+          if (p(x, z).res.hit) blocked.push([+x.toFixed(2), +z.toFixed(2)]);
+        }
+        return {
+          neWall: has(neWall, 'court-se-terrace'),
+          swWall: has(swWall, 'court-se-terrace-sw'),
+          neCol: has(neCol, 'court-se-arcade-column'),
+          swCol: has(swCol, 'court-se-arcade-column'),
+          nePost: has(nePost, 'court-se-skylight-post'),
+          neGlobe: has(neGlobe, 'court-se-globe-small'),
+          restSteps: has(restSteps, 'court-rest-steps'),
+          routeClear: blocked.length === 0,
+          blocked,
+        };
+      });
+      // 階段と踊り場の高さ（floorHeightAt）を実測してから、元のロビー位置へ戻す
+      await page.evaluate(() => window.__ew.teleport(426.33, 536.95, 0, 0)); // NE 階段の中腹
+      await sleep(120);
+      const neFloor = (await page.evaluate(() => window.__ew.getSnapshot())).floorY;
+      await page.evaluate(() => window.__ew.teleport(427.25, 537.87, 0, 0)); // NE 階段の踊り場
+      await sleep(120);
+      const neLanding = (await page.evaluate(() => window.__ew.getSnapshot())).floorY;
+      await page.evaluate(() => window.__ew.teleport(413.93, 550.08, 0, 0)); // SW 階段の中腹
+      await sleep(120);
+      const swFloor = (await page.evaluate(() => window.__ew.getSnapshot())).floorY;
+      await page.evaluate(() => window.__ew.teleport(362, 535, 135, 0));
+      await sleep(120);
+      check(
+        'R8.39: 南東端の両サイド階段（NE・SW）に手すり壁・柱・球灯の当たり判定があり、既存スロープを塞がず実際に上れる',
+        r839.neWall && r839.swWall && r839.neCol && r839.swCol && r839.nePost && r839.neGlobe && r839.restSteps && r839.routeClear && neFloor > 11.0 && neLanding > 11.6 && swFloor > 10.8,
+        `neWall=${r839.neWall} swWall=${r839.swWall} col=${r839.neCol}/${r839.swCol} post=${r839.nePost} globe=${r839.neGlobe} rest=${r839.restSteps} routeClear=${r839.routeClear} neFloor=${neFloor.toFixed(2)} neLanding=${neLanding.toFixed(2)} swFloor=${swFloor.toFixed(2)} blocked=${JSON.stringify(r839.blocked)}`,
       );
     }
 

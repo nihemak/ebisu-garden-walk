@@ -6,6 +6,7 @@ import {
   CENTER,
   CENTER_COURT,
   CENTER_OPENING_HOLE,
+  CENTER_SE_STAIRS,
   GARDEN_PRECINCT,
   GARDEN_Y,
   RAMP,
@@ -591,10 +592,10 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         const d = Math.min(len - 0.5, Math.max(0.5, 1.25 + ((len - 2.5) / segs) * k));
         const px = a.x + tx * d + nx * 0.38;
         const pz = a.z + tz * d + nz * 0.38;
-        columns.push({ x: px, y: B1 + colH / 2, z: pz, sx: 0.68, sy: colH, sz: 0.68 });
-        pillarCaps.push({ x: px, y: colTop - 0.17, z: pz, sx: 0.86, sy: 0.3, sz: 0.86 });
-        pillarCaps.push({ x: px, y: B1 + 4.56, z: pz, sx: 0.78, sy: 0.16, sz: 0.78 });
-        pillarBases.push({ x: px, y: B1 + 0.17, z: pz, sx: 0.88, sy: 0.3, sz: 0.88 });
+        columns.push({ x: px, y: B1 + colH / 2, z: pz, sx: 0.84, sy: colH, sz: 0.84 });
+        pillarCaps.push({ x: px, y: colTop - 0.17, z: pz, sx: 1.04, sy: 0.32, sz: 1.04 });
+        pillarCaps.push({ x: px, y: B1 + 4.56, z: pz, sx: 0.96, sy: 0.18, sz: 0.96 });
+        pillarBases.push({ x: px, y: B1 + 0.17, z: pz, sx: 1.08, sy: 0.32, sz: 1.08 });
       }
     }
     addInstances(scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 16), courtPinkColumnMat, columns, 'court-pilasters');
@@ -611,11 +612,13 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     const loggiaGlassItems: InstanceItem[] = [];
     const loggiaLampBases: InstanceItem[] = [];
     const loggiaLamps: InstanceItem[] = [];
+    const loggiaCove: InstanceItem[] = [];
+    const loggiaPlanters: InstanceItem[] = [];
+    const loggiaGreens: InstanceItem[] = [];
     const loggiaSpans: [Vec2, Vec2, number, number][] = [
       [COURT_W, COURT_S, qn.x, qn.z],
       [COURT_N, COURT_E, -qn.x, -qn.z],
     ];
-    const lampBays = new Set([1, 3, 5, 7]);
     for (const [a, b, nx, nz] of loggiaSpans) {
       const dx = b.x - a.x;
       const dz = b.z - a.z;
@@ -637,23 +640,40 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         const d = dAt(k);
         const px = a.x + tx * d + nx * railOut;
         const pz = a.z + tz * d + nz * railOut;
-        // ピンク石の丸柱（台座付き）＋クリーム石の柱頭
-        loggiaPosts.push({ x: px, y: G + 0.64, z: pz, sx: 0.42, sy: 1.18, sz: 0.42 });
-        loggiaPostCaps.push({ x: px, y: G + 0.07, z: pz, sx: 0.56, sy: 0.14, sz: 0.56 });
-        loggiaPostCaps.push({ x: px, y: G + 1.28, z: pz, sx: 0.6, sy: 0.12, sz: 0.6 });
-        if (lampBays.has(k)) {
-          loggiaLampBases.push({ x: px, y: G + 1.47, z: pz, sx: 0.32, sy: 0.26, sz: 0.32, rotY: rot });
-          loggiaLamps.push({ x: px, y: G + 1.78, z: pz, sx: 0.44, sy: 0.44, sz: 0.44 });
-          ctx.addSparkle(px, G + 1.78, pz);
-        }
+        // ピンク石の丸柱（台座付き）＋クリーム石の柱頭（R8.39: 太い柱へ）
+        loggiaPosts.push({ x: px, y: G + 0.64, z: pz, sx: 0.7, sy: 1.18, sz: 0.7 });
+        loggiaPostCaps.push({ x: px, y: G + 0.07, z: pz, sx: 0.86, sy: 0.14, sz: 0.86 });
+        loggiaPostCaps.push({ x: px, y: G + 1.28, z: pz, sx: 0.9, sy: 0.12, sz: 0.9 });
+        // R8.39: すべての柱頭に白い球状街灯を載せ、柱間の真下に吊り下げ球灯を足す
+        loggiaLampBases.push({ x: px, y: G + 1.47, z: pz, sx: 0.36, sy: 0.26, sz: 0.36, rotY: rot });
+        loggiaLamps.push({ x: px, y: G + 1.8, z: pz, sx: 0.46, sy: 0.46, sz: 0.46 });
+        ctx.addSparkle(px, G + 1.8, pz);
         if (k < 9) {
           const gc = { x: a.x + tx * (d + bayLen / 2) + nx * railOut, z: a.z + tz * (d + bayLen / 2) + nz * railOut };
           loggiaGlassItems.push({ x: gc.x, y: G + 0.66, z: gc.z, sx: bayLen - 0.56, sy: 0.95, sz: 0.035, rotY: rot });
+          const hang = { x: a.x + tx * (d + bayLen / 2) + nx * 0.66, z: a.z + tz * (d + bayLen / 2) + nz * 0.66 };
+          loggiaLamps.push({ x: hang.x, y: G - 0.62, z: hang.z, sx: 0.4, sy: 0.4, sz: 0.4 });
+          if (k % 3 === 0) ctx.addSparkle(hang.x, G - 0.64, hang.z);
         }
       }
       const rail = { x: mid.x + nx * railOut, z: mid.z + nz * railOut };
       addBox(scene, { material: mats.metalDark, cx: rail.x, cz: rail.z, sx: len, sy: 0.07, sz: 0.08, y0: G + 1.15, y1: G + 1.22, rotY: rot, name: 'court-loggia-handrail' });
       addBox(scene, { material: mats.metalDark, cx: rail.x, cz: rail.z, sx: len, sy: 0.05, sz: 0.06, y0: G + 0.24, y1: G + 0.29, rotY: rot, name: 'court-loggia-lower-rail' });
+      // R8.39: スラブのコーブ灯と、手すり内側のローズ石プランター（3 ベイおき）
+      const coveC = { x: mid.x + nx * 0.66, z: mid.z + nz * 0.66 };
+      loggiaCove.push({ x: coveC.x, y: G - 0.36, z: coveC.z, sx: len - 1.2, sy: 0.06, sz: 0.09, rotY: rot });
+      for (const k of [1, 4, 7]) {
+        const d = dAt(k) + bayLen / 2;
+        const pc = { x: a.x + tx * d + nx * 0.86, z: a.z + tz * d + nz * 0.86 };
+        loggiaPlanters.push({ x: pc.x, y: G + 0.23, z: pc.z, sx: bayLen * 0.58, sy: 0.34, sz: 0.36, rotY: rot });
+        loggiaGreens.push({ x: pc.x, y: G + 0.55, z: pc.z, sx: bayLen * 0.52, sy: 0.32, sz: 0.42, rotY: rot });
+        for (let q = -1; q <= 1; q++) {
+          const gx = pc.x + tx * q * bayLen * 0.18;
+          const gz = pc.z + tz * q * bayLen * 0.18;
+          ctx.addGold(gx, G + 0.74, gz);
+          if (q === 0) ctx.addSparkle(gx, G + 0.76, gz);
+        }
+      }
     }
     const loggiaBox = new THREE.BoxGeometry(1, 1, 1);
     addInstances(scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 12), courtPinkColumnMat, loggiaPosts, 'court-loggia-posts');
@@ -661,6 +681,9 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
     addInstances(scene, loggiaBox, courtLoggiaGlassMat, loggiaGlassItems, 'court-loggia-glass');
     addInstances(scene, loggiaBox, mats.metalDark, loggiaLampBases, 'court-loggia-lamp-bases');
     addInstances(scene, new THREE.SphereGeometry(0.5, 14, 10), mats.glowWhite, loggiaLamps, 'court-loggia-globes');
+    addInstances(scene, loggiaBox, courtLoggiaStoneMat, loggiaPlanters, 'court-loggia-planters');
+    addInstances(scene, new THREE.IcosahedronGeometry(1, 1), mats.foliageLit, loggiaGreens, 'court-loggia-greens');
+    addInstances(scene, loggiaBox, mats.glowWarm, loggiaCove, 'court-loggia-cove');
 
     // 黒白市松の床（北東側・南東寄り）。既存の床の上に薄く重ねるだけで当たり判定はない
     const nSW = { x: -axis.z, z: axis.x };
@@ -1322,8 +1345,8 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
         const edge = at(18.0, lat + 0.36);
         addBox(scene, { material: mats.metalBrass, cx: edge.x, cz: edge.z, sx: 5.9, sz: 0.05, y0: B1 + h - 0.02, y1: B1 + h + 0.025, rotY: slopeYawPlaza, name: 'court-rest-step-trim' });
       }
-      const sc = at(18.0, -14.92);
-      collision.addBoxCenter(sc.x, sc.z, 5.6, 5.6, 'court-rest-steps');
+      // R8.39: 軸に沿った実寸の外周ポリゴンへ（旧 5.6m 角の軸平行箱は北東階段の外縁に食い込んでいた）
+      collision.addPolygon([at(15.05, -13.8), at(20.95, -13.8), at(20.95, -16.04), at(15.05, -16.04)], 'court-rest-steps', true);
     }
     // ケース台座の北東側にベンチ 3 台（ケース中心を向く）
     {
@@ -1397,57 +1420,139 @@ export function buildGardenPlaza(ctx: WorldContext, props: GardenProps): void {
       }
     }
 
-    // 南東端（北東寄り）の3段ピンク石テラス。既存の黒白市松床・休憩ステップ・スロープ動線と干渉しない位置に置く
+    // R8.39 (E-03): 南東端スロープ開口の両サイド（北東・南西）に広い階段・踊り場・多層アーケード・
+    // スカイライト庇・白い球状街灯を整える。階段は滑らかに歩いて上れる（当たり判定は両脇の手すり壁・柱・球灯）。
     {
-      const latMin = -12.2;
-      const latMax = -5.7;
-      const latCenter = (latMin + latMax) / 2;
-      const latWidth = latMax - latMin;
-      const tiers: { s0: number; s1: number; h: number }[] = [
-        { s0: 19.35, s1: 20.3, h: 0.18 },
-        { s0: 20.3, s1: 21.25, h: 0.36 },
-        { s0: 21.25, s1: 22.15, h: 0.54 },
-      ];
-      for (const t of tiers) {
-        const depth = t.s1 - t.s0;
-        const c = at((t.s0 + t.s1) / 2, latCenter);
-        addBox(scene, { material: mats.b22PinkGranite, cx: c.x, cz: c.z, sx: depth, sz: latWidth, y0: B1, y1: B1 + t.h, rotY: slopeYawPlaza, name: 'court-se-terrace-step' });
-        // 段鼻のクリーム石ライン
-        const edge = at(t.s0 - 0.025, latCenter);
-        addBox(scene, { material: mats.b5CreamTrim, cx: edge.x, cz: edge.z, sx: 0.05, sz: latWidth, y0: B1 + t.h - 0.025, y1: B1 + t.h + 0.025, rotY: slopeYawPlaza, name: 'court-se-terrace-nosing' });
-      }
-      const poly = [at(19.35, latMin), at(22.15, latMin), at(22.15, latMax), at(19.35, latMax)];
-      collision.addPolygon(poly, 'court-se-terrace', true);
-
-      // 白い格子スカイライトのキャノピー（既存テクスチャ lobbySkylight を再利用）
-      const skC = at(20.75, latCenter);
-      const skY = B1 + 3.36;
-      addPlane(scene, mats.lobbySkylight, 6.6, 2.9, skC.x, skY, skC.z, Math.PI / 4, Math.PI / 2, 'court-se-skylight');
-      for (const ds of [-1.42, 1.42]) {
-        const b = at(20.75 + ds, latCenter);
-        addBox(scene, { material: mats.b22PinkGranite, cx: b.x, cz: b.z, sx: 0.14, sz: 6.76, y0: skY - 0.09, y1: skY + 0.09, rotY: slopeYawPlaza, name: 'court-se-skylight-beam' });
-      }
-      for (const dl of [-3.25, 3.25]) {
-        const b = at(20.75, latCenter + dl);
-        addBox(scene, { material: mats.b22PinkGranite, cx: b.x, cz: b.z, sx: 2.98, sz: 0.14, y0: skY - 0.09, y1: skY + 0.09, rotY: slopeYawPlaza, name: 'court-se-skylight-beam' });
-      }
-      for (const ds of [-1.26, 1.26]) {
-        for (const dl of [-3.08, 3.08]) {
-          const p = at(20.75 + ds, latCenter + dl);
-          addBox(scene, { material: mats.b22PinkGranite, cx: p.x, cz: p.z, sx: 0.24, sz: 0.24, y0: B1, y1: skY - 0.09, rotY: slopeYawPlaza, name: 'court-se-skylight-post' });
-          addBox(scene, { material: mats.b5CreamTrim, cx: p.x, cz: p.z, sx: 0.34, sz: 0.34, y0: B1, y1: B1 + 0.2, rotY: slopeYawPlaza, name: 'court-se-skylight-post-base' });
+      const stairGranite: InstanceItem[] = [];
+      const stairCream: InstanceItem[] = [];
+      const stairColumns: InstanceItem[] = [];
+      const stairGreen: InstanceItem[] = [];
+      const stairDark: InstanceItem[] = [];
+      const stairGlobes: InstanceItem[] = [];
+      const stairGlow: InstanceItem[] = [];
+      const friezeMat = sharedMat('courtFriezeGreen', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#3f705c', roughness: 0.46, metalness: 0.18, emissive: '#163026', emissiveIntensity: 0.45,
+          envMap: tex.nightEnv, envMapIntensity: 0.45,
+        }),
+      ) as THREE.Material;
+      const S_END = 22.15;
+      const cheekW = 0.42;
+      const rot = slopeYawPlaza;
+      for (const st of CENTER_SE_STAIRS) {
+        const { latMin, latMax, sStart, steps, run, rise, key } = st;
+        const latCenter = (latMin + latMax) / 2;
+        const latWidth = latMax - latMin;
+        const H = steps * rise;
+        const boxAt = (arr: InstanceItem[], s: number, lat: number, y: number, sx: number, sy: number, sz: number): void => {
+          const p = at(s, lat);
+          arr.push({ x: p.x, y, z: p.z, sx, sy, sz, rotY: rot });
+        };
+        // 段・段鼻・段状の手すり壁（ピンク石＋クリーム石の笠）・暗色メタルのステップ手すり
+        for (let k = 0; k < steps; k++) {
+          const front = sStart + k * run;
+          const h = (k + 1) * rise;
+          boxAt(stairGranite, front + run / 2, latCenter, B1 + h / 2, run + 0.01, h, latWidth);
+          boxAt(stairCream, front + 0.025, latCenter, B1 + h, 0.05, 0.04, latWidth);
+          for (const edge of [latMin - cheekW / 2, latMax + cheekW / 2]) {
+            boxAt(stairGranite, front + run / 2, edge, B1 + (h + 0.55) / 2, run + 0.012, h + 0.55, cheekW);
+            boxAt(stairCream, front + run / 2, edge, B1 + h + 0.58, run + 0.03, 0.06, cheekW + 0.06);
+            const railY = B1 + h + 1.0;
+            boxAt(stairDark, front + run / 2, edge, railY, run + 0.02, 0.05, 0.055);
+            if (k % 2 === 0) boxAt(stairDark, front + 0.04, edge, railY - 0.22, 0.05, 0.5, 0.05);
+          }
+        }
+        // 踊り場
+        const landingStart = sStart + steps * run;
+        const landingDepth = S_END - landingStart;
+        if (landingDepth > 0.05) {
+          boxAt(stairGranite, (landingStart + S_END) / 2, latCenter, B1 + H / 2, landingDepth, H, latWidth);
+          boxAt(stairCream, landingStart + 0.025, latCenter, B1 + H, 0.05, 0.04, latWidth);
+          for (const edge of [latMin - cheekW / 2, latMax + cheekW / 2]) {
+            boxAt(stairGranite, (landingStart + S_END) / 2, edge, B1 + (H + 0.55) / 2, landingDepth + 0.01, H + 0.55, cheekW);
+            boxAt(stairCream, (landingStart + S_END) / 2, edge, B1 + H + 0.58, landingDepth + 0.03, 0.06, cheekW + 0.06);
+            boxAt(stairDark, (landingStart + S_END) / 2, edge, B1 + H + 1.0, landingDepth, 0.05, 0.055);
+            boxAt(stairDark, landingStart + 0.04, edge, B1 + H + 0.78, 0.05, 0.5, 0.05);
+          }
+        }
+        // 両脇の手すり壁の当たり判定（既存 smoke 用に NE は court-se-terrace のタグを残す）
+        const wallTag = key === 'ne' ? 'court-se-terrace' : 'court-se-terrace-sw';
+        for (const edge of [latMin, latMax]) {
+          const a = at(sStart - 0.1, edge);
+          const b = at(S_END, edge);
+          collision.addWall(a.x, a.z, b.x, b.z, wallTag);
+        }
+        // 柱・梁・緑青の帯・コーブ（多層アーケードの正面）
+        const arcS = S_END - 0.22;
+        for (const lat of [latMin + 0.5, latCenter, latMax - 0.5]) {
+          const p = at(arcS, lat);
+          stairColumns.push({ x: p.x, y: B1 + (H + 4.85) / 2, z: p.z, sx: 0.72, sy: 4.85 - H, sz: 0.72 });
+          boxAt(stairCream, arcS, lat, B1 + H + 0.12, 0.9, 0.24, 0.9);
+          boxAt(stairCream, arcS, lat, B1 + 4.78, 0.9, 0.2, 0.9);
+          collision.addBoxCenter(p.x, p.z, 0.82, 0.82, 'court-se-arcade-column');
+        }
+        boxAt(stairGranite, arcS, latCenter, B1 + 5.06, 0.7, 0.42, latWidth + 0.5);
+        boxAt(stairCream, arcS, latCenter, B1 + 5.39, 0.86, 0.24, latWidth + 0.72);
+        const arcF = at(arcS - 0.36, latCenter);
+        stairGreen.push({ x: arcF.x, y: B1 + 5.08, z: arcF.z, sx: 0.05, sy: 0.24, sz: latWidth + 0.2, rotY: rot });
+        stairGlow.push({ x: arcF.x, y: B1 + 4.7, z: arcF.z, sx: 0.05, sy: 0.06, sz: latWidth - 0.5, rotY: rot });
+        // 手すり壁の上と踊り場奥の白い球状街灯
+        const globeSpots: [number, number, number][] = [
+          [sStart + 0.12, latMin - cheekW / 2, B1 + rise + 0.55],
+          [sStart + 0.12, latMax + cheekW / 2, B1 + rise + 0.55],
+          [landingStart + 0.18, latMin - cheekW / 2, B1 + H + 0.55],
+          [landingStart + 0.18, latMax + cheekW / 2, B1 + H + 0.55],
+        ];
+        for (const [s, lat, baseY] of globeSpots) {
+          boxAt(stairGranite, s, lat, baseY + 0.15, 0.26, 0.3, 0.26);
+          const p = at(s, lat);
+          stairGlobes.push({ x: p.x, y: baseY + 0.47, z: p.z, sx: 0.38, sy: 0.38, sz: 0.38 });
+          ctx.addSparkle(p.x, baseY + 0.48, p.z);
+        }
+        for (const lat of [latMin + 0.95, latCenter, latMax - 0.95]) {
+          const p = at(S_END - 0.28, lat);
+          boxAt(stairGranite, S_END - 0.28, lat, B1 + H + 0.22, 0.18, 0.44, 0.18);
+          stairGlobes.push({ x: p.x, y: B1 + H + 0.56, z: p.z, sx: 0.3, sy: 0.3, sz: 0.3 });
+          ctx.addSparkle(p.x, B1 + H + 0.58, p.z);
+          collision.addBoxCenter(p.x, p.z, 0.26, 0.26, 'court-se-globe-small');
+        }
+        // 白い格子スカイライトのキャノピー（既存 lobbySkylight を再利用。踊り場の頭上に十分な高さを取る）
+        const skS = key === 'ne' ? 20.75 : 20.8;
+        const skWidth = key === 'ne' ? 6.6 : 6.0;
+        const skY = B1 + 3.98;
+        const skC = at(skS, latCenter);
+        addPlane(scene, mats.lobbySkylight, skWidth, 2.9, skC.x, skY, skC.z, Math.PI / 4, Math.PI / 2, `court-se-skylight-${key}`);
+        for (const ds of [-1.42, 1.42]) boxAt(stairGranite, skS + ds, latCenter, skY, 0.14, 0.18, skWidth + 0.16);
+        for (const dl of [-skWidth / 2 + 0.08, skWidth / 2 - 0.08]) boxAt(stairGranite, skS, latCenter + dl, skY, 2.98, 0.18, 0.14);
+        for (const ds of [-1.26, 1.26]) {
+          for (const dl of [-(skWidth / 2 - 0.22), skWidth / 2 - 0.22]) {
+            const p = at(skS + ds, latCenter + dl);
+            boxAt(stairGranite, skS + ds, latCenter + dl, (B1 + skY - 0.09) / 2, 0.24, skY - 0.09 - B1, 0.24);
+            boxAt(stairCream, skS + ds, latCenter + dl, B1 + 0.1, 0.34, 0.2, 0.34);
+            collision.addBoxCenter(p.x, p.z, 0.34, 0.34, 'court-se-skylight-post');
+          }
+        }
+        // 金色の電飾（梁の前面と階段の縁）
+        const nL = Math.round(latWidth / 0.95);
+        for (let i = 0; i <= nL; i++) {
+          const p = at(arcS - 0.42, latMin + (latWidth * i) / nL);
+          ctx.addGold(p.x, B1 + 5.22, p.z);
+          if (i % 4 === 0) ctx.addSparkle(p.x, B1 + 5.24, p.z);
+        }
+        for (const edge of [latMin - cheekW, latMax + cheekW]) {
+          for (let i = 0; i <= steps; i++) {
+            const p = at(sStart + i * run, edge);
+            ctx.addGold(p.x, B1 + i * rise + 0.7, p.z);
+          }
         }
       }
-      // テラス上段に並ぶ白い球状街灯 4 灯（当たり判定はテラス本体に含まれる）
-      for (const lat of [-11.35, -9.75, -8.15, -6.55]) {
-        const p = at(21.72, lat);
-        addBox(scene, { material: mats.b22PinkGranite, cx: p.x, cz: p.z, sx: 0.18, sz: 0.18, y0: B1 + 0.54, y1: B1 + 1.14, rotY: slopeYawPlaza, name: 'court-se-globe-small-post' });
-        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), mats.glowWhite);
-        globe.position.set(p.x, B1 + 1.34, p.z);
-        globe.name = 'court-se-globe-small';
-        scene.add(globe);
-        ctx.addSparkle(p.x, B1 + 1.36, p.z);
-      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b22PinkGranite, stairGranite, 'court-se-stairs-granite');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, stairCream, 'court-se-stairs-cream');
+      addInstances(scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 16), courtPinkColumnMat, stairColumns, 'court-se-arcade-columns');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), friezeMat, stairGreen, 'court-se-frieze');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, stairDark, 'court-se-stair-rails');
+      addInstances(scene, new THREE.SphereGeometry(0.5, 14, 10), mats.glowWhite, stairGlobes, 'court-se-stair-globes');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.glowWarm, stairGlow, 'court-se-stair-cove');
     }
 
     // スロープ開口をローズ花崗岩のポータルで縁取り、両脇に白い球状街灯の柱を立てる
