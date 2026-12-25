@@ -56,6 +56,12 @@
             時計広場のマルシェ、坂道の並木、センター広場のガラス大屋根とシャンデリア、サッポロ広場、シャトー広場へ。<br />
             冬の灯りに包まれた恵比寿ガーデンプレイスを、自由に歩く追体験です。
           </p>
+          <div class="title-start">
+            <label for="start-location">開始場所</label>
+            <select id="start-location" aria-label="開始場所"></select>
+            <button id="btn-random-start" type="button" title="おまかせ（毎回ランダム）を選ぶ" aria-label="おまかせで開始場所を選ぶ">🎲 おまかせ</button>
+          </div>
+          <p id="start-hint" class="title-start-hint" aria-live="polite">「坂道の下（標準）」から散策をはじめます。</p>
           <div class="title-actions">
             <button id="btn-start" class="primary" type="button">散策をはじめる</button>
             <button id="btn-auto-start" type="button">オート散策ではじめる</button>
@@ -123,6 +129,7 @@
             <li><span class="keys"><kbd>M</kbd></span> 音の ON／OFF / <span class="keys"><kbd>Tab</kbd></span> マップを開く・閉じる / <span class="keys"><kbd>O</kbd></span> オート散策の開始・解除（手動操作でも解除）</li>
             <li><span class="keys">マップ</span> 行き先のピン・スポット名・地図クリックで移動先を選び、「ここへ移動」でその場所へ移動する</li>
             <li><span class="keys"><kbd>P</kbd></span> 写真モード / 写真モード中は <span class="keys"><kbd>1</kbd>〜<kbd>9</kbd><kbd>0</kbd><kbd>-</kbd></span> でヒーロービューに移動</li>
+            <li><span class="keys">開始場所</span> タイトルで15か所から選べます。「🎲 おまかせ」は毎回ランダムに選び、直前と同じ場所を避けます</li>
             <li><span class="keys"><kbd>Esc</kbd></span> 一時停止・設定・タイトルへ戻る</li>
           </ul>
           <h3>スマホ・タブレット</h3>
@@ -132,6 +139,7 @@
             <li><span class="keys">ミニマップ</span> タップで全体マップを開く。地図のピンか場所を選んで「ここへ移動」で移動できる / 右上のボタンで地図・写真・音・一時停止</li>
             <li>音は右上の「音 ON／OFF」ボタンで切り替え（音が出ないときは端末のサイレントスイッチと音量も確認）</li>
             <li>タイトルの「オート散策ではじめる」で自動周回。手動でスティックに触れると解除されます</li>
+            <li>タイトルの「開始場所」で15か所から選べます。「🎲 おまかせ」にすると、散策を始めるたびにランダムな場所から始まります</li>
           </ul>
           <p class="muted small">
             順路は強制しません。時計広場から坂道を下ってセンター広場へ向かうもよし、

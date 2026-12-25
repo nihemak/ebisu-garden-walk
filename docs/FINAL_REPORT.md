@@ -3036,3 +3036,47 @@ M4 の簡略モデルに対してユーザーから「マップが実際と違�
 - 残り12件は「対象外・維持・記録」として判断を閉じたが、追加資料が得られた場合に再検討する余地を残している（屋上・高所の未確認領域、石・屋根・装飾の推定部分）。
 - 冬の演出の個別ON/OFFは未実装。必要になった場合は、季節要素のタグ付け・描画グループ分離・予算影響の検証を含む別ラウンドとして扱う。
 - 次は開始場所の選択と「おまかせ（ランダム）」開始を追加する。
+
+---
+
+## 66. R8.50 タイトル画面の開始場所選択と「おまかせ（ランダム）」開始の実施メモ（2026-12-25）
+
+- タイトル画面で15か所の開始場所から選べるようにし、「おまかせ（毎回ランダム）」でも開始できるようにした。詳細は [`docs/R8_50_REFERENCE.md`](./R8_50_REFERENCE.md)。3D形状・当たり判定・順路・ライティング・テクスチャ・点光源・描画予算は変更していない。
+- 共通データ（`src/world/places.ts`・`src/ui/map.ts`）: 地図の移動先 `MAP_DESTINATIONS` と `MapDestination` 型を `src/world/places.ts` に移し、`src/ui/map.ts` は再エクスポートする形にした。既存の全体マップ・ミニマップ・行き先チップの15地点と座標・向きは変更していない。
+- 開始場所の候補と抽選（`src/player/start-locations.ts`）: 15か所（北入口、パビリオン前、時計広場（ツリー）、センタープラザ入口、坂道入口、坂道中腹、坂道の下（標準）、センター広場 B1、B1 アーケード、サッポロ広場、プラタナス通り、シャトー広場、写真美術館前、BRICK END 前、タワー1階ロビー）を地図の移動先から再利用し、既定は `slope-bottom`（既存 `START` と座標・向きが一致）。`pickStartLocation(selection, previousId, rng)` は具体的な場所ならその場所を返し、`random` なら15地点から一様乱数で抽選して直前と同じ場所を可能な限り避け、不正IDは既定へフォールバックする。`DEFAULT_START_ID`・`RANDOM_START_ID`・`isStartSelection` も追加した。
+- タイトルUI（`index.html`・`src/style.css`・`src/main.ts`）: リード文とボタン群の間に「開始場所」ラベル、セレクト `#start-location`（15地点＋「おまかせ（毎回ランダム）」の計16選択肢）、「🎲 おまかせ」ボタン、「#start-hint」を追加した。既定は「坂道の下（標準）」で、選んだ場所に応じて「『○○』から散策をはじめます。」、おまかせ時はランダム案内を表示する。デスクトップ・タッチのタイトルヒントと操作説明モーダルにも開始場所・おまかせの案内を追記した。
+- 開始処理への反映（`src/main.ts`）: `startSelection`（既定 `slope-bottom`）と `lastStartId` をセッション内のみ保持し、`startGame(fresh=true)` の先頭で `resolveStartLocation()` を呼んで `controller.reset(x, z, yaw, pitch)` する。「散策をはじめる」「オート散策ではじめる」、音楽モードの「オート散策で聴く」、終了画面の「最初から歩く」のすべてに反映する。オート散策は既存の `nearestWaypointIndex(controller.x, controller.z)` で巡回ルートへ合流し、BGM・ゾーンは既存の `audio.setZone()` が処理する。おまかせ開始時は「おまかせ: 『○○』からスタート」をトースト表示する。タイトル背景のカメラは従来どおり `START` に戻すが、`startSelection` と `lastStartId` は保持する。検証用APIに `getStartLocations()`・`getStartSelection()`・`getLastStartId()` を追加した。
+- テスト: `tests/start-locations.test.ts` に単体テスト5件を追加し、vitest は33→**38件**。`scripts/smoke.mjs` にR8.50チェック5件を追加し、smoke は113→**118件**。`scripts/mobile-smoke.mjs` にR8.50チェック2件を追加し、mobile smoke は35→**37件**。
+- 新しい点光源・テクスチャ・3D形状はなし。テクスチャ概算は **108.39MB** のまま（高71／中115／低101枚）。金色 **43,114**、きらめき **7,714**、赤 **321**。予算は高 **638コール／1,436,739三角形**、中 **638コール／1,436,739三角形**、低 **313コール／666,670三角形**（最悪 north_gate）、dist **3.84MB**。`npm run verify` 成功（`artifacts/verify-r8_50.log`）。
+
+### 66.3 最終検証（R8.50・`npm run verify` 成功・exit 0）
+
+| 項目 | 結果 |
+|---|---|
+| `typecheck` | 成功（`tsc --noEmit`） |
+| `test`（vitest） | **38 / 38 成功**（`tests/start-locations.test.ts` 5件追加） |
+| `build` | 成功。dist **3.84MB**（11ファイル、≤100MB） |
+| `smoke`（デスクトップ） | **118 / 118 成功**（R8.50 チェック5件追加、全11ヒーロービューの輝度基準、予算チェック、エラー0） |
+| `smoke:mobile` | **37 / 37 成功**（R8.50 チェック2件追加） |
+| `traverse`（実入力踏破） | **8 / 8 成功**。**81 / 81ウェイポイント**、必須ゾーンA〜G、訪問エリア13種、エラー0 |
+| `budget` 高画質 | 最大 **638コール／1,436,739三角形**（最悪 north_gate、上限 650／1,500,000） |
+| `budget` 中画質 | 最大 **638コール／1,436,739三角形**（最悪 north_gate） |
+| `budget` 低画質 | 最大 **313コール／666,670三角形**（最悪 north_gate、上限 320） |
+| テクスチャ | 概算 **108.39MB**（高71／中115／低101枚、≤128MB。変更なし） |
+| 点光源・光の粒 | 点光源 **22**、金色ポイント **43,114**、きらめき **7,714**、赤 **321** |
+| ヒーロービュー1・2・3 | 1 mean=**54.73**、2 mean=**114.1**、3 mean=**111.5** |
+| ヒーロービュー4・5・6 | 4 mean=**146.53**、5 mean=**137.43**、6 mean=**141.08** |
+| ヒーロービュー7・8・9 | 7 mean=**57.35**、8 mean=**121.39**、9 mean=**168.1** |
+| ヒーロービュー10・11 | 10 mean=**105.82**、11 mean=**108.94** |
+| コンソール/ページエラー・失敗・HTTP 4xx/5xx・外部リクエスト | 0 |
+
+- 証跡: `artifacts/verify-r8_50.log`、`artifacts/smoke-report.json`、`artifacts/mobile-smoke-report.json`、`artifacts/traverse-report.json`、`artifacts/budget-report.json`、`artifacts/shots/r850-*.png`
+- 比較画像（`artifacts/shots/`）: `r850-title.png`、`r850-title-selected.png`、`r850-title-random.png`、`r850-start-clock-plaza.png`、`r850-random-toast.png`、`r850-auto-platanus.png`、`r850-mobile-title.png`
+
+### 66.4 既知の限界・次の候補
+
+- 開始場所の選択はセッション内のみ保持し、再読み込み時は既定の「坂道の下（標準）」に戻る。選択をブラウザに保存したい場合は別途 `localStorage` 対応を追加する。
+- 「🎲 おまかせ」はおまかせモードへ切り替えるボタンで、その場で即開始はしない（「散策をはじめる」／「オート散策ではじめる」を押す）。ワンタップでランダム開始する専用ボタンは今回は追加していない。
+- 開始場所の候補は既存の地図の移動先15地点を再利用しており、新しい場所の追加や座標の再検証は行っていない。地図の行き先を追加・変更する場合は `src/world/places.ts` と `src/player/start-locations.ts` の両方を更新する。
+- 3D・予算・踏破には変更なし。タイトル画面のUI追加のみで、外部画像・外部フォント・外部URLは新たに使っていない。
+- 監査60件はR8.49ですべて判断完了。次回以降の候補として、開始場所選択の `localStorage` 保存やワンタップのランダム開始、冬の演出のON/OFF（季節要素の分離が必要）などが挙げられる。

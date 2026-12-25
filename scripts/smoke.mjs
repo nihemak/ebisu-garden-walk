@@ -159,6 +159,21 @@ async function main() {
     check('WebGL2 が利用可能', caps.webgl2 === true, caps.webglRenderer);
     const titleVisible = await page.locator('#title-screen').isVisible();
     check('タイトル画面が表示される', titleVisible);
+    const startUi = await page.evaluate(() => {
+      const select = document.getElementById('start-location');
+      return {
+        isSelect: select instanceof HTMLSelectElement,
+        options: select instanceof HTMLSelectElement ? select.options.length : 0,
+        value: select instanceof HTMLSelectElement ? select.value : null,
+        randomButton: document.getElementById('btn-random-start')?.textContent?.includes('おまかせ') === true,
+        hint: document.getElementById('start-hint')?.textContent ?? '',
+      };
+    });
+    check(
+      'R8.50: タイトルに開始場所の選択（15地点＋おまかせ）とランダムボタンがあり、既定は坂道の下',
+      startUi.isSelect && startUi.options === 16 && startUi.value === 'slope-bottom' && startUi.randomButton && startUi.hint.includes('坂道の下'),
+      `options=${startUi.options} value=${startUi.value} randomBtn=${startUi.randomButton} hint=${startUi.hint.slice(0, 24)}`,
+    );
 
     // タイトル画面のスクリーンショット
     await page.screenshot({ path: path.join(shotsDir, 'title.png') });
@@ -1528,6 +1543,151 @@ async function main() {
         await page.locator('#btn-to-title').click();
         await sleep(500);
       }
+    }
+
+    // R8.50: 開始場所の選択とおまかせ（ランダム）開始
+    if (await page.locator('#title-screen').isVisible()) {
+      const pauseForMenu = async () => {
+        for (let i = 0; i < 2 && !(await page.locator('#pause-screen').isVisible()); i++) {
+          await page.keyboard.press('Escape');
+          await sleep(350);
+        }
+      };
+      const backToTitle = async () => {
+        if (await page.locator('#title-screen').isVisible()) return;
+        await pauseForMenu();
+        if (await page.locator('#pause-screen').isVisible()) {
+          await page.locator('#btn-to-title').click();
+          await sleep(450);
+        }
+        await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'title', null, { timeout: 8000 });
+      };
+      const clickStartButton = async (id) => {
+        const box = await page.locator(id).boundingBox();
+        if (!box) throw new Error(`no bounding box: ${id}`);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
+        await sleep(350);
+      };
+
+      await page.selectOption('#start-location', 'clock-plaza');
+      await sleep(150);
+      const chosenHint = await page.locator('#start-hint').textContent();
+      await clickStartButton('#btn-start');
+      const chosenStart = await page.evaluate(() => {
+        const s = window.__ew.getSnapshot();
+        return { x: s.x, z: s.z, zone: s.zone, last: window.__ew.getLastStartId(), selection: window.__ew.getStartSelection() };
+      });
+      check(
+        'R8.50: 選んだ開始場所（時計広場）から散策が始まり、選択が反映される',
+        chosenStart.last === 'clock-plaza' &&
+          chosenStart.selection === 'clock-plaza' &&
+          Math.abs(chosenStart.x - 342.0) < 0.25 &&
+          Math.abs(chosenStart.z - 484.0) < 0.25 &&
+          chosenStart.zone === 'B' &&
+          (chosenHint ?? '').includes('時計広場'),
+        `hint=${(chosenHint ?? '').slice(0, 24)} pos=(${chosenStart.x.toFixed(1)}, ${chosenStart.z.toFixed(1)}) zone=${chosenStart.zone} last=${chosenStart.last}`,
+      );
+
+      // 終了画面の「最初から歩く」でも選んだ開始場所が使われる
+      await pauseForMenu();
+      if (await page.locator('#btn-end').isVisible()) await page.locator('#btn-end').click();
+      await sleep(300);
+      await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'ended', null, { timeout: 8000 });
+      await page.locator('#btn-restart').click();
+      await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
+      await sleep(350);
+      const restartSelected = await page.evaluate(() => {
+        const s = window.__ew.getSnapshot();
+        return { x: s.x, z: s.z, zone: s.zone, last: window.__ew.getLastStartId() };
+      });
+      check(
+        'R8.50: 終了画面の「最初から歩く」でも選択した開始場所が反映される',
+        restartSelected.last === 'clock-plaza' &&
+          Math.abs(restartSelected.x - 342.0) < 0.25 &&
+          Math.abs(restartSelected.z - 484.0) < 0.25 &&
+          restartSelected.zone === 'B',
+        `pos=(${restartSelected.x.toFixed(1)}, ${restartSelected.z.toFixed(1)}) zone=${restartSelected.zone} last=${restartSelected.last}`,
+      );
+      await backToTitle();
+
+      // 「おまかせ」に切り替えて続けて開始し、候補内で直前と同じ場所を避けることを確認
+      await page.locator('#btn-random-start').click();
+      await sleep(150);
+      const randomUi = await page.evaluate(() => {
+        const select = document.getElementById('start-location');
+        return {
+          value: select instanceof HTMLSelectElement ? select.value : null,
+          hint: document.getElementById('start-hint')?.textContent ?? '',
+        };
+      });
+      const startRandomOnce = async () => {
+        const box = await page.locator('#btn-start').boundingBox();
+        if (!box) throw new Error('no bounding box: #btn-start');
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
+        await sleep(300);
+        return page.evaluate(() => {
+          const s = window.__ew.getSnapshot();
+          const toast = document.getElementById('toast');
+          return {
+            id: window.__ew.getLastStartId(),
+            x: s.x,
+            z: s.z,
+            zone: s.zone,
+            toastVisible: toast ? !toast.classList.contains('hidden') : false,
+            toastText: toast?.textContent ?? '',
+            ids: window.__ew.getStartLocations().map((d) => d.id),
+          };
+        });
+      };
+      const random1 = await startRandomOnce();
+      await backToTitle();
+      const random2 = await startRandomOnce();
+      const validRandom1 = random1.id !== null && random1.ids.includes(random1.id);
+      const validRandom2 = random2.id !== null && random2.ids.includes(random2.id);
+      check(
+        'R8.50: おまかせは15地点からランダムに選び、続けて開始すると直前と同じ場所を避ける',
+        randomUi.value === 'random' &&
+          randomUi.hint.includes('おまかせ') &&
+          validRandom1 &&
+          validRandom2 &&
+          random1.id !== random2.id &&
+          random1.id !== 'clock-plaza' &&
+          random1.toastVisible &&
+          random1.toastText.includes('おまかせ'),
+        `value=${randomUi.value} first=${random1.id} second=${random2.id} toast=${random1.toastText}`,
+      );
+      await backToTitle();
+
+      // 選んだ場所からオート散策を開始できる
+      await page.selectOption('#start-location', 'platanus');
+      await sleep(120);
+      await page.evaluate(() => window.__ew.setTimeScale(3));
+      const autoStartBox = await page.locator('#btn-auto-start').boundingBox();
+      if (autoStartBox) await page.mouse.click(autoStartBox.x + autoStartBox.width / 2, autoStartBox.y + autoStartBox.height / 2);
+      await page.waitForFunction(() => window.__ew.getSnapshot().screen === 'playing', null, { timeout: 15000 });
+      await sleep(1200);
+      const selectedAuto = await page.evaluate(() => {
+        const s = window.__ew.getSnapshot();
+        return { auto: s.autoMode, locked: s.pointerLocked, x: s.x, z: s.z, zone: s.zone, last: window.__ew.getLastStartId() };
+      });
+      const selectedAutoMoved = Math.hypot(selectedAuto.x - 529.0, selectedAuto.z - 540.0);
+      check(
+        'R8.50: 選んだ開始場所（プラタナス通り）からオート散策が始まり、自動で前進する',
+        selectedAuto.auto === true &&
+          selectedAuto.locked === false &&
+          selectedAuto.last === 'platanus' &&
+          selectedAuto.zone === 'F' &&
+          selectedAutoMoved > 0.1,
+        `auto=${selectedAuto.auto} locked=${selectedAuto.locked} zone=${selectedAuto.zone} last=${selectedAuto.last} moved=${selectedAutoMoved.toFixed(2)}`,
+      );
+      await page.keyboard.press('KeyW');
+      await sleep(250);
+      await backToTitle();
+      await page.evaluate(() => window.__ew.setTimeScale(1));
+      await page.selectOption('#start-location', 'slope-bottom');
+      await sleep(150);
     }
 
     // オート散策モード（タイトルから開始 → 自動で進む → 手動操作で解除）

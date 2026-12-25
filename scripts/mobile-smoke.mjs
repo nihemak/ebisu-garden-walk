@@ -160,6 +160,42 @@ async function main() {
     };
     const tapId = async (id) => tapSelector(`#${id}`);
 
+    // R8.50: モバイルのタイトルでも開始場所を選べる
+    const mobileStartUi = await page.evaluate(() => {
+      const select = document.getElementById('start-location');
+      const randomBtn = document.getElementById('btn-random-start');
+      return {
+        options: select instanceof HTMLSelectElement ? select.options.length : 0,
+        value: select instanceof HTMLSelectElement ? select.value : null,
+        selectVisible: select ? select.getBoundingClientRect().height > 0 : false,
+        randomVisible: randomBtn ? randomBtn.getBoundingClientRect().height > 0 : false,
+      };
+    });
+    check(
+      'R8.50: モバイルのタイトルにも開始場所の選択（15地点＋おまかせ）がある',
+      mobileStartUi.options === 16 && mobileStartUi.value === 'slope-bottom' && mobileStartUi.selectVisible && mobileStartUi.randomVisible,
+      `options=${mobileStartUi.options} value=${mobileStartUi.value} select=${mobileStartUi.selectVisible} random=${mobileStartUi.randomVisible}`,
+    );
+    await page.locator('#start-location').selectOption('clock-plaza');
+    await sleep(150);
+    const mobileStartHint = await page.locator('#start-hint').textContent();
+    await tapId('btn-random-start');
+    await sleep(150);
+    const mobileRandomUi = await page.evaluate(() => {
+      const select = document.getElementById('start-location');
+      return {
+        value: select instanceof HTMLSelectElement ? select.value : null,
+        hint: document.getElementById('start-hint')?.textContent ?? '',
+      };
+    });
+    check(
+      'R8.50: モバイルで開始場所を選ぶ・おまかせに切り替えると案内が更新される',
+      (mobileStartHint ?? '').includes('時計広場') && mobileRandomUi.value === 'random' && mobileRandomUi.hint.includes('おまかせ'),
+      `hint=${(mobileStartHint ?? '').slice(0, 24)} value=${mobileRandomUi.value}`,
+    );
+    await page.locator('#start-location').selectOption('slope-bottom');
+    await sleep(120);
+
     // 音楽モード（BGM プレイリスト）をタッチ操作で開く・曲を選ぶ・閉じる
     await tapId('btn-music-open');
     await sleep(700);

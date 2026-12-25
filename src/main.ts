@@ -22,6 +22,16 @@ import {
   type MapSelection,
 } from './ui/map';
 import { AUTO_TOUR_WAYPOINTS, nearestWaypointIndex, normalizeAngle, yawToPoint } from './player/autotour';
+import {
+  DEFAULT_START_ID,
+  RANDOM_START_ID,
+  START_LOCATIONS,
+  getStartLocation,
+  isStartSelection,
+  pickStartLocation,
+  type StartLocation,
+  type StartSelection,
+} from './player/start-locations';
 import { CAROLS, CORE_CAROL_IDS, carolDurationSeconds, formatDurationJa, getCarolById } from './audio/carols';
 
 type Quality = 'high' | 'medium' | 'low';
@@ -157,6 +167,9 @@ async function boot(): Promise<void> {
   const btnHudPhoto = $<HTMLButtonElement>('btn-hud-photo');
   const btnHudMute = $<HTMLButtonElement>('btn-hud-mute');
   const btnTitleSound = $<HTMLButtonElement>('btn-title-sound');
+  const startLocationSelect = $<HTMLSelectElement>('start-location');
+  const btnRandomStart = $<HTMLButtonElement>('btn-random-start');
+  const startHint = $<HTMLParagraphElement>('start-hint');
   const btnAutoStart = $<HTMLButtonElement>('btn-auto-start');
   const btnPauseAuto = $<HTMLButtonElement>('btn-pause-auto');
   const btnPauseSound = $<HTMLButtonElement>('btn-pause-sound');
@@ -226,6 +239,8 @@ async function boot(): Promise<void> {
   let lastAudioArea = '';
   let autoMode = false;
   let autoIndex = 0;
+  let startSelection: StartSelection = DEFAULT_START_ID;
+  let lastStartId: string | null = null;
   let musicOpen = false;
   let musicContext: 'title' | 'overlay' | null = null;
   let musicTab: 'core' | 'all' = 'core';
@@ -545,8 +560,8 @@ async function boot(): Promise<void> {
   function applyTouchMode(): void {
     document.body.classList.toggle('touch-mode', touchMode);
     titleHint.textContent = touchMode
-      ? 'タップで開始します。左スティックで歩き、画面ドラッグで見回します。右上のボタンで地図・写真・音・停止。音は右上の音ボタンで ON／OFF。'
-      : 'クリックで開始します。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。音は「♪ 音: ON」/ M で切り替え。';
+      ? 'タップで開始します。開始場所は上で選べます。左スティックで歩き、画面ドラッグで見回します。右上のボタンで地図・写真・音・停止。音は右上の音ボタンで ON／OFF。'
+      : 'クリックで開始します。開始場所は上で選べます（「🎲 おまかせ」も便利です）。マウスで見回し、WASD / 矢印キーで歩きます。Esc で一時停止。音は「♪ 音: ON」/ M で切り替え。';
     lastAreaName = '';
     updateHudButtons();
     updatePhotoUi();
@@ -1412,10 +1427,44 @@ async function boot(): Promise<void> {
     showToast(`ビュー ${v.id}: ${v.name}`, 2400);
   }
 
+  function buildStartLocationOptions(): void {
+    startLocationSelect.replaceChildren();
+    for (const location of START_LOCATIONS) {
+      const option = document.createElement('option');
+      option.value = location.id;
+      option.textContent = location.label;
+      startLocationSelect.appendChild(option);
+    }
+    const randomOption = document.createElement('option');
+    randomOption.value = RANDOM_START_ID;
+    randomOption.textContent = 'おまかせ（毎回ランダム）';
+    startLocationSelect.appendChild(randomOption);
+    startLocationSelect.value = startSelection;
+    syncStartLocationUi();
+  }
+
+  function syncStartLocationUi(): void {
+    startLocationSelect.value = startSelection;
+    if (startSelection === RANDOM_START_ID) {
+      startHint.textContent = 'おまかせ: 散策をはじめるたびに候補からランダムに選びます（直前と同じ場所は避けます）。';
+      return;
+    }
+    const location = getStartLocation(startSelection);
+    startHint.textContent = `「${location.label}」から散策をはじめます。`;
+  }
+
+  function resolveStartLocation(): StartLocation {
+    const location = pickStartLocation(startSelection, lastStartId);
+    lastStartId = location.id;
+    return location;
+  }
+
   async function startGame(fresh = false, options: { playlistTrackId?: string; playlistIds?: readonly string[] } = {}): Promise<void> {
     audio.unlock();
+    let freshStart: StartLocation | null = null;
     if (fresh) {
-      controller.reset(START.x, START.z, START.yaw, START.pitch);
+      freshStart = resolveStartLocation();
+      controller.reset(freshStart.x, freshStart.z, freshStart.yaw, freshStart.pitch);
       audio.restart();
     }
     if (autoMode) autoIndex = nearestWaypointIndex(controller.x, controller.z);
@@ -1455,7 +1504,11 @@ async function boot(): Promise<void> {
     updateAudioUi();
     minimapTimer = 1;
     if (!autoMode) requestPointerLock();
-    if (touchMode) {
+    const randomStart = fresh && startSelection === RANDOM_START_ID && freshStart ? freshStart : null;
+    if (randomStart) {
+      const suffix = autoMode ? ' — オート散策中（手動操作か O で解除）' : '';
+      showToast(`おまかせ: 「${randomStart.label}」からスタート${suffix}`, 3800);
+    } else if (touchMode) {
       showToast(settings.muted ? '左スティックで歩く・画面ドラッグで見回す／音は右上の音ボタンで音を出す' : '左スティックで歩く・画面ドラッグで見回す', 3600);
     } else if (settings.muted) {
       showToast('🔇 音: OFF（M キー / 設定で音を出す）', 3600);
@@ -1551,6 +1604,15 @@ async function boot(): Promise<void> {
     }
   }
 
+  startLocationSelect.addEventListener('change', () => {
+    const value = startLocationSelect.value;
+    startSelection = isStartSelection(value) ? value : DEFAULT_START_ID;
+    syncStartLocationUi();
+  });
+  btnRandomStart.addEventListener('click', () => {
+    startSelection = RANDOM_START_ID;
+    syncStartLocationUi();
+  });
   $<HTMLButtonElement>('btn-start').addEventListener('click', () => {
     audio.unlock();
     void startGame(true);
@@ -1786,6 +1848,7 @@ async function boot(): Promise<void> {
 
   // ---------- 初期化 ----------
   buildMusicList();
+  buildStartLocationOptions();
   buildMapDestinationChips();
   resetMapSelection();
   updateSettingsUi();
@@ -1811,6 +1874,9 @@ async function boot(): Promise<void> {
       musicOpen: boolean;
       audioState: string;
     };
+    getStartLocations(): StartLocation[];
+    getStartSelection(): StartSelection;
+    getLastStartId(): string | null;
     getHeroViews(): typeof HERO_VIEWS;
     jumpHero(index: number): void;
     teleport(x: number, z: number, yawDeg?: number, pitchDeg?: number): void;
@@ -1863,6 +1929,9 @@ async function boot(): Promise<void> {
         audioState: audio.state,
       };
     },
+    getStartLocations: () => START_LOCATIONS.map((location) => ({ ...location })),
+    getStartSelection: () => startSelection,
+    getLastStartId: () => lastStartId,
     getHeroViews: () => HERO_VIEWS,
     jumpHero: (index) => jumpToHero(index),
     teleport: (x, z, yawDeg, pitchDeg = 0) => {
