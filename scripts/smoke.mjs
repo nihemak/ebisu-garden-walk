@@ -1356,6 +1356,32 @@ async function main() {
       );
     }
 
+    // R8.48: OSMの噴水（X-04）と小さな神社（X-04/X-05）の追加に伴う当たり判定と既存順路の確認
+    {
+      const r848 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const has = (r, tag) => r.res.hit && r.near.some((n) => n.includes(tag));
+        const fountain = has(p(520.5, 548.7), 'garden-fountain');
+        const shrineHall = has(p(523.75, 482.45), 'shrine-hall');
+        const torii = has(p(527.45, 481.2), 'shrine-torii-post') && has(p(527.45, 483.6), 'shrine-torii-post');
+        const shrineRoute = [[529, 470], [529, 480], [529, 486], [529, 495], [529, 540], [523, 556], [516, 567]];
+        const shrineBlocked = shrineRoute.filter(([x, z]) => p(x, z).res.hit);
+        const fountainRoute = [[529, 540], [526, 548], [523, 556], [516, 567], [506, 576]];
+        const fountainBlocked = fountainRoute.filter(([x, z]) => p(x, z).res.hit);
+        return { fountain, shrineHall, torii, shrineBlocked, fountainBlocked };
+      });
+      check(
+        'R8.48: 小さな神社の社殿・鳥居に当たり判定があり、プラタナス通り側の既存順路（7点）を塞いでいない',
+        r848.shrineHall && r848.torii && r848.shrineBlocked.length === 0,
+        `hall=${r848.shrineHall} torii=${r848.torii} blocked=${JSON.stringify(r848.shrineBlocked)}`,
+      );
+      check(
+        'R8.48: 円形噴水に当たり判定があり、テラス弐番館東側の既存順路（5点）を塞いでいない',
+        r848.fountain && r848.fountainBlocked.length === 0,
+        `fountain=${r848.fountain} blocked=${JSON.stringify(r848.fountainBlocked)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

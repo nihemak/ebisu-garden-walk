@@ -2155,6 +2155,156 @@ export function buildGardenStreet(ctx: WorldContext, props: GardenProps): void {
     ctx.addPointLight(bl, 420, 295);
   }
 
+  // R8.48 (X-04): OSMの噴水（中心 (520.5,548.7)、径約5.8m）を、テラス弐番館東側の広場に
+  // 円形の石の噴水として追加する。歩行順路から離し、当たり判定は矩形で近似する。
+  {
+    const fx = 520.5;
+    const fz = 548.7;
+    const stoneItems: InstanceItem[] = [];
+    const waterItems: InstanceItem[] = [];
+    // 石の台座・外周の立ち上がり・中央の柱・受け皿・頂部の飾り
+    stoneItems.push({ x: fx, y: G + 0.17, z: fz, sx: 2.25, sy: 0.34, sz: 2.25 });
+    stoneItems.push({ x: fx, y: G + 0.31, z: fz, sx: 2.13, sy: 0.1, sz: 2.13 });
+    stoneItems.push({ x: fx, y: G + 0.67, z: fz, sx: 0.42, sy: 0.7, sz: 0.42 });
+    stoneItems.push({ x: fx, y: G + 1.08, z: fz, sx: 0.72, sy: 0.14, sz: 0.72 });
+    stoneItems.push({ x: fx, y: G + 1.27, z: fz, sx: 0.16, sy: 0.24, sz: 0.16 });
+    // 水面（暗い反射）は既存の「b5Water」を共有する
+    const fountainWaterMat = sharedMat('b5Water', () =>
+      new THREE.MeshStandardMaterial({
+        color: '#223b44',
+        roughness: 0.08,
+        metalness: 0.32,
+        emissive: '#0d2026',
+        emissiveIntensity: 0.5,
+        envMap: tex.nightEnv,
+        envMapIntensity: 0.95,
+      }),
+    ) as THREE.Material;
+    waterItems.push({ x: fx, y: G + 0.355, z: fz, sx: 1.82, sy: 0.04, sz: 1.82 });
+    waterItems.push({ x: fx, y: G + 1.16, z: fz, sx: 0.6, sy: 0.035, sz: 0.6 });
+    addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 24), mats.b5RoseStone, stoneItems, 'garden-fountain-stone');
+    addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 24), fountainWaterMat, waterItems, 'garden-fountain-water');
+
+    // 噴水の飛沫（点描。追加のメッシュコールは不要）
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const rad = i % 3 === 0 ? 0.2 : 0.55 + (i % 5) * 0.12;
+      const y = G + 1.2 + (i % 4) * 0.16;
+      ctx.addSparkle(fx + Math.cos(a) * rad, y, fz + Math.sin(a) * rad);
+      ctx.addGold(fx + Math.cos(a) * (rad + 0.15), y + 0.12, fz + Math.sin(a) * (rad + 0.15));
+    }
+    ctx.addSparkle(fx, G + 1.45, fz);
+    ctx.addSparkle(fx, G + 1.62, fz);
+
+    // 円形の噴水を近似する矩形の当たり判定（中心での判定と順路の確認を容易にする）
+    collision.addBoxCenter(fx, fz, 4.5, 4.5, 'garden-fountain');
+  }
+
+  // R8.48 (X-04/X-05): OSMの小さな神社（中心 (524.3,484.5)、約5.5×14.2m）を、
+  // サッポロ本社東側〜プラタナス通りの間の広場に、実名・ロゴを使わない創作の小さな社として追加する。
+  // 既存順路（x=529付近）と当たり判定を確認し、社殿・鳥居・灯籠・常緑樹・低い植栽で構成する。
+  {
+    const stoneItems: InstanceItem[] = [];
+    const woodItems: InstanceItem[] = [];
+    const creamItems: InstanceItem[] = [];
+    const roofItems: InstanceItem[] = [];
+    const floorY = G + 0.42;
+    const hallX = 523.6;
+    const hallZ = 482.4;
+
+    // 石の基壇と東側の2段の踏み石
+    stoneItems.push({ x: 523.75, y: G + 0.21, z: 482.45, sx: 4.1, sy: 0.42, sz: 6.0 });
+    stoneItems.push({ x: 526.05, y: G + 0.14, z: 482.45, sx: 0.5, sy: 0.28, sz: 2.4 });
+    stoneItems.push({ x: 526.55, y: G + 0.07, z: 482.45, sx: 0.5, sy: 0.14, sz: 2.8 });
+
+    // 社殿の床・壁パネル・木の柱と梁
+    woodItems.push({ x: hallX, y: floorY + 0.08, z: hallZ, sx: 3.0, sy: 0.16, sz: 4.1 });
+    creamItems.push({ x: hallX, y: floorY + 1.14, z: hallZ, sx: 2.6, sy: 1.82, sz: 3.7 });
+    for (const dx of [-1.4, 1.4]) {
+      for (const dz of [-1.95, 1.95]) {
+        woodItems.push({ x: hallX + dx, y: floorY + 1.15, z: hallZ + dz, sx: 0.18, sy: 2.2, sz: 0.18 });
+      }
+    }
+    for (const dz of [-2.0, 2.0]) {
+      woodItems.push({ x: hallX, y: floorY + 2.18, z: hallZ + dz, sx: 3.3, sy: 0.16, sz: 0.18 });
+      woodItems.push({ x: hallX, y: floorY + 0.22, z: hallZ + dz, sx: 3.3, sy: 0.14, sz: 0.18 });
+    }
+    for (const dx of [-1.5, 1.5]) {
+      woodItems.push({ x: hallX + dx, y: floorY + 2.18, z: hallZ, sx: 0.18, sy: 0.16, sz: 4.2 });
+      woodItems.push({ x: hallX + dx, y: floorY + 0.22, z: hallZ, sx: 0.18, sy: 0.14, sz: 4.2 });
+    }
+    // 東正面の暗い開口と格子枠
+    woodItems.push({ x: hallX + 1.32, y: floorY + 1.08, z: hallZ, sx: 0.08, sy: 1.58, sz: 1.24 });
+    for (const dz of [-0.66, 0.66]) {
+      woodItems.push({ x: hallX + 1.36, y: floorY + 1.08, z: hallZ + dz, sx: 0.12, sy: 1.68, sz: 0.12 });
+    }
+    woodItems.push({ x: hallX + 1.36, y: floorY + 1.88, z: hallZ, sx: 0.12, sy: 0.12, sz: 1.44 });
+    woodItems.push({ x: hallX + 1.36, y: floorY + 0.28, z: hallZ, sx: 0.12, sy: 0.12, sz: 1.44 });
+    // 東・西の妻壁（クリーム石の階段状の三角）
+    for (const x of [hallX - 1.32, hallX + 1.32]) {
+      for (let i = 0; i < 5; i++) {
+        const w = 2.55 - i * 0.5;
+        const yy = G + 2.57 + i * 0.2;
+        creamItems.push({ x, y: yy, z: hallZ, sx: 0.08, sy: 0.2, sz: Math.max(0.28, w) });
+      }
+    }
+    // 反り屋根（銅板風の青緑）二面と大棟、妻飾り（千木）
+    const roofAngle = Math.atan2(0.88, 2.35);
+    roofItems.push({ x: hallX, y: G + 3.11, z: hallZ + 1.175, sx: 4.6, sy: 0.14, sz: 2.52, rx: roofAngle });
+    roofItems.push({ x: hallX, y: G + 3.11, z: hallZ - 1.175, sx: 4.6, sy: 0.14, sz: 2.52, rx: Math.PI - roofAngle });
+    roofItems.push({ x: hallX, y: G + 3.63, z: hallZ, sx: 4.72, sy: 0.18, sz: 0.22 });
+    for (const x of [hallX - 2.05, hallX + 2.05]) {
+      for (const sgn of [-1, 1]) {
+        woodItems.push({ x: x + sgn * 0.12, y: G + 3.92, z: hallZ, sx: 0.09, sy: 1.05, sz: 0.09, rz: sgn * 0.52 });
+      }
+    }
+    // 鳥居（東側の入口、木の柱と二本の貫）
+    const toriiX = 527.45;
+    for (const dz of [-1.2, 1.2]) {
+      woodItems.push({ x: toriiX, y: G + 1.5, z: hallZ + dz, sx: 0.28, sy: 3.0, sz: 0.28 });
+      stoneItems.push({ x: toriiX, y: G + 0.08, z: hallZ + dz, sx: 0.5, sy: 0.16, sz: 0.5 });
+    }
+    woodItems.push({ x: toriiX, y: G + 3.08, z: hallZ, sx: 0.32, sy: 0.2, sz: 3.4 });
+    woodItems.push({ x: toriiX, y: G + 2.62, z: hallZ, sx: 0.22, sy: 0.16, sz: 2.8 });
+    woodItems.push({ x: toriiX, y: G + 2.85, z: hallZ, sx: 0.16, sy: 0.44, sz: 0.18 });
+    // 石の灯籠2基（南側の参道脇。灯りは点描で表す）
+    for (const [lx, lz] of [[522.3, 487.4], [525.6, 487.4]] as [number, number][]) {
+      stoneItems.push({ x: lx, y: G + 0.07, z: lz, sx: 0.34, sy: 0.14, sz: 0.34 });
+      stoneItems.push({ x: lx, y: G + 0.42, z: lz, sx: 0.18, sy: 0.55, sz: 0.18 });
+      creamItems.push({ x: lx, y: G + 0.81, z: lz, sx: 0.28, sy: 0.24, sz: 0.28 });
+      stoneItems.push({ x: lx, y: G + 0.99, z: lz, sx: 0.42, sy: 0.12, sz: 0.42 });
+      ctx.addSparkle(lx, G + 0.84, lz);
+    }
+
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.stoneLight, stoneItems, 'shrine-stone');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, woodItems, 'shrine-dark-wood');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, creamItems, 'shrine-cream');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.tealMetal, roofItems, 'shrine-copper-roof');
+
+    // 常緑樹と低い植栽（既存のインスタンス群に載せる）
+    props.addTree({ x: 522.3, z: 489.3, baseY: G, height: 3.8, style: 'evergreen', lights: 40, seed: 9481, leafScale: 0.62 });
+    props.addTree({ x: 525.8, z: 478.2, baseY: G, height: 3.6, style: 'evergreen', lights: 36, seed: 9482, leafScale: 0.6 });
+    props.addHedgeBox(521.7, 482.4, 0.5, 4.6, 0.55, G, false, true);
+    props.addHedgeBox(524.0, 489.7, 3.2, 0.55, 0.5, G, false, true);
+
+    // 屋根の縁と鳥居に沿う控えめな金色の灯り
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      ctx.addGold(hallX - 2.2 + t * 4.4, G + 3.65, hallZ + 0.02);
+      if (i % 4 === 0) ctx.addSparkle(hallX - 2.2 + t * 4.4, G + 3.7, hallZ + 0.02);
+    }
+    for (const dz of [-1.45, 1.45]) {
+      ctx.addSparkle(toriiX, G + 3.2, hallZ + dz);
+    }
+
+    // 当たり判定（社殿の基壇・鳥居の柱・常緑樹）
+    collision.addBoxCenter(523.75, 482.45, 4.2, 6.1, 'shrine-hall');
+    collision.addBoxCenter(toriiX, hallZ - 1.2, 0.34, 0.34, 'shrine-torii-post');
+    collision.addBoxCenter(toriiX, hallZ + 1.2, 0.34, 0.34, 'shrine-torii-post');
+    collision.addBoxCenter(522.3, 489.3, 0.8, 0.8, 'shrine-tree');
+    collision.addBoxCenter(525.8, 478.2, 0.8, 0.8, 'shrine-tree');
+  }
+
   // 未使用の抑制
   void addPlane;
   void addWallRibbon;
