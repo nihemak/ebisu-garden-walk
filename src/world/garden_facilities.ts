@@ -299,7 +299,8 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       }
     }
     addPolygonColliders(collision, CENTER_PLAZA_BLDG, 'center-plaza-building');
-    // R8.19: 見える西〜南西ファサードにローズ石の付柱・クリーム石の帯・深緑の日除けを追加（当たり判定なし）
+    // R8.19/R8.47: 見える西〜南西ファサードの付柱・クリーム石の帯・深緑の日除け・上階の縦柱を
+    // 材質ごとのインスタンスにまとめ、B-05に合わせて西側アトリウムのガラス屋根を追加する（当たり判定なし）。
     {
       const bldg = CENTER_PLAZA_BLDG;
       const nPts = bldg.length;
@@ -307,6 +308,11 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
       const cz = bldg.reduce((a, p) => a + p.z, 0) / nPts;
       const selectedEdges = new Set([0, 21, 22, 23, 24, 25]);
       const portal = { x: 366.78, z: 467.95 };
+      const pilasterItems: InstanceItem[] = [];
+      const trimItems: InstanceItem[] = [];
+      const awningItems: InstanceItem[] = [];
+      const upperPilasterItems: InstanceItem[] = [];
+      const upperTrimItems: InstanceItem[] = [];
       let cum = 0;
       for (let i = 0; i < nPts; i++) {
         const a = bldg[i];
@@ -326,7 +332,7 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
         if (selectedEdges.has(i)) {
           const rot = -Math.atan2(tz, tx);
           const at = (d: number, out: number): { x: number; z: number } => ({ x: a.x + tx * d + nx * out, z: a.z + tz * d + nz * out });
-          // 付柱（3m おき＝テクスチャのベイ境界に合わせる）
+          // 下階の付柱（3m おき＝テクスチャのベイ境界に合わせる）＋上階の縦柱＋クリーム石の台座・笠
           const k0 = Math.ceil(cum / 3 - 1e-4);
           const k1 = Math.floor((cum + len) / 3 + 1e-4);
           for (let k = k0; k <= k1; k++) {
@@ -334,10 +340,15 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
             if (d < 0.12 || d > len - 0.12) continue;
             const q = at(d, 0.14);
             if (Math.hypot(q.x - portal.x, q.z - portal.z) < 2.6) continue;
-            addBox(scene, { material: mats.b5RoseStone, cx: q.x, cz: q.z, sx: 0.36, sy: 0.36, sz: 0.28, y0: G, y1: G + 12.5, rotY: rot, name: 'center-plaza-pilaster' });
+            pilasterItems.push({ x: q.x, y: G + 6.25, z: q.z, sx: 0.36, sy: 12.5, sz: 0.28, rotY: rot });
             const qb = at(d, 0.17);
-            addBox(scene, { material: mats.b5CreamTrim, cx: qb.x, cz: qb.z, sx: 0.54, sy: 0.44, sz: 0.42, y0: G, y1: G + 0.48, rotY: rot, name: 'center-plaza-pilaster-base' });
-            addBox(scene, { material: mats.b5CreamTrim, cx: qb.x, cz: qb.z, sx: 0.52, sy: 0.4, sz: 0.4, y0: G + 12.05, y1: G + 12.45, rotY: rot, name: 'center-plaza-pilaster-cap' });
+            trimItems.push({ x: qb.x, y: G + 0.24, z: qb.z, sx: 0.54, sy: 0.48, sz: 0.42, rotY: rot });
+            trimItems.push({ x: qb.x, y: G + 12.25, z: qb.z, sx: 0.52, sy: 0.4, sz: 0.4, rotY: rot });
+            // 上階（G+12.6〜G+18.2）の縦柱と帯を下階のリズムに揃える
+            upperPilasterItems.push({ x: q.x, y: G + 15.4, z: q.z, sx: 0.32, sy: 5.6, sz: 0.24, rotY: rot });
+            const qu = at(d, 0.16);
+            upperTrimItems.push({ x: qu.x, y: G + 12.77, z: qu.z, sx: 0.46, sy: 0.26, sz: 0.36, rotY: rot });
+            upperTrimItems.push({ x: qu.x, y: G + 18.0, z: qu.z, sx: 0.48, sy: 0.26, sz: 0.38, rotY: rot });
           }
           // 深緑の日除けと垂れ飾り（各ベイ中心）
           const m0 = Math.ceil((cum - 1.5) / 3 - 1e-4);
@@ -347,17 +358,149 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
             if (d < 1.2 || d > len - 1.2) continue;
             const q = at(d, 0.5);
             if (Math.hypot(q.x - portal.x, q.z - portal.z) < 3.2) continue;
-            addBox(scene, { material: mats.b5GreenAwning, cx: q.x, cz: q.z, sx: 2.5, sy: 0.1, sz: 0.84, y0: G + 2.86, y1: G + 2.98, rotY: rot, name: 'center-plaza-awning' });
+            awningItems.push({ x: q.x, y: G + 2.92, z: q.z, sx: 2.5, sy: 0.12, sz: 0.84, rotY: rot });
             const qv = at(d, 0.91);
-            addBox(scene, { material: mats.b5GreenAwning, cx: qv.x, cz: qv.z, sx: 2.5, sy: 0.2, sz: 0.07, y0: G + 2.72, y1: G + 2.92, rotY: rot, name: 'center-plaza-awning-valance' });
+            awningItems.push({ x: qv.x, y: G + 2.82, z: qv.z, sx: 2.5, sy: 0.2, sz: 0.07, rotY: rot });
           }
           // 中間のクリーム石帯と上部コーニス
           const midQ = at(len / 2, 0.15);
-          addBox(scene, { material: mats.b5CreamTrim, cx: midQ.x, cz: midQ.z, sx: len + 0.25, sy: 0.24, sz: 0.22, y0: G + 4.28, y1: G + 4.52, rotY: rot, name: 'center-plaza-belt' });
+          trimItems.push({ x: midQ.x, y: G + 4.4, z: midQ.z, sx: len + 0.25, sy: 0.24, sz: 0.22, rotY: rot });
           const topQ = at(len / 2, 0.19);
-          addBox(scene, { material: mats.b5CreamTrim, cx: topQ.x, cz: topQ.z, sx: len + 0.35, sy: 0.46, sz: 0.4, y0: G + 12.14, y1: G + 12.6, rotY: rot, name: 'center-plaza-cornice' });
+          trimItems.push({ x: topQ.x, y: G + 12.37, z: topQ.z, sx: len + 0.35, sy: 0.46, sz: 0.4, rotY: rot });
         }
         cum += len;
+      }
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5RoseStone, pilasterItems, 'center-plaza-west-pilasters');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, trimItems, 'center-plaza-west-trims');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5GreenAwning, awningItems, 'center-plaza-west-awnings');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5RoseStone, upperPilasterItems, 'center-plaza-upper-pilasters');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, upperTrimItems, 'center-plaza-upper-trims');
+
+      // R8.47 (B-05): 西ファサードの南西寄り（西端の入口に連なる位置）に、深緑の鉄骨リブとガラスの
+      // 片流れヴォールト（アトリウム屋根）を架け、屋上のB-01ガラス・ヴォールトとデザインを接続する。
+      {
+        const e0 = bldg[25];
+        const e1 = bldg[26];
+        const dx = e1.x - e0.x;
+        const dz = e1.z - e0.z;
+        const len = Math.hypot(dx, dz) || 1e-6;
+        const tx = dx / len;
+        const tz = dz / len;
+        let nx = tz;
+        let nz = -tx;
+        const edgeMid = { x: (e0.x + e1.x) / 2, z: (e0.z + e1.z) / 2 };
+        if (nx * (edgeMid.x - cx) + nz * (edgeMid.z - cz) < 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        const d0 = 19.5;
+        const d1 = 31.6;
+        const span = d1 - d0;
+        const outMax = 3.7;
+        const atC = (d: number, o: number, y: number): { x: number; y: number; z: number } => ({
+          x: e0.x + tx * d + nx * o,
+          y,
+          z: e0.z + tz * d + nz * o,
+        });
+        const canopyY = (o: number): number => G + 8.8 - 2.1 * Math.pow(o / outMax, 1.8);
+        const stD = 6;
+        const stO = 8;
+        const pos: number[] = [];
+        const uvs: number[] = [];
+        const idx: number[] = [];
+        for (let i = 0; i <= stD; i++) {
+          const d = d0 + (i / stD) * span;
+          for (let j = 0; j <= stO; j++) {
+            const o = (j / stO) * outMax;
+            const q = atC(d, o, canopyY(o));
+            pos.push(q.x, q.y, q.z);
+            uvs.push((i / stD) * 2, j / stO);
+          }
+        }
+        for (let i = 0; i < stD; i++) {
+          for (let j = 0; j < stO; j++) {
+            const a = i * (stO + 1) + j;
+            const b = a + 1;
+            const c = a + stO + 1;
+            const d = c + 1;
+            idx.push(a, c, b, b, c, d);
+          }
+        }
+        const glassGeo = new THREE.BufferGeometry();
+        glassGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        glassGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        glassGeo.setIndex(idx);
+        glassGeo.computeVertexNormals();
+        const atriumGlassMat = sharedMat('centerPlazaWestAtriumGlass', () =>
+          new THREE.MeshPhysicalMaterial({
+            color: '#7ec7b8',
+            roughness: 0.1,
+            metalness: 0.18,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            envMap: tex.nightEnv,
+            envMapIntensity: 0.8,
+            emissive: '#1d5a52',
+            emissiveIntensity: 0.4,
+          }),
+        ) as THREE.Material;
+        const glassMesh = new THREE.Mesh(glassGeo, atriumGlassMat);
+        glassMesh.name = 'center-plaza-west-atrium-glass';
+        scene.add(glassMesh);
+
+        const frameItems: InstanceItem[] = [];
+        const pushChord = (p0: { x: number; y: number; z: number }, p1: { x: number; y: number; z: number }, thick: number, tall: number): void => {
+          const ddx = p1.x - p0.x;
+          const ddy = p1.y - p0.y;
+          const ddz = p1.z - p0.z;
+          const horiz = Math.hypot(ddx, ddz);
+          const len3 = Math.hypot(horiz, ddy);
+          if (len3 < 1e-4) return;
+          frameItems.push({
+            x: (p0.x + p1.x) / 2,
+            y: (p0.y + p1.y) / 2,
+            z: (p0.z + p1.z) / 2,
+            sx: len3,
+            sy: tall,
+            sz: thick,
+            rotY: -Math.atan2(ddz, ddx),
+            rz: Math.atan2(ddy, horiz),
+          });
+        };
+        // アーチリブ（7 本・奥行き方向に 8 分割）
+        for (let i = 0; i <= 6; i++) {
+          const d = d0 + (i / 6) * span;
+          for (let j = 0; j < stO; j++) {
+            const o0 = (j / stO) * outMax;
+            const o1 = ((j + 1) / stO) * outMax;
+            pushChord(atC(d, o0, canopyY(o0) + 0.04), atC(d, o1, canopyY(o1) + 0.04), 0.1, 0.14);
+          }
+        }
+        // 縦パーリン（4 本）、外側の軒梁、壁側の母屋
+        for (const frac of [0.18, 0.42, 0.66, 0.88]) {
+          const o = outMax * frac;
+          pushChord(atC(d0, o, canopyY(o) + 0.05), atC(d1, o, canopyY(o) + 0.05), 0.075, 0.1);
+        }
+        pushChord(atC(d0, outMax - 0.1, canopyY(outMax - 0.1) + 0.03), atC(d1, outMax - 0.1, canopyY(outMax - 0.1) + 0.03), 0.15, 0.2);
+        pushChord(atC(d0, 0.08, canopyY(0.08) + 0.03), atC(d1, 0.08, canopyY(0.08) + 0.03), 0.14, 0.18);
+        addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5TealSteel, frameItems, 'center-plaza-west-atrium-frame');
+
+        const eaveCenter = atC((d0 + d1) / 2, outMax - 0.18, canopyY(outMax - 0.18) - 0.08);
+        addInstances(
+          scene,
+          new THREE.BoxGeometry(1, 1, 1),
+          mats.glowWarm,
+          [{ x: eaveCenter.x, y: eaveCenter.y, z: eaveCenter.z, sx: span - 0.5, sy: 0.05, sz: 0.06, rotY: -Math.atan2(tz, tx) }],
+          'center-plaza-west-atrium-glow',
+        );
+        for (let i = 0; i <= 14; i++) {
+          const d = d0 + 0.2 + (i / 14) * (span - 0.4);
+          const q = atC(d, outMax - 0.06, canopyY(outMax - 0.06) + 0.02);
+          ctx.addGold(q.x, q.y, q.z);
+          if (i % 5 === 0) ctx.addSparkle(q.x, q.y + 0.03, q.z);
+        }
       }
     }
     // R8.23: 上階ボリューム追加に伴い、屋上のスカイライト3連は撤去（上空に浮いて見えるため）

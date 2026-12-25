@@ -1137,6 +1137,83 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), porticoSnow, 'pavilion-portico-snow');
   }
 
+  // R8.47 (A-03): 道路側（nz）とプラザ側（pz）の屋根の上に、クリーム石の縁取りを持つ装飾破風を追加する。
+  // 赤レンガの面とクリーム石の縁を別々に押し出し、境界と頂部に石の飾り玉を載せる。
+  {
+    const gableBaseY = 9.0;
+    const makeGablePath = (halfW: number, rise: number, baseY: number, asHole: boolean): THREE.Shape | THREE.Path => {
+      const path: THREE.Shape | THREE.Path = asHole ? new THREE.Path() : new THREE.Shape();
+      const N = 12;
+      const widthAt = (t: number): number => halfW * (1 - 0.82 * Math.pow(t, 1.65));
+      path.moveTo(-halfW, baseY);
+      for (let i = 1; i <= N; i++) {
+        const t = i / N;
+        path.lineTo(-widthAt(t), baseY + rise * t);
+      }
+      const topW = widthAt(1);
+      path.quadraticCurveTo(-topW * 0.55, baseY + rise * 1.1, 0, baseY + rise * 1.16);
+      path.quadraticCurveTo(topW * 0.55, baseY + rise * 1.1, topW, baseY + rise);
+      for (let i = N - 1; i >= 1; i--) {
+        const t = i / N;
+        path.lineTo(widthAt(t), baseY + rise * t);
+      }
+      path.lineTo(halfW, baseY);
+      path.closePath();
+      return path;
+    };
+    const outerFrame = makeGablePath(3.7, 2.8, gableBaseY, false) as THREE.Shape;
+    outerFrame.holes.push(makeGablePath(3.38, 2.52, gableBaseY + 0.08, true));
+    const frameGeo = new THREE.ExtrudeGeometry(outerFrame, { depth: 0.42, bevelEnabled: false, curveSegments: 4 });
+    frameGeo.computeVertexNormals();
+    const brickShape = makeGablePath(3.38, 2.52, gableBaseY + 0.08, false) as THREE.Shape;
+    const brickGeo = new THREE.ExtrudeGeometry(brickShape, { depth: 0.36, bevelEnabled: false, curveSegments: 4 });
+    {
+      const posAttr = brickGeo.getAttribute('position');
+      const uvAttr = brickGeo.getAttribute('uv');
+      if (uvAttr && posAttr) {
+        for (let i = 0; i < uvAttr.count; i++) {
+          uvAttr.setXY(i, posAttr.getX(i) / pavW + 0.5, posAttr.getY(i) / 8.8);
+        }
+        uvAttr.needsUpdate = true;
+      }
+      brickGeo.computeVertexNormals();
+    }
+    const gableFaces: { face: 'nz' | 'pz'; centerC: number }[] = [
+      { face: 'nz', centerC: -1.85 },
+      { face: 'pz', centerC: 0 },
+    ];
+    const finialItems: InstanceItem[] = [];
+    for (const { face, centerC } of gableFaces) {
+      const isNz = face === 'nz';
+      const frame = new THREE.Mesh(frameGeo, pavTrimMat);
+      const brick = new THREE.Mesh(brickGeo, pavWallMat);
+      if (isNz) {
+        frame.position.set(centerC, 0, -pavD / 2 - 0.2);
+        brick.position.set(centerC, 0, -pavD / 2 - 0.15);
+      } else {
+        frame.position.set(centerC, 0, pavD / 2 + 0.2 - 0.42);
+        brick.position.set(centerC, 0, pavD / 2 + 0.2 - 0.36 - 0.05);
+      }
+      frame.name = `pavilion-gable-frame-${face}`;
+      brick.name = `pavilion-gable-brick-${face}`;
+      pavGroup.add(frame);
+      pavGroup.add(brick);
+      const zFront = isNz ? -pavD / 2 - 0.23 : pavD / 2 + 0.23;
+      const halfW = 3.7;
+      const orbs: [number, number, number][] = [
+        [-halfW * 0.93, gableBaseY + 0.52, 0.15],
+        [halfW * 0.93, gableBaseY + 0.52, 0.15],
+        [-halfW * 0.68, gableBaseY + 1.48, 0.14],
+        [halfW * 0.68, gableBaseY + 1.48, 0.14],
+        [0, gableBaseY + 2.8 * 1.2, 0.19],
+      ];
+      for (const [ox, oy, os] of orbs) {
+        finialItems.push({ x: centerC + ox, y: oy, z: zFront, sx: os, sy: os, sz: os });
+      }
+    }
+    addInstances(pavGroup, new THREE.SphereGeometry(1, 8, 6), pavTrimMat, finialItems, 'pavilion-gable-finials');
+  }
+
   // 時計塔（パビリオンの北寄りに立つ。からくり時計付き）
   const towerL = { lx: 4.7, lz: -5.9 };
   const clockPos = pavLocal(towerL.lx, towerL.lz);
@@ -1174,6 +1251,38 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     }
     addInstances(scene, new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4), mats.roofSlate, pins, 'clock-tower-pinnacles');
   }
+  // R8.47 (A-03): 時計塔の屋根に4つの小さなドーマー（石の小屋・スレートの小屋根・暗い窓）を追加する。
+  {
+    const dormerBody: InstanceItem[] = [];
+    const dormerRoof: InstanceItem[] = [];
+    const dormerPane: InstanceItem[] = [];
+    const dirs: [number, number][] = [[0, -1], [0, 1], [1, 0], [-1, 0]];
+    const radial = 2.62;
+    const bodyY = 20.48;
+    const bodyH = 1.05;
+    for (const [dx, dz] of dirs) {
+      const cx = towerL.lx + dx * radial;
+      const cz = towerL.lz + dz * radial;
+      const radialX = dx !== 0;
+      const bodySX = radialX ? 0.72 : 1.02;
+      const bodySZ = radialX ? 1.02 : 0.72;
+      dormerBody.push({ x: cx, y: bodyY, z: cz, sx: bodySX, sy: bodyH, sz: bodySZ });
+      dormerRoof.push({ x: cx, y: bodyY + bodyH / 2 + 0.34, z: cz, sx: 0.7, sy: 0.68, sz: 0.7 });
+      const paneOff = 0.36 + 0.025;
+      dormerPane.push({
+        x: cx + dx * paneOff,
+        y: bodyY + 0.03,
+        z: cz + dz * paneOff,
+        sx: radialX ? 0.04 : 0.46,
+        sy: 0.5,
+        sz: radialX ? 0.46 : 0.04,
+      });
+    }
+    addInstances(pavGroup, new THREE.BoxGeometry(1, 1, 1), pavTrimMat, dormerBody, 'clock-tower-dormer-bodies');
+    addInstances(pavGroup, new THREE.ConeGeometry(Math.SQRT2, 1, 4).rotateY(Math.PI / 4), mats.roofSlate, dormerRoof, 'clock-tower-dormer-roofs');
+    addInstances(pavGroup, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, dormerPane, 'clock-tower-dormer-windows');
+  }
+
   // 時計塔の四面に共通するローカル座標ヘルパー（塔の中心 towerL を基準にする）
   const towerPoint = (face: PavFace, c: number, y: number, off: number): [number, number, number] => {
     const f = pavFaceInfo[face];
