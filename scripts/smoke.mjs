@@ -1298,6 +1298,64 @@ async function main() {
       );
     }
 
+    // R8.46: 北入口の赤レンガ広場・石帯・石の車止め・案内板・低い植栽枡（A-02）、
+    // 西プロムナードの大径円形レンガ植栽枡・樹木・草花・ベンチ（A-04）、
+    // グラススクエア南西角の店舗入口ポーチ・暗いガラス・テラス・花壇・カフェテーブル（A-05）
+    {
+      const r846 = await page.evaluate(() => {
+        const p = (x, z) => window.__ew.probeCollision(x, z);
+        const has = (r, tag) => r.res.hit && r.near.some((n) => n.includes(tag));
+        // A-02
+        const bollards = [[274.2, 467.0], [282.4, 463.2], [286.7, 469.6], [291.2, 469.7]].map(([x, z]) => has(p(x, z), 'north-entry-bollard'));
+        const map = has(p(290.7, 472.2), 'north-entry-map');
+        const northPlanters = [[288.2, 463.4], [288.9, 469.5]].map(([x, z]) => has(p(x, z), 'north-entry-planter'));
+        const northRoute = [[281.5, 466], [282.5, 478], [287.5, 497.5], [298, 500.5], [300, 464]];
+        const northBlocked = northRoute.filter(([x, z]) => p(x, z).res.hit);
+        // A-04
+        const planters = [[288.19, 503.92], [296.55, 523.84], [303.56, 544.69], [310.44, 565.65], [317.82, 586.37]].map(([x, z]) => has(p(x, z), 'promenade-round-planter'));
+        const promBenches = [[289.9, 506.89], [298.21, 527.08], [305.17, 547.95]].map(([x, z]) => has(p(x, z), 'promenade-bench'));
+        const promRoute = [[282.5, 478], [287.5, 497.5], [298, 500.5], [301, 522], [305, 535], [310, 548], [312, 555]];
+        const promBlocked = promRoute.filter(([x, z]) => p(x, z).res.hit);
+        // A-05
+        const columns = [[316.3, 544.4], [316.3, 546.2], [320.6, 548.5]].map(([x, z]) => has(p(x, z), 'glass-square-portico-column'));
+        const table = has(p(319.6, 547.2), 'glass-square-terrace-table');
+        const terraceBeds = [[315.85, 548.1], [317.9, 548.95]].map(([x, z]) => has(p(x, z), 'glass-square-terrace-planter'));
+        const terraceRoute = [[301, 522], [306, 536], [310, 548], [312, 555], [322, 568], [326, 548], [338, 540], [351.5, 487.8]];
+        const terraceBlocked = terraceRoute.filter(([x, z]) => p(x, z).res.hit);
+        return {
+          bollards,
+          map,
+          northPlanters,
+          northClear: northBlocked.length === 0,
+          northBlocked,
+          planters,
+          promBenches,
+          promClear: promBlocked.length === 0,
+          promBlocked,
+          columns,
+          table,
+          terraceBeds,
+          terraceClear: terraceBlocked.length === 0,
+          terraceBlocked,
+        };
+      });
+      check(
+        'R8.46: 北入口の石の車止め・案内板・低い植栽枡に当たり判定があり、北入口〜プロムナードの既存順路を塞いでいない',
+        r846.bollards.every(Boolean) && r846.map && r846.northPlanters.every(Boolean) && r846.northClear,
+        `bollards=${r846.bollards.join(',')} map=${r846.map} planters=${r846.northPlanters.join(',')} routeClear=${r846.northClear} blocked=${JSON.stringify(r846.northBlocked)}`,
+      );
+      check(
+        'R8.46: 西プロムナードの大径円形レンガ植栽枡5基とベンチ3台に当たり判定があり、プロムナードの歩行帯を塞いでいない',
+        r846.planters.every(Boolean) && r846.promBenches.every(Boolean) && r846.promClear,
+        `planters=${r846.planters.join(',')} benches=${r846.promBenches.join(',')} routeClear=${r846.promClear} blocked=${JSON.stringify(r846.promBlocked)}`,
+      );
+      check(
+        'R8.46: グラススクエア南西角の入口ポーチ柱・カフェテーブル・花壇に当たり判定があり、プロムナードと既存順路を塞いでいない',
+        r846.columns.every(Boolean) && r846.table && r846.terraceBeds.every(Boolean) && r846.terraceClear,
+        `columns=${r846.columns.join(',')} table=${r846.table} beds=${r846.terraceBeds.join(',')} routeClear=${r846.terraceClear} blocked=${JSON.stringify(r846.terraceBlocked)}`,
+      );
+    }
+
     // 終了 → 最初から歩く → タイトルへ戻る の流れ
     await page.keyboard.press('Escape');
     await sleep(350);

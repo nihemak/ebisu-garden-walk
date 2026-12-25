@@ -33,7 +33,7 @@ import {
   sampleSlope,
   type Vec2,
 } from './layout';
-import { GardenProps, addGardenSign, createPlaneMat } from './garden_common';
+import { GardenProps, addGardenSign } from './garden_common';
 import { addChordBox, addLitWindows, addLightPool, addPolygonColliders, addBlock, addPavingPlane, sharedMat, sharedPavingMat, sharedSnowMat } from './garden_util';
 import { createRng } from './rng';
 import { addModelInstances, makeSpiralLights, sampleAssetVertices, type ModelTransform } from './models';
@@ -77,15 +77,16 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     vScale: 3,
     name: 'road-center-line',
   });
-  // 両側の歩道と縁石
+  // 両側の歩道と縁石（R8.46 A-02: くすのき通りの歩道を、北入口広場とつながる赤レンガ舗装へ）
+  const sidewalkBrickMat = sharedPavingMat(tex.brickPaving, 'brickWarm');
   for (const off of [KUSUNOKI_HALF_W + 1.6, -(KUSUNOKI_HALF_W + 1.6)]) {
     addRibbon(scene, {
-      material: createPlaneMat(tex.stonePaving, 1, 1, { roughness: 0.84 }),
+      material: sidewalkBrickMat,
       points: offsetPoints(roadPts, off),
       halfW: 1.55,
       y: () => G - 0.05,
-      vScale: 2.4,
-      uvAcross: 1.2,
+      vScale: 3.2,
+      uvAcross: 1.3,
       name: 'road-sidewalk',
     });
     addRibbon(scene, {
@@ -300,6 +301,13 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
   // 北入口の歓迎サイン（進行方向左手・パビリオンの西北西）
   addGardenSign(ctx, 'gardenPlace', 4.8, 1.2, 281.5, G + 2.75, 477.5, Math.atan2(0.88, -0.47));
 
+  // R8.46 (A-02): 北入口広場の石の車止め（赤レンガ広場と石帯のまわりに置く）
+  const northEntryBollards: [number, number][] = [
+    [274.2, 467.0],
+    [282.4, 463.2],
+    [286.7, 469.6],
+    [291.2, 469.7],
+  ];
   // R8: 北入口ゲート（石の門柱＋鉄のアーチ＋電飾）と入口まわりの常緑樹・雪
   {
     const gateA = { x: 271.5, z: 463.5 }; // GARDEN_PRECINCT の西端（gateWest）
@@ -331,19 +339,40 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
       ctx.addSparkle(gp.x, G + 4.96, gp.z);
       collision.addBoxCenter(gp.x, gp.z, 1.1, 1.1, 'north-gate-pier');
     }
-    // 鉄のアーチ（浅いアーチ）とアーチに沿う暖色の電飾
+    // 鉄のアーチ（浅いアーチ）とアーチに沿う暖色の電飾。
+    // R8.46 (A-02): 12 本の弦材を別メッシュから 1 つのインスタンスへまとめ、描画コールを削減する。
     const segs = 12;
+    const gateArchItems: InstanceItem[] = [];
     let prev: { x: number; y: number; z: number } | null = null;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const px = gateA.x + gdx * t;
       const pz = gateA.z + gdz * t;
       const py = G + 4.36 + Math.sin(Math.PI * t) * 1.12;
-      if (prev) addChordBox(scene, prev, { x: px, y: py, z: pz }, 0.11, 0.14, mats.metalDark, 'north-gate-arch');
+      if (prev) {
+        const dx = px - prev.x;
+        const dy = py - prev.y;
+        const dz = pz - prev.z;
+        const horiz = Math.hypot(dx, dz);
+        const len3 = Math.hypot(horiz, dy);
+        if (len3 > 1e-4) {
+          gateArchItems.push({
+            x: (prev.x + px) / 2,
+            y: (prev.y + py) / 2,
+            z: (prev.z + pz) / 2,
+            sx: len3,
+            sy: 0.14,
+            sz: 0.11,
+            rotY: -Math.atan2(dz, dx),
+            rz: Math.atan2(dy, horiz),
+          });
+        }
+      }
       prev = { x: px, y: py, z: pz };
       ctx.addGold(px, py + 0.17, pz);
       if (i % 2 === 0) ctx.addSparkle(px, py + 0.2, pz);
     }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, gateArchItems, 'north-gate-arch');
     for (let i = 1; i < 24; i++) {
       const t = i / 24;
       ctx.addGold(gateA.x + gdx * t, G + 4.5 + Math.sin(Math.PI * t) * 1.17, gateA.z + gdz * t);
@@ -387,7 +416,146 @@ export function buildGardenApproach(ctx: WorldContext, props: GardenProps): void
     for (const [sx, sz, w] of [[276.6, 472.3, 0.9], [286.1, 470.5, 0.8], [280.2, 462.1, 1.0], [272.5, 466.4, 0.75], [288.5, 464.2, 0.9]] as [number, number, number][]) {
       entranceSnow.push({ x: sx, y: G + 0.11, z: sz, sx: w, sy: 0.22, sz: w * 0.78, rotY: sx * 0.7 });
     }
+    for (const [bx, bz] of northEntryBollards) {
+      entranceSnow.push({ x: bx, y: G + 0.99, z: bz, sx: 0.28, sy: 0.08, sz: 0.28, rotY: 0 });
+    }
     addInstances(scene, new THREE.SphereGeometry(1, 8, 5), sharedSnowMat(), entranceSnow, 'north-gate-snow-piles');
+  }
+
+  // R8.46 (A-02): 北入口広場の赤レンガ舗装・石帯・石の車止め・案内板・低い植栽枡
+  {
+    const brickMat = sharedPavingMat(tex.brickPaving, 'brickWarm');
+    // 北入口の内側に赤レンガの広いエプロンを敷き、プロムナード・時計広場・パビリオン前をつなぐ
+    addPavingPlane(scene, brickMat, 18, 13, 284, G + 0.018, 469.5, 18 / 3.2, 13 / 3.2, 'north-entry-brick-apron');
+
+    const lightItems: InstanceItem[] = [];
+    const darkItems: InstanceItem[] = [];
+    // プロムナードを横切る石帯（明るい石と濃い石を交互に）
+    for (const sBand of [1.3, 3.3, 5.3, 7.1]) {
+      const p = pointAtS(PROMENADE_POINTS, sBand);
+      lightItems.push({ x: p.x, y: G + 0.028, z: p.z, sx: 0.28, sy: 0.018, sz: 5.2, rotY: -Math.atan2(p.tz, p.tx) });
+    }
+    for (const sBand of [2.2, 4.2, 6.1]) {
+      const p = pointAtS(PROMENADE_POINTS, sBand);
+      darkItems.push({ x: p.x, y: G + 0.028, z: p.z, sx: 0.2, sy: 0.016, sz: 5.1, rotY: -Math.atan2(p.tz, p.tx) });
+    }
+    // 石の車止め（ローズ〜クリーム系の石の胴＋濃い石の台座と笠）
+    for (const [bx, bz] of northEntryBollards) {
+      lightItems.push({ x: bx, y: G + 0.48, z: bz, sx: 0.36, sy: 0.72, sz: 0.36 });
+      darkItems.push({ x: bx, y: G + 0.06, z: bz, sx: 0.48, sy: 0.12, sz: 0.48 });
+      darkItems.push({ x: bx, y: G + 0.89, z: bz, sx: 0.42, sy: 0.1, sz: 0.42 });
+      collision.addBoxCenter(bx, bz, 0.48, 0.48, 'north-entry-bollard');
+    }
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.stoneLight, lightItems, 'north-entry-stone-inlays');
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.stoneDark, darkItems, 'north-entry-dark-inlays');
+
+    // 案内板（既存の GARDEN MAP サインを再利用。北入口のゲートへ向ける）
+    const boardX = 290.7;
+    const boardZ = 472.2;
+    const boardRot = Math.atan2(278.0 - boardX, 461.65 - boardZ);
+    const boardTx = Math.cos(boardRot);
+    const boardTz = -Math.sin(boardRot);
+    const woodItems: InstanceItem[] = [];
+    for (const off of [-0.88, 0.88]) {
+      woodItems.push({ x: boardX + boardTx * off, y: G + 0.975, z: boardZ + boardTz * off, sx: 0.1, sy: 1.95, sz: 0.1, rotY: boardRot });
+    }
+    woodItems.push({ x: boardX, y: G + 1.65, z: boardZ, sx: 2.05, sy: 0.72, sz: 0.08, rotY: boardRot });
+    addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.woodDark, woodItems, 'north-entry-map-frame');
+    addGardenSign(ctx, 'plazaMap', 1.8, 0.55, boardX + Math.sin(boardRot) * 0.052, G + 1.65, boardZ + Math.cos(boardRot) * 0.052, boardRot);
+    collision.addBoxCenter(boardX, boardZ, 2.0, 0.55, 'north-entry-map');
+
+    // 低い植栽枡2基（既存のローズ石の植栽枡・生け垣・雪帽子のインスタンスに載せる）
+    const planters: [number, number, number, number][] = [
+      [288.2, 463.4, 2.4, 0.8],
+      [288.9, 469.5, 2.4, 0.85],
+    ];
+    for (const [px, pz, sx, sz] of planters) {
+      props.addHedgeBox(px, pz, sx, sz, 0.46, G + 0.02, false, true);
+      collision.addBoxCenter(px, pz, sx + 0.1, sz + 0.1, 'north-entry-planter');
+    }
+  }
+
+  // R8.46 (A-04): 西プロムナードの大径円形レンガ植栽枡・樹木・草花と、植栽枡わきのベンチ
+  // （柵や鉄道フェンスの内側、プロムナードの縁に沿って並べる。中央の歩行帯は塞がない）
+  {
+    const rimGeo = new THREE.CylinderGeometry(1, 1.03, 1, 24, 1, true);
+    const rimUv = rimGeo.getAttribute('uv');
+    if (rimUv) {
+      for (let i = 0; i < rimUv.count; i++) rimUv.setXY(i, rimUv.getX(i) * 4.2, rimUv.getY(i) * 0.28);
+      rimUv.needsUpdate = true;
+    }
+    const rimItems: InstanceItem[] = [];
+    const soilItems: InstanceItem[] = [];
+    const flowerItems: InstanceItem[] = [];
+    const flowerPalette = ['#d6493a', '#f0c14b', '#e8843c', '#f5e9cf', '#c95c7a', '#e0a13a', '#e86b54', '#f3d27a'];
+    const shrubPalette = ['#2f5a3b', '#3b6a45', '#264a33', '#47734d'];
+    const promRng = createRng(9471);
+    const planterDefs = [
+      { s: 40, r: 1.35, h: 0.56, treeH: 4.5, seed: 9461 },
+      { s: 62, r: 1.5, h: 0.58, treeH: 5.0, seed: 9462 },
+      { s: 84, r: 1.45, h: 0.6, treeH: 4.7, seed: 9463 },
+      { s: 106, r: 1.55, h: 0.58, treeH: 5.2, seed: 9464 },
+      { s: 128, r: 1.35, h: 0.56, treeH: 4.4, seed: 9465 },
+    ];
+    for (const def of planterDefs) {
+      const p = pointAtS(PROMENADE_POINTS, def.s);
+      const nx = -p.tz;
+      const nz = p.tx;
+      const lat = 3.3 + def.r;
+      const cx = p.x + nx * lat;
+      const cz = p.z + nz * lat;
+      rimItems.push({ x: cx, y: G + def.h / 2, z: cz, sx: def.r, sy: def.h, sz: def.r, rotY: promRng.range(0, Math.PI * 2) });
+      soilItems.push({ x: cx, y: G + def.h - 0.07, z: cz, sx: def.r * 0.93, sy: 0.08, sz: def.r * 0.93, rotY: 0 });
+      props.addTree({ x: cx, z: cz, baseY: G, height: def.treeH, style: 'evergreen', lights: 48, seed: def.seed, leafScale: 0.72 });
+      collision.addBoxCenter(cx, cz, def.r * 1.85, def.r * 1.85, 'promenade-round-planter');
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + promRng.range(-0.25, 0.25);
+        const rad = def.r * 0.46;
+        const sz = promRng.range(0.2, 0.3);
+        flowerItems.push({
+          x: cx + Math.cos(a) * rad,
+          y: G + def.h + 0.02 + sz * 0.3,
+          z: cz + Math.sin(a) * rad,
+          sx: sz * 1.15,
+          sy: sz * 0.8,
+          sz: sz * 1.15,
+          color: promRng.pick(shrubPalette),
+        });
+      }
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2 + promRng.range(-0.22, 0.22);
+        const rad = def.r * promRng.range(0.62, 0.82);
+        const sz = promRng.range(0.09, 0.16);
+        flowerItems.push({
+          x: cx + Math.cos(a) * rad,
+          y: G + def.h + 0.1 + promRng.range(0, 0.08),
+          z: cz + Math.sin(a) * rad,
+          sx: sz,
+          sy: sz * 0.9,
+          sz,
+          color: promRng.pick(flowerPalette),
+        });
+      }
+    }
+    addInstances(scene, rimGeo, mats.brickWall, rimItems, 'promenade-round-planter-walls');
+    addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 24), mats.foliageLit, soilItems, 'promenade-round-planter-soil');
+    const promFlowerMat = sharedMat('promenadePlanterFlowers', () =>
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, emissive: '#33200b', emissiveIntensity: 0.5 }),
+    ) as THREE.Material;
+    addInstances(scene, new THREE.IcosahedronGeometry(1, 0), promFlowerMat, flowerItems, 'promenade-round-planter-flowers');
+
+    // 植栽枡のすぐ先に置くベンチ（プロムナード中央を向く。既存のベンチモデルと雪帽子を共有）
+    for (const sB of [43.4, 65.6, 87.6]) {
+      const p = pointAtS(PROMENADE_POINTS, sB);
+      const nx = -p.tz;
+      const nz = p.tx;
+      const lat = 4.25;
+      const bx = p.x + nx * lat;
+      const bz = p.z + nz * lat;
+      const rotY = Math.atan2(p.tz, -p.tx);
+      props.addBench(bx, bz, rotY, G + 0.02);
+      collision.addBoxCenter(bx, bz, 1.6, 1.6, 'promenade-bench');
+    }
   }
 
   // ============================================================

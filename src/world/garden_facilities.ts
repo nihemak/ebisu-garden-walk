@@ -19,7 +19,7 @@ import {
 } from './layout';
 import type { GardenProps } from './garden_common';
 import { addGardenSign, createPlaneMat } from './garden_common';
-import { addBlock, addChordBox, addFacadeBlock, addLitWindows, addLightPool, addPolygonColliders, addPrism, makeFacadeMat, polyCenter, sharedMat, sharedSnowMat } from './garden_util';
+import { addBlock, addChordBox, addFacadeBlock, addLitWindows, addLightPool, addPavingPlane, addPolygonColliders, addPrism, makeFacadeMat, polyCenter, sharedMat, sharedPavingMat, sharedSnowMat } from './garden_util';
 import { createRng } from './rng';
 
 const G = GARDEN_Y;
@@ -591,6 +591,126 @@ export function buildGardenFacilities(ctx: WorldContext, props: GardenProps): vo
     addLitWindows(scene, { a: { x: GLASS_SQUARE_POLY[1].x + 0.05, z: GLASS_SQUARE_POLY[1].z + 0.8 }, b: { x: GLASS_SQUARE_POLY[2].x + 0.05, z: GLASS_SQUARE_POLY[2].z - 0.8 }, nx: 1, nz: 0, y: G + 2.5, height: 3.6, count: 2, material: mats.shop_kasa, materials: [mats.shop_kasa, mats.shop_record], margin: 0.4, offset: 0.08, aspect: 1.45, name: 'glass-square-shop-e' });
     addGardenSign(ctx, 'glassSquare', 3.6, 0.95, c.x, G + 8.2, c.z - 7.1, Math.PI);
     addPolygonColliders(collision, GLASS_SQUARE_POLY, 'glass-square');
+
+    // ---- R8.46 (A-05/A-04): 西プロムナードに開く南西角の店舗入口ポーチとテラス ----
+    // ブルーノート・プレイスとグラススクエアが重なる角のうち、南西側へ張り出した角（南面・西面）に
+    // 白い庇と灰色の円柱、暗いガラスの店先、石のテラス、花壇、カフェテーブルを追加する。
+    {
+      const baseY = G + 0.03;
+      // 石のテラス（既存のアイボリー舗装を再利用）
+      const terraceMat = sharedPavingMat(tex.stonePaving, 'stoneIvory');
+      addPavingPlane(scene, terraceMat, 7.0, 5.9, 318.7, baseY, 546.75, 7.0 / 4.2, 5.9 / 4.2, 'glass-square-terrace-paving');
+
+      const creamItems: InstanceItem[] = [];
+      const frameItems: InstanceItem[] = [];
+      const glassItems: InstanceItem[] = [];
+      const colItems: InstanceItem[] = [];
+      const flowerItems: InstanceItem[] = [];
+
+      // 白い庇（西アームと南アームのL字）と縁のファシア
+      creamItems.push({ x: 317.25, y: G + 4.35, z: 545.4, sx: 2.7, sy: 0.22, sz: 3.0, rotY: 0 });
+      creamItems.push({ x: 319.9, y: G + 4.35, z: 547.6, sx: 2.6, sy: 0.22, sz: 2.8, rotY: 0 });
+      creamItems.push({ x: 316.0, y: G + 4.14, z: 545.4, sx: 0.16, sy: 0.62, sz: 3.0, rotY: 0 });
+      creamItems.push({ x: 319.9, y: G + 4.14, z: 548.92, sx: 2.6, sy: 0.62, sz: 0.18, rotY: 0 });
+
+      // 灰色の円柱3本（既存の metalLight。台座と柱頭はクリーム石）
+      const columns: [number, number][] = [[316.3, 544.4], [316.3, 546.2], [320.6, 548.5]];
+      for (const [cx, cz] of columns) {
+        colItems.push({ x: cx, y: G + 2.08, z: cz, sx: 0.22, sy: 4.08, sz: 0.22, rotY: 0 });
+        creamItems.push({ x: cx, y: G + 0.1, z: cz, sx: 0.5, sy: 0.2, sz: 0.5, rotY: 0 });
+        creamItems.push({ x: cx, y: G + 4.16, z: cz, sx: 0.52, sy: 0.14, sz: 0.52, rotY: 0 });
+        collision.addBoxCenter(cx, cz, 0.5, 0.5, 'glass-square-portico-column');
+      }
+
+      // 暗いガラスの店先（西面と南面の露出部分）と暗色のバック・方立・桟
+      frameItems.push({ x: 318.36, y: G + 2.15, z: 544.9, sx: 0.06, sy: 3.2, sz: 1.8, rotY: 0 });
+      glassItems.push({ x: 318.3, y: G + 2.15, z: 544.9, sx: 1.8, sy: 3.2, rotY: -Math.PI / 2 });
+      frameItems.push({ x: 320.0, y: G + 2.15, z: 546.36, sx: 2.0, sy: 3.2, sz: 0.06, rotY: 0 });
+      glassItems.push({ x: 320.0, y: G + 2.15, z: 546.42, sx: 2.0, sy: 3.2, rotY: 0 });
+      for (const z of [544.0, 544.9, 545.8]) {
+        frameItems.push({ x: 318.27, y: G + 2.15, z, sx: 0.07, sy: 3.2, sz: 0.07, rotY: 0 });
+      }
+      for (const y of [G + 0.58, G + 3.72]) {
+        frameItems.push({ x: 318.27, y, z: 544.9, sx: 0.07, sy: 0.08, sz: 1.86, rotY: 0 });
+      }
+      for (const x of [319.0, 320.0, 321.0]) {
+        frameItems.push({ x, y: G + 2.15, z: 546.42, sx: 0.08, sy: 3.2, sz: 0.07, rotY: 0 });
+      }
+      for (const y of [G + 0.58, G + 3.72]) {
+        frameItems.push({ x: 320.0, y, z: 546.42, sx: 2.06, sy: 0.08, sz: 0.07, rotY: 0 });
+      }
+
+      // 南面・西面ファシアの店名サイン（既存の GLASS SQUARE サインを再利用）
+      addGardenSign(ctx, 'glassSquare', 2.2, 0.58, 319.9, G + 4.14, 549.06, 0);
+      addGardenSign(ctx, 'glassSquare', 1.52, 0.4, 315.9, G + 4.14, 545.4, -Math.PI / 2);
+
+      // カフェテーブル1組（クリーム石の天板・座面・背もたれ＋暗色の支柱・脚）
+      {
+        const tx = 319.6;
+        const tz = 547.2;
+        creamItems.push({ x: tx, y: baseY + 0.75, z: tz, sx: 0.68, sy: 0.05, sz: 0.68, rotY: 0 });
+        frameItems.push({ x: tx, y: baseY + 0.37, z: tz, sx: 0.08, sy: 0.66, sz: 0.08, rotY: 0 });
+        frameItems.push({ x: tx, y: baseY + 0.05, z: tz, sx: 0.44, sy: 0.05, sz: 0.44, rotY: 0 });
+        for (const dir of [-1, 1]) {
+          const cx = tx + dir * 0.6;
+          creamItems.push({ x: cx, y: baseY + 0.48, z: tz, sx: 0.42, sy: 0.06, sz: 0.42, rotY: 0 });
+          creamItems.push({ x: tx + dir * 0.82, y: baseY + 0.94, z: tz, sx: 0.055, sy: 0.42, sz: 0.42, rotY: 0 });
+          for (const lx of [-0.16, 0.16]) {
+            for (const lz of [-0.16, 0.16]) {
+              frameItems.push({ x: cx + lx, y: baseY + 0.25, z: tz + lz, sx: 0.045, sy: 0.44, sz: 0.045, rotY: 0 });
+            }
+          }
+        }
+        ctx.addSparkle(tx, baseY + 0.94, tz);
+        collision.addBoxCenter(tx, tz, 2.2, 1.1, 'glass-square-terrace-table');
+      }
+
+      // 低い花壇2基（既存のローズ石植栽枡＋生け垣＋雪帽子のインスタンスに載せる）
+      const beds: [number, number, number, number][] = [
+        [315.85, 548.1, 1.05, 1.8],
+        [317.9, 548.95, 1.6, 0.78],
+      ];
+      const flowerPalette = ['#d6493a', '#f0c14b', '#e8843c', '#f5e9cf', '#c95c7a', '#e0a13a', '#e86b54', '#f3d27a'];
+      const terraceRng = createRng(9472);
+      for (const [bx, bz, sx, sz] of beds) {
+        props.addHedgeBox(bx, bz, sx, sz, 0.45, G + 0.035, false, true);
+        collision.addBoxCenter(bx, bz, sx + 0.1, sz + 0.1, 'glass-square-terrace-planter');
+        for (let k = 0; k < 14; k++) {
+          const fx = bx + terraceRng.range(-sx * 0.4, sx * 0.4);
+          const fz = bz + terraceRng.range(-sz * 0.38, sz * 0.38);
+          const fr = terraceRng.range(0.08, 0.15);
+          flowerItems.push({
+            x: fx,
+            y: G + 0.78 + terraceRng.range(0, 0.08),
+            z: fz,
+            sx: fr,
+            sy: fr * 0.9,
+            sz: fr,
+            color: terraceRng.pick(flowerPalette),
+          });
+        }
+      }
+
+      const columnMat = sharedMat('glassSquarePorticoColumnMetal', () =>
+        new THREE.MeshStandardMaterial({
+          color: '#a5adb4',
+          roughness: 0.36,
+          metalness: 0.46,
+          envMap: tex.nightEnv,
+          envMapIntensity: 0.6,
+          emissive: '#3d454c',
+          emissiveIntensity: 0.38,
+        }),
+      ) as THREE.Material;
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.b5CreamTrim, creamItems, 'glass-square-portico-trim');
+      addInstances(scene, new THREE.BoxGeometry(1, 1, 1), mats.metalDark, frameItems, 'glass-square-portico-frames');
+      addInstances(scene, new THREE.CylinderGeometry(1, 1, 1, 12), columnMat, colItems, 'glass-square-portico-columns');
+      addInstances(scene, new THREE.PlaneGeometry(1, 1), mats.glassDark, glassItems, 'glass-square-portico-glass');
+      const terraceFlowerMat = sharedMat('promenadePlanterFlowers', () =>
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, emissive: '#33200b', emissiveIntensity: 0.5 }),
+      ) as THREE.Material;
+      addInstances(scene, new THREE.IcosahedronGeometry(1, 0), terraceFlowerMat, flowerItems, 'glass-square-terrace-flowers');
+    }
     const gl = new THREE.PointLight('#e8f3ff', 260, 26, 1.55);
     gl.position.set(c.x - 1, G + 4.8, c.z - 2);
     scene.add(gl);
